@@ -1,0 +1,32 @@
+# Installed by SecGuard. Edit this file to customise scan behaviour.
+name: SecGuard
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: secguard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: FABRICADO08/secguard@main
+        with:
+          application-name: ${{ vars.SECGUARD_APPLICATION_NAME }}
+          server-url: ${{ vars.SECGUARD_URL }}
+          api-token: ${{ secrets.SECGUARD_API_TOKEN }}
+          fail-on: none
