@@ -497,7 +497,8 @@ class LivestockControllerValidationTests {
         mockMvc.perform(get("/api/livestock/market123").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id", is("market123")))
-                .andExpect(jsonPath("$.dam_id").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.dam_id").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.ownership_history").isEmpty());
     }
 
 
