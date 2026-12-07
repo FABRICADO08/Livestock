@@ -1,6 +1,6 @@
 spring:
   datasource:
-    # Prepared for the PostgreSQL cutover; currently dormant while JPA auto-configuration is guarded.
+    # Neon PostgreSQL is the required runtime database; never fall back to localhost.
     url: ${NEON_JDBC_URL}
     username: ${NEON_DATABASE_USERNAME}
     password: ${NEON_DATABASE_PASSWORD}
