@@ -30,8 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Animal photo uploads stored in MongoDB GridFS. Photos belong to a livestock
- * record: only the record owner (or an admin) can add or remove them, while
- * any signed-in user can view them (buyers see them on the marketplace).
+ * record: only the record owner (or an admin) can add or remove them; owners
+ * and admins can view them, while buyers can view photos only for active marketplace listings.
  */
 @RestController
 @RequestMapping("/api/livestock")
