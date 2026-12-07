@@ -22,3 +22,8 @@ google-services.json
 .gradle/
 android/.gradle/
 android/**/build/
+# Generated from src/main/webapp by the Maven sync-webapp-to-static execution
+/src/main/resources/static/main.js
+/src/main/resources/static/landing.js
+/src/main/resources/static/add-livestock.js
+/src/main/resources/static/signin.js
