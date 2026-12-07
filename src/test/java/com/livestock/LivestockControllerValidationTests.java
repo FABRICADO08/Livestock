@@ -391,4 +391,37 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.error", is("Colour must be 80 characters or fewer.")));
     }
 
+
+    @Test
+    void ownerCanArchiveAndRestoreAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("user@example.com");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(put("/api/livestock/abc123/archive").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message", is("Animal archived successfully")));
+        org.assertj.core.api.Assertions.assertThat(existing.isArchived()).isTrue();
+
+        mockMvc.perform(put("/api/livestock/abc123/restore").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message", is("Animal restored successfully")));
+        org.assertj.core.api.Assertions.assertThat(existing.isArchived()).isFalse();
+    }
+
+    @Test
+    void anotherUserCannotArchiveAnimal() throws Exception {
+        MockHttpSession session = sessionAs("other@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("owner@example.com");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+
+        mockMvc.perform(put("/api/livestock/abc123/archive").session(session))
+                .andExpect(status().isForbidden());
+    }
+
 }
