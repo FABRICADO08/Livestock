@@ -39,12 +39,17 @@ function setupEventListeners() {
 
     const searchInput = document.getElementById('search-input');
     const healthFilter = document.getElementById('health-filter');
+    const speciesFilter = document.getElementById('species-filter');
+    const breedFilter = document.getElementById('breed-filter');
+    const genderFilter = document.getElementById('gender-filter');
+    const lifecycleStatusFilter = document.getElementById('lifecycle-status-filter');
     if (searchInput) {
         searchInput.addEventListener('input', debounce(() => { currentPage = 0; loadLivestock(); }, 400));
     }
-    if (healthFilter) {
-        healthFilter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
-    }
+    if (breedFilter) breedFilter.addEventListener('input', debounce(() => { currentPage = 0; loadLivestock(); }, 400));
+    [healthFilter, speciesFilter, genderFilter, lifecycleStatusFilter].forEach(control => {
+        if (control) control.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
+    });
 
     const marketplaceSearch = document.getElementById('marketplace-search');
     const marketplaceSpecies = document.getElementById('marketplace-species');
