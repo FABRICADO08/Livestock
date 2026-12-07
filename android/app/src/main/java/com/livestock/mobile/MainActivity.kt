@@ -235,7 +235,7 @@ private fun LivestockApp() {
                                 val visibleAnimals = if (tab == 1) {
                                     allAnimals.filter { animal ->
                                         val query = livestockQuery.trim()
-                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.color_markings)
+                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.rfid_tag, animal.color_markings)
                                             .any { it.contains(query, ignoreCase = true) }
                                         val matchesGender = livestockGender == "All" || animal.gender.equals(livestockGender, ignoreCase = true)
                                         val matchesStatus = livestockStatus == "ALL" || (animal.status ?: "ACTIVE").equals(livestockStatus, ignoreCase = true)
@@ -321,6 +321,7 @@ private fun LivestockApp() {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                animal.rfid_tag?.takeIf { it.isNotBlank() }?.let { Text("RFID: $it") }
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
                                                 animal.color_markings?.takeIf { it.isNotBlank() }?.let { Text("Colour / markings: $it") }
                                                 animal.dam_id?.let { Text("Dam: $it") }
