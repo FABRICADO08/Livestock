@@ -21,6 +21,8 @@ data class LivestockItem(
     val gender: String? = null,
     val status: String? = null,
     val archived: Boolean = false,
+    val archived_at: String? = null,
+    val restored_at: String? = null,
     val price: Double? = null,
     val location: String? = null,
     val id_tag: String? = null,
