@@ -345,6 +345,14 @@ async function viewDetails(id) {
         <p><small class="text-muted">Created: ${animal.created_at ? new Date(animal.created_at).toLocaleString() : 'N/A'} | Updated: ${animal.updated_at ? new Date(animal.updated_at).toLocaleString() : 'N/A'}</small></p>
         <hr>
         <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0"><i class="bi bi-heart-pulse me-1"></i>Breeding & Reproduction</h6>
+            <button class="btn btn-sm btn-outline-success" id="detail-add-breeding" style="display:none">
+                <i class="bi bi-plus-lg"></i> Add breeding event
+            </button>
+        </div>
+        <div id="detail-breeding-records" class="small text-muted">Loading breeding history…</div>
+        <hr>
+        <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="mb-0"><i class="bi bi-clipboard2-pulse me-1"></i>Health Records</h6>
             <button class="btn btn-sm btn-outline-success" id="detail-add-health" style="display:none">
                 <i class="bi bi-plus-lg"></i> Add Health Record
@@ -399,8 +407,15 @@ async function viewDetails(id) {
         };
     }
 
+    const addBreedingBtn = document.getElementById('detail-add-breeding');
+    if (canModifyAnimal(animal) && String(animal.gender || '').toUpperCase() === 'FEMALE') {
+        addBreedingBtn.style.display = 'inline-block';
+        addBreedingBtn.addEventListener('click', () => openBreedingRecordModal(animal));
+    }
+
     new bootstrap.Modal(document.getElementById('viewModal')).show();
     loadHealthRecordsIntoDetail(animal);
+    loadBreedingRecordsIntoDetail(animal);
 }
 
 function renderDetailPhotos(animal) {
@@ -575,6 +590,159 @@ async function loadArchivedAnimals() {
             false);
     } catch (error) {
         body.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Could not load archived animals.</td></tr>';
+        showAlert(error.message, 'danger');
+    }
+}
+
+
+let pendingBreedingAnimal = null;
+
+async function loadBreedingRecordsIntoDetail(animal) {
+    const container = document.getElementById('detail-breeding-records');
+    if (!container) return;
+    if (!currentUser || currentUser.role === 'BUYER') {
+        container.textContent = 'Breeding records are available to farm users only.';
+        return;
+    }
+    try {
+        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records`);
+        if (!response.ok) throw new Error('Breeding records unavailable');
+        const records = await response.json();
+        container.innerHTML = '';
+        if (!records.length) {
+            container.textContent = 'No breeding events recorded yet.';
+            return;
+        }
+        records.forEach(record => {
+            const item = document.createElement('div');
+            item.className = 'border rounded p-2 mb-2';
+            const title = document.createElement('div');
+            title.className = 'fw-semibold';
+            title.textContent = `${record.event_type.replaceAll('_', ' ')} · ${record.event_date}`;
+            item.appendChild(title);
+            const detail = document.createElement('div');
+            detail.className = 'text-muted';
+            const parts = [];
+            if (record.sire_id) parts.push(`Sire: ${record.sire_id}`);
+            if (record.expected_birth_date) parts.push(`Expected birth: ${record.expected_birth_date}`);
+            if (record.outcome) parts.push(`Outcome: ${record.outcome}`);
+            if (record.offspring_ids?.length) parts.push(`Offspring: ${record.offspring_ids.join(', ')}`);
+            detail.textContent = parts.join(' · ');
+            item.appendChild(detail);
+            if (record.notes) {
+                const notes = document.createElement('div');
+                notes.textContent = record.notes;
+                item.appendChild(notes);
+            }
+            if (canModifyAnimal(animal)) {
+                const del = document.createElement('button');
+                del.className = 'btn btn-sm btn-outline-danger mt-2';
+                del.textContent = 'Delete event';
+                del.addEventListener('click', () => deleteBreedingRecord(animal, record.id));
+                item.appendChild(del);
+            }
+            container.appendChild(item);
+        });
+    } catch (error) {
+        container.textContent = 'Could not load breeding history.';
+    }
+}
+
+function ensureBreedingRecordModal() {
+    if (document.getElementById('breedingRecordModal')) return;
+    const modal = document.createElement('div');
+    modal.className = 'modal fade';
+    modal.id = 'breedingRecordModal';
+    modal.tabIndex = -1;
+    modal.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Record breeding event</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label" for="br-type">Event type</label>
+                    <select id="br-type" class="form-select">
+                        <option value="HEAT">Heat observation</option><option value="MATING">Mating</option>
+                        <option value="PREGNANCY_CONFIRMATION">Pregnancy confirmation</option>
+                        <option value="PREGNANCY_OUTCOME">Pregnancy outcome</option><option value="BIRTH">Birth</option>
+                    </select>
+                </div>
+                <div class="mb-3"><label class="form-label" for="br-date">Event date</label><input id="br-date" type="date" class="form-control"></div>
+                <div class="mb-3" id="br-sire-wrap"><label class="form-label" for="br-sire">Sire animal ID (optional)</label><input id="br-sire" class="form-control" placeholder="Registered male animal ID"></div>
+                <div class="mb-3" id="br-expected-wrap"><label class="form-label" for="br-expected">Expected birth date</label><input id="br-expected" type="date" class="form-control"></div>
+                <div class="mb-3" id="br-outcome-wrap"><label class="form-label" for="br-outcome">Outcome</label>
+                    <select id="br-outcome" class="form-select"><option value="PREGNANT">Pregnant</option><option value="ABORTED">Aborted</option><option value="STILLBORN">Stillborn</option><option value="COMPLICATION">Complication</option><option value="OTHER">Other</option></select>
+                </div>
+                <div class="mb-3" id="br-offspring-wrap"><label class="form-label" for="br-offspring">Registered offspring IDs (comma-separated)</label><input id="br-offspring" class="form-control" placeholder="Animal IDs, one or more"></div>
+                <div class="mb-3"><label class="form-label" for="br-notes">Notes</label><textarea id="br-notes" class="form-control" rows="3"></textarea></div>
+                <div class="form-text">For a birth, register each offspring as an animal first, then link its ID here. Parent links are validated against your herd.</div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button id="br-save" class="btn btn-success">Save event</button></div>
+        </div></div>`;
+    document.body.appendChild(modal);
+    document.getElementById('br-type').addEventListener('change', updateBreedingFormFields);
+    document.getElementById('br-save').addEventListener('click', saveBreedingRecord);
+}
+
+function updateBreedingFormFields() {
+    const type = document.getElementById('br-type').value;
+    document.getElementById('br-expected-wrap').style.display = type === 'PREGNANCY_CONFIRMATION' ? '' : 'none';
+    document.getElementById('br-outcome-wrap').style.display = type === 'PREGNANCY_OUTCOME' ? '' : 'none';
+    document.getElementById('br-offspring-wrap').style.display = type === 'BIRTH' ? '' : 'none';
+    document.getElementById('br-sire-wrap').style.display = ['MATING', 'PREGNANCY_CONFIRMATION', 'BIRTH'].includes(type) ? '' : 'none';
+}
+
+function openBreedingRecordModal(animal) {
+    pendingBreedingAnimal = animal;
+    ensureBreedingRecordModal();
+    document.getElementById('br-type').value = 'HEAT';
+    document.getElementById('br-date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('br-sire').value = '';
+    document.getElementById('br-expected').value = '';
+    document.getElementById('br-outcome').value = 'PREGNANT';
+    document.getElementById('br-offspring').value = '';
+    document.getElementById('br-notes').value = '';
+    updateBreedingFormFields();
+    new bootstrap.Modal(document.getElementById('breedingRecordModal')).show();
+}
+
+async function saveBreedingRecord() {
+    if (!pendingBreedingAnimal) return;
+    const button = document.getElementById('br-save');
+    button.disabled = true;
+    try {
+        const type = document.getElementById('br-type').value;
+        const body = {
+            event_type: type,
+            event_date: document.getElementById('br-date').value,
+            sire_id: document.getElementById('br-sire').value.trim() || null,
+            expected_birth_date: type === 'PREGNANCY_CONFIRMATION' ? document.getElementById('br-expected').value || null : null,
+            outcome: type === 'PREGNANCY_OUTCOME' ? document.getElementById('br-outcome').value : null,
+            offspring_ids: type === 'BIRTH' ? document.getElementById('br-offspring').value.split(',').map(x => x.trim()).filter(Boolean) : [],
+            notes: document.getElementById('br-notes').value.trim() || null
+        };
+        const response = await fetch(`/api/livestock/${encodeURIComponent(pendingBreedingAnimal.id)}/breeding-records`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Could not save breeding event');
+        bootstrap.Modal.getInstance(document.getElementById('breedingRecordModal'))?.hide();
+        showAlert('Breeding event saved.', 'success');
+        loadBreedingRecordsIntoDetail(pendingBreedingAnimal);
+    } catch (error) {
+        showAlert(error.message, 'danger');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function deleteBreedingRecord(animal, recordId) {
+    if (!confirm('Delete this breeding event? This will not remove parent links from offspring.')) return;
+    try {
+        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Could not delete breeding event');
+        showAlert('Breeding event deleted.', 'success');
+        loadBreedingRecordsIntoDetail(animal);
+    } catch (error) {
         showAlert(error.message, 'danger');
     }
 }
