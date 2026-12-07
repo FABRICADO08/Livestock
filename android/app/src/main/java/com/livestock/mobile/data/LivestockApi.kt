@@ -47,6 +47,9 @@ interface LivestockApi {
     @PUT("api/livestock/{id}/restore")
     suspend fun restoreLivestock(@Path("id") id: String): Map<String, Any?>
 
+    @GET("api/livestock/{id}")
+    suspend fun getLivestock(@Path("id") id: String): LivestockItem
+
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
 
