@@ -66,6 +66,10 @@ public class Livestock {
     @Field("sire_id")
     private String sireId;
 
+    @JsonProperty("ownership_history")
+    @Field("ownership_history")
+    private List<String> ownershipHistory = new ArrayList<>();
+
     @JsonProperty("registration_date")
     @Field("registration_date")
     private Date registrationDate;
@@ -251,6 +255,8 @@ public class Livestock {
     public void setDamId(String damId) { this.damId = damId; }
     public String getSireId() { return sireId; }
     public void setSireId(String sireId) { this.sireId = sireId; }
+    public List<String> getOwnershipHistory() { return ownershipHistory; }
+    public void setOwnershipHistory(List<String> ownershipHistory) { this.ownershipHistory = ownershipHistory == null ? new ArrayList<>() : ownershipHistory; }
 
     public String getNotes() {
         return notes;
