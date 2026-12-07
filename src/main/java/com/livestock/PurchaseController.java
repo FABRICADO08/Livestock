@@ -6,12 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +30,7 @@ public class PurchaseController {
 
     private final PurchaseRequestRepository purchaseRepository;
     private final LivestockRepository livestockRepository;
-    private final MongoTemplate mongoTemplate;
+    private final UserRepository userRepository;
     private final AuthSupport auth;
     private final EmailSupport email;
     private final NotificationSupport notifications;
@@ -42,14 +38,14 @@ public class PurchaseController {
 
     public PurchaseController(PurchaseRequestRepository purchaseRepository,
                               LivestockRepository livestockRepository,
-                              MongoTemplate mongoTemplate,
+                              UserRepository userRepository,
                               AuthSupport auth,
                               EmailSupport email,
                               NotificationSupport notifications,
                               RateLimitSupport rateLimits) {
         this.purchaseRepository = purchaseRepository;
         this.livestockRepository = livestockRepository;
-        this.mongoTemplate = mongoTemplate;
+        this.userRepository = userRepository;
         this.auth = auth;
         this.email = email;
         this.notifications = notifications;
@@ -99,7 +95,7 @@ public class PurchaseController {
         request.setSellerEmail(sellerEmail);
         request.setSellerName(animal.getCreatedBy());
         request.setBuyerEmail(email);
-        request.setBuyerName(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        request.setBuyerName(UserDisplayNameSupport.resolve(userRepository, email));
         request.setPrice(body.price != null ? body.price : animal.getPrice());
         request.setCreatedAt(new Date());
         purchaseRepository.save(request);
@@ -128,11 +124,11 @@ public class PurchaseController {
     @GetMapping("/mine")
     public List<Map<String, Object>> mine(HttpSession session) {
         String email = auth.requireEmail(session);
-        // Trim-tolerant, case-insensitive match so requests stored with a
-        // padded or differently-cased buyer email still show up for the buyer.
-        Pattern exact = Pattern.compile("^\\s*" + Pattern.quote(email.trim()) + "\\s*$", Pattern.CASE_INSENSITIVE);
-        return mongoTemplate.find(new Query(Criteria.where("buyer_email").regex(exact)), PurchaseRequest.class)
-                .stream()
+        // Trim-tolerant, case-insensitive matching also covers legacy records
+        // that may contain padded buyer email values.
+        return purchaseRepository.findAll().stream()
+                .filter(request -> request.getBuyerEmail() != null
+                        && request.getBuyerEmail().trim().equalsIgnoreCase(email.trim()))
                 .sorted(Comparator.comparing(PurchaseRequest::getCreatedAt,
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(this::toJson)
@@ -364,9 +360,7 @@ public class PurchaseController {
         if (emailAddress == null || emailAddress.isBlank()) {
             return null;
         }
-        Pattern exact = Pattern.compile("^" + Pattern.quote(emailAddress.trim()) + "$", Pattern.CASE_INSENSITIVE);
-        return mongoTemplate.find(new Query(Criteria.where("email").regex(exact)), User.class)
-                .stream().findFirst().orElse(null);
+        return userRepository.findByEmailIgnoreCase(emailAddress.trim()).orElse(null);
     }
 
     private String ownerName(PurchaseRequest request, User owner) {
