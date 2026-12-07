@@ -127,7 +127,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")))
                 .andExpect(jsonPath("$.message", is("Record updated successfully")));
 
@@ -385,7 +385,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")));
 
         ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
@@ -506,7 +506,7 @@ class LivestockControllerValidationTests {
         when(livestockRepository.findAll()).thenReturn(java.util.List.of(mine, anotherUsers));
 
         mockMvc.perform(get("/api/livestock/?status=ALL").session(session))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.length()", is(1)))
                 .andExpect(jsonPath("$[0].id", is("mine-1")));
     }
