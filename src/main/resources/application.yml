@@ -1,31 +1,17 @@
 spring:
-  # Temporary migration guard: the current runtime still depends on MongoDB.
-  # Remove these exclusions only in the cutover PR after MongoTemplate/GridFS paths are gone.
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
-      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
-  data:
-    jpa:
-      repositories:
-        enabled: false
-    mongodb:
-      # Production must receive an explicit managed MongoDB URI from the hosting environment.
-      # Do not silently fall back to localhost in a container: that would make the web service
-      # appear started while every database-backed request fails.
-      uri: ${MONGO_URI}
   datasource:
     # Prepared for the PostgreSQL cutover; currently dormant while JPA auto-configuration is guarded.
-    url: ${NEON_JDBC_URL:}
-    username: ${NEON_DATABASE_USERNAME:}
-    password: ${NEON_DATABASE_PASSWORD:}
+    url: ${NEON_JDBC_URL}
+    username: ${NEON_DATABASE_USERNAME}
+    password: ${NEON_DATABASE_PASSWORD}
     hikari:
       maximum-pool-size: ${NEON_DB_POOL_MAX_SIZE:5}
       minimum-idle: ${NEON_DB_POOL_MIN_IDLE:1}
       connection-timeout: ${NEON_DB_CONNECTION_TIMEOUT_MS:30000}
   flyway:
-    enabled: ${NEON_FLYWAY_ENABLED:false}
+    enabled: ${NEON_FLYWAY_ENABLED:true}
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
   servlet:
