@@ -1,11 +1,15 @@
 package com.livestock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -35,8 +39,21 @@ class AuthSupportTests {
         when(userRepositoryProvider.getIfAvailable()).thenReturn(userRepository);
         when(userRepository.findByEmailIgnoreCase("deleted@example.com")).thenReturn(Optional.empty());
 
-        assertEquals("USER", auth.currentUserRole(session));
-        verify(session).setAttribute("userRole", "USER");
+        assertNull(auth.currentUserRole(session));
+        verify(session).invalidate();
+        verify(session, never()).setAttribute("userRole", "USER");
+    }
+
+
+    @Test
+    void deletedAccountCannotUseAnExistingSessionForApiAccess() {
+        when(session.getAttribute("userEmail")).thenReturn("deleted@example.com");
+        when(session.getAttribute("userRole")).thenReturn("USER");
+        when(userRepositoryProvider.getIfAvailable()).thenReturn(userRepository);
+        when(userRepository.findByEmailIgnoreCase("deleted@example.com")).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> auth.requireEmail(session));
+        verify(session).invalidate();
     }
 
     @Test
