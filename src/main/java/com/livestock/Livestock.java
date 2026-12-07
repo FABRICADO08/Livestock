@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -17,6 +18,25 @@ public class Livestock {
 
     private String species;
     private String breed;
+
+    @JsonProperty("rfid_tag")
+    @Field("rfid_tag")
+    private String rfidTag;
+
+    private String colour;
+    private String markings;
+
+    @JsonProperty("dam_id")
+    @Field("dam_id")
+    private String damId;
+
+    @JsonProperty("sire_id")
+    @Field("sire_id")
+    private String sireId;
+
+    @JsonProperty("ownership_history")
+    @Field("ownership_history")
+    private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
     private Integer age;
     private Double weight;
 
@@ -130,6 +150,21 @@ public class Livestock {
 
     public void setBreed(String breed) {
         this.breed = breed;
+    }
+
+    public String getRfidTag() { return rfidTag; }
+    public void setRfidTag(String rfidTag) { this.rfidTag = rfidTag; }
+    public String getColour() { return colour; }
+    public void setColour(String colour) { this.colour = colour; }
+    public String getMarkings() { return markings; }
+    public void setMarkings(String markings) { this.markings = markings; }
+    public String getDamId() { return damId; }
+    public void setDamId(String damId) { this.damId = damId; }
+    public String getSireId() { return sireId; }
+    public void setSireId(String sireId) { this.sireId = sireId; }
+    public List<Map<String, Object>> getOwnershipHistory() { return ownershipHistory; }
+    public void setOwnershipHistory(List<Map<String, Object>> ownershipHistory) {
+        this.ownershipHistory = ownershipHistory == null ? new ArrayList<>() : ownershipHistory;
     }
 
     public Integer getAge() {
