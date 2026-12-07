@@ -231,7 +231,7 @@ private fun LivestockApp() {
                                         singleLine = true
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf("All", "Cattle", "Sheep").forEach { species ->
+                                        listOf("All", "Cattle", "Sheep", "Goat", "Horse", "Pig", "Other").forEach { species ->
                                             OutlinedButton(onClick = { livestockSpecies = species }) {
                                                 Text(if (livestockSpecies == species) "✓ $species" else species)
                                             }
