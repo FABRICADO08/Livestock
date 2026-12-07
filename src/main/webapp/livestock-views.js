@@ -428,8 +428,8 @@ function renderDetailPhotos(animal) {
 async function loadHealthRecordsIntoDetail(animal) {
     const container = document.getElementById('detail-health-records');
     if (!container) return;
-    if (!canModifyAnimal(animal)) {
-        container.textContent = 'Health records are private to the animal owner.';
+    if (currentUser && currentUser.role === 'BUYER') {
+        container.textContent = 'Health records are available to farm users only.';
         return;
     }
     try {
