@@ -185,12 +185,14 @@ public class LivestockController {
                                           @RequestParam(name = "species", required = false) String species,
                                           @RequestParam(name = "breed", required = false) String breed,
                                           @RequestParam(name = "gender", required = false) String gender,
+                                          @RequestParam(name = "include_archived", defaultValue = "false") boolean includeArchived,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
         auth.requireEmail(session);
 
         Query query = new Query();
+        if (!includeArchived) query.addCriteria(Criteria.where("archived").ne(true));
         if (q != null && !q.trim().isEmpty()) {
             Pattern pattern = Pattern.compile(Pattern.quote(q.trim()), Pattern.CASE_INSENSITIVE);
             query.addCriteria(new Criteria().orOperator(
@@ -242,6 +244,7 @@ public class LivestockController {
         String email = auth.requireEmail(session);
         Query query = new Query();
         query.addCriteria(Criteria.where("for_sale").ne(Boolean.FALSE));
+        query.addCriteria(Criteria.where("archived").ne(true));
         return mongoTemplate.find(query, Livestock.class).stream()
                 .filter(this::isActive)
                 .map(animal -> {
@@ -499,6 +502,33 @@ public class LivestockController {
         return success("Animal marked as " + normalized.toLowerCase(), HttpStatus.OK.value());
     }
 
+
+    @PutMapping("/{id}/archive")
+    public Map<String, Object> archive(@PathVariable("id") String id, HttpSession session) {
+        String email = auth.requireEmail(session);
+        requireNonBuyer(session);
+        Livestock existing = requireOwnedRecord(id, session, email);
+        existing.setArchived(true);
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedByEmail(email);
+        existing.setUpdatedAt(new Date());
+        livestockRepository.save(existing);
+        return success("Animal archived successfully", HttpStatus.OK.value());
+    }
+
+    @PutMapping("/{id}/restore")
+    public Map<String, Object> restore(@PathVariable("id") String id, HttpSession session) {
+        String email = auth.requireEmail(session);
+        requireNonBuyer(session);
+        Livestock existing = requireOwnedRecord(id, session, email);
+        existing.setArchived(false);
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedByEmail(email);
+        existing.setUpdatedAt(new Date());
+        livestockRepository.save(existing);
+        return success("Animal restored successfully", HttpStatus.OK.value());
+    }
+
     @DeleteMapping("/{id}")
     public Map<String, Object> delete(@PathVariable("id") String id, HttpSession session) {        String email = auth.requireEmail(session);
         requireNonBuyer(session);
@@ -644,6 +674,7 @@ public class LivestockController {
         json.put("for_sale", a.getForSale() == null || a.getForSale());
         json.put("price", a.getPrice());
         json.put("status", statusOrDefault(a));
+        json.put("archived", a.isArchived());
         json.put("photo_urls", a.getPhotoUrls() == null ? List.of() : a.getPhotoUrls());
         return json;
     }
