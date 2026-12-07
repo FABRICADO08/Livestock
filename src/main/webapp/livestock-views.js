@@ -327,6 +327,7 @@ async function viewDetails(id) {
     const animal = cachedAnimals.find(a => String(a.id) === String(id))
         || cachedSoldAnimals.find(a => String(a.id) === String(id))
         || cachedDeadAnimals.find(a => String(a.id) === String(id))
+        || cachedArchivedAnimals.find(a => String(a.id) === String(id))
         || cachedMarketplace.find(a => String(a.id) === String(id));
     if (!animal) {
         showAlert('Animal not found', 'danger');
@@ -384,6 +385,32 @@ async function viewDetails(id) {
     `;
 
     renderDetailPhotos(animal);
+
+    const archiveButton = document.getElementById('view-archive-btn');
+    const restoreButton = document.getElementById('view-restore-btn');
+    const editButton = document.getElementById('view-edit-btn');
+    const deadButton = document.getElementById('view-dead-btn');
+    const canManage = canModifyAnimal(animal);
+    if (archiveButton) {
+        archiveButton.style.display = canManage && !animal.archived ? 'inline-flex' : 'none';
+        archiveButton.onclick = async () => {
+            try {
+                await archiveAnimal(animal.id);
+                bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
+            } catch (error) { showAlert(error.message, 'danger'); }
+        };
+    }
+    if (restoreButton) {
+        restoreButton.style.display = canManage && animal.archived ? 'inline-flex' : 'none';
+        restoreButton.onclick = async () => {
+            try {
+                await restoreAnimal(animal.id);
+                bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
+            } catch (error) { showAlert(error.message, 'danger'); }
+        };
+    }
+    if (editButton) editButton.style.display = canManage && !animal.archived ? 'inline-flex' : 'none';
+    if (deadButton) deadButton.style.display = canManage && !animal.archived && animal.status !== 'SOLD' ? 'inline-flex' : 'none';
 
     const buyContainer = document.getElementById('detail-buy');
     if (currentUser.role === 'BUYER' && animal.for_sale !== false && !animal.pending_request) {
