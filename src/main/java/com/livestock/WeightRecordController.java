@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
@@ -183,7 +184,7 @@ public class WeightRecordController {
     }
 
     private String normalizeUnit(String unit) {
-        String normalized = unit == null || unit.isBlank() ? "KG" : unit.trim().toUpperCase();
+        String normalized = unit == null || unit.isBlank() ? "KG" : unit.trim().toUpperCase(Locale.ROOT);
         if (!"KG".equals(normalized) && !"LB".equals(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unit must be kg or lb");
         }
