@@ -280,7 +280,7 @@ class LivestockControllerValidationTests {
 
 
     @Test
-    void getByIdRejectsAnotherUsersPrivateAnimal() throws Exception {
+    void getByIdAllowsAnotherFarmUsersAnimal() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
         Livestock privateAnimal = new Livestock();
         privateAnimal.setId("private-1");
@@ -290,8 +290,8 @@ class LivestockControllerValidationTests {
         when(livestockRepository.findById("private-1")).thenReturn(Optional.of(privateAnimal));
 
         mockMvc.perform(get("/api/livestock/private-1").session(session))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error", is("You cannot access this private animal record")));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("private-1")));
     }
 
     @Test
@@ -313,6 +313,24 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.created_by_email").doesNotExist())
                 .andExpect(jsonPath("$.ownership_history").doesNotExist())
                 .andExpect(jsonPath("$.notes").doesNotExist());
+    }
+
+
+    @Test
+    void buyerCannotReadAnotherUsersPrivateAnimal() throws Exception {
+        MockHttpSession session = sessionAs("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock privateAnimal = new Livestock();
+        privateAnimal.setId("private-2");
+        privateAnimal.setSpecies("Cattle");
+        privateAnimal.setCreatedByEmail("seller@example.com");
+        privateAnimal.setForSale(false);
+        privateAnimal.setStatus("ARCHIVED");
+        when(livestockRepository.findById("private-2")).thenReturn(Optional.of(privateAnimal));
+
+        mockMvc.perform(get("/api/livestock/private-2").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", is("Buyers can access active marketplace listings only")));
     }
 
     @Test
@@ -505,7 +523,7 @@ class LivestockControllerValidationTests {
         ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
         verify(mongoTemplate).find(queryCaptor.capture(), org.mockito.ArgumentMatchers.eq(Livestock.class));
         org.assertj.core.api.Assertions.assertThat(queryCaptor.getValue().getQueryObject().toJson())
-                .contains("owner@example.com");
+                .doesNotContain("owner@example.com");
     }
 
 }
