@@ -106,6 +106,7 @@ public class BreedingRecordController {
             previous.stream()
                     .filter(event -> (BreedingRecord.MATING.equals(event.getEventType())
                             || BreedingRecord.PREGNANCY_CONFIRMATION.equals(event.getEventType()))
+                            && event.getEventDate() != null && !event.getEventDate().isBlank()
                             && event.getSireId() != null && !event.getSireId().isBlank())
                     .max(Comparator.comparing(BreedingRecord::getEventDate,
                             Comparator.nullsLast(Comparator.naturalOrder())))
