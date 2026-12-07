@@ -35,6 +35,7 @@ let existingPhotoUrls = [];
 document.addEventListener('DOMContentLoaded', async function() {
     setupEventListeners();
     await initializeAuth();
+    await loadParentOptions();
     await loadAnimalForEdit();
 });
 
@@ -185,6 +186,33 @@ function updateBreedAndClassification() {
     }
 }
 
+async function loadParentOptions(currentId) {
+    const damSelect = document.getElementById('dam-id');
+    const sireSelect = document.getElementById('sire-id');
+    if (!damSelect || !sireSelect) return;
+    try {
+        const response = await fetch('/api/livestock/?status=ALL&page=0&limit=100');
+        if (!response.ok) throw new Error('Could not load parent animal records');
+        const animals = await response.json();
+        const fill = (select, gender) => {
+            select.innerHTML = '<option value="">Unknown / not recorded</option>';
+            animals.filter(a => String(a.id) !== String(currentId || '')
+                && (!a.gender || a.gender.toLowerCase() === gender.toLowerCase()))
+                .forEach(a => {
+                    const option = document.createElement('option');
+                    option.value = a.id;
+                    option.textContent = [a.id_tag || a.rfid_tag || a.id, a.species, a.breed]
+                        .filter(Boolean).join(' · ');
+                    select.appendChild(option);
+                });
+        };
+        fill(damSelect, 'Female');
+        fill(sireSelect, 'Male');
+    } catch (error) {
+        console.warn('Parent animal lookup unavailable:', error);
+    }
+}
+
 async function loadAnimalForEdit() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id');
@@ -233,6 +261,11 @@ async function loadAnimalForEdit() {
         document.getElementById('vaccination-status').value = animal.vaccination_status || '';
         document.getElementById('location').value = animal.location || '';
         document.getElementById('id-tag').value = animal.id_tag || '';
+        document.getElementById('rfid-tag').value = animal.rfid_tag || '';
+        document.getElementById('colour').value = animal.colour || '';
+        document.getElementById('markings').value = animal.markings || '';
+        document.getElementById('dam-id').value = animal.dam_id || '';
+        document.getElementById('sire-id').value = animal.sire_id || '';
         // The ID tag is fixed once the animal exists: it cannot be edited on
         // update, so make the field read-only and skip the duplicate check.
         const idTagInput = document.getElementById('id-tag');
@@ -344,6 +377,11 @@ async function handleFormSubmit(e) {
         vaccination_status: document.getElementById('vaccination-status').value,
         location: document.getElementById('location').value,
         id_tag: idTag,
+        rfid_tag: document.getElementById('rfid-tag').value.trim() || null,
+        colour: document.getElementById('colour').value.trim() || null,
+        markings: document.getElementById('markings').value.trim() || null,
+        dam_id: document.getElementById('dam-id').value || null,
+        sire_id: document.getElementById('sire-id').value || null,
         price: priceValue === '' ? null : parseFloat(priceValue),
         for_sale: document.getElementById('for-sale').checked,
         notes: document.getElementById('notes').value
