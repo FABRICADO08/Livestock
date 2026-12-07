@@ -15,6 +15,20 @@ spring:
       # Do not silently fall back to localhost in a container: that would make the web service
       # appear started while every database-backed request fails.
       uri: ${MONGO_URI}
+  datasource:
+    # Prepared for the PostgreSQL cutover; currently dormant while JPA auto-configuration is guarded.
+    url: ${NEON_JDBC_URL:}
+    username: ${NEON_DATABASE_USERNAME:}
+    password: ${NEON_DATABASE_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${NEON_DB_POOL_MAX_SIZE:5}
+      minimum-idle: ${NEON_DB_POOL_MIN_IDLE:1}
+      connection-timeout: ${NEON_DB_CONNECTION_TIMEOUT_MS:30000}
+  flyway:
+    enabled: ${NEON_FLYWAY_ENABLED:false}
+  jpa:
+    hibernate:
+      ddl-auto: validate
   servlet:
     session:
       cookie:
