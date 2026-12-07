@@ -96,6 +96,21 @@ public class BreedingRecordController {
         LocalDate eventDate = parseDate(record.getEventDate(), "A valid event date (YYYY-MM-DD) is required");
         if (eventDate.isAfter(LocalDate.now())) throw bad("Event date cannot be in the future");
 
+        record.setEventDate(eventDate.toString());
+        List<BreedingRecord> previous = records.findByLivestockId(dam.getId());
+        if (record.getExpectedBirthDate() != null && !record.getExpectedBirthDate().isBlank()) {
+            record.setExpectedBirthDate(parseDate(record.getExpectedBirthDate(),
+                    "Expected birth date must be YYYY-MM-DD").toString());
+        }
+        if (record.getSireId() == null || record.getSireId().isBlank()) {
+            previous.stream()
+                    .filter(event -> (BreedingRecord.MATING.equals(event.getEventType())
+                            || BreedingRecord.PREGNANCY_CONFIRMATION.equals(event.getEventType()))
+                            && event.getSireId() != null && !event.getSireId().isBlank())
+                    .max(Comparator.comparing(BreedingRecord::getEventDate,
+                            Comparator.nullsLast(Comparator.naturalOrder())))
+                    .map(BreedingRecord::getSireId).ifPresent(record::setSireId);
+        }
         if (!"FEMALE".equalsIgnoreCase(dam.getGender())) {
             throw bad("Breeding records must be attached to a female animal (dam)");
         }
@@ -107,7 +122,6 @@ public class BreedingRecordController {
             record.setSireId(null);
         }
 
-        List<BreedingRecord> previous = records.findByLivestockId(dam.getId());
         LocalDate latestHeat = latestDate(previous, BreedingRecord.HEAT);
         LocalDate latestMating = latestDate(previous, BreedingRecord.MATING);
         LocalDate latestConfirmation = latestDate(previous, BreedingRecord.PREGNANCY_CONFIRMATION);
