@@ -45,6 +45,9 @@ async function loadWeightHistory() {
         renderWeightHistoryList();
         const latest = activeWeightRecords[activeWeightRecords.length - 1];
         activeWeightAnimal.weight = latest ? latest.weight_kg : null;
+        document.getElementById('weight-latest-label').textContent = latest
+            ? 'Latest recorded weight: ' + Number(latest.weight).toFixed(1) + ' ' + latest.unit + ' (' + Number(latest.weight_kg).toFixed(1) + ' kg)'
+            : 'No weight measurements recorded yet.';
     } catch (error) {
         list.innerHTML = '<p class="text-danger">Could not load weight history.</p>';
         showAlert(error.message, 'danger');
@@ -137,7 +140,9 @@ function resetWeightForm() {
     document.getElementById('weight-record-form')?.reset();
     document.getElementById('weight-record-id').value = '';
     document.getElementById('weight-unit').value = 'kg';
-    document.getElementById('weight-date').value = new Date().toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('weight-date').value = today;
+    document.getElementById('weight-date').max = today;
     document.getElementById('save-weight-record-btn').textContent = 'Save measurement';
     document.getElementById('cancel-weight-edit-btn').classList.add('d-none');
 }
