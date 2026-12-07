@@ -31,8 +31,16 @@ public class AuthSupport {
     }
 
     public String currentUserRole(HttpSession session) {
-        Object role = session == null ? null : session.getAttribute("userRole");
-        return role instanceof String ? (String) role : null;
+        String email = currentUserEmail(session);
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        String fallbackRole = session == null ? null : (String) session.getAttribute("userRole");
+        String role = resolveRole(email, fallbackRole);
+        if (session != null) {
+            session.setAttribute("userRole", role);
+        }
+        return role;
     }
 
     public String requireEmail(HttpSession session) {
