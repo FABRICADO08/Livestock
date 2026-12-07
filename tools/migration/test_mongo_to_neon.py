@@ -6,6 +6,7 @@ from tools.migration.mongo_to_neon import (
     map_document,
     normalize,
     normalize_tag,
+    normalize_email,
     stable_created_at,
     photo_id_from_url,
 )
@@ -95,3 +96,9 @@ def test_notification_timestamp_fallback_is_stable_for_object_ids():
     second = stable_created_at(str(source_id))
     assert first == second
     assert first == source_id.generation_time
+
+
+def test_email_normalization_matches_case_insensitive_unique_index():
+    assert normalize_email("  Farmer@Example.com ") == "farmer@example.com"
+    assert normalize_email("   ") is None
+    assert normalize_email(None) is None
