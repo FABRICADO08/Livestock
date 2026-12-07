@@ -458,6 +458,7 @@ private fun LivestockApp() {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                animal.rfid_tag?.let { Text("RFID: $it") }
                                                 Text("Status: ${animal.status ?: "ARCHIVED"}")
                                                 animal.color_markings?.let { Text("Colour / markings: $it") }
                                                 Button(onClick = {
