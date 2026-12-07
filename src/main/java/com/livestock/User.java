@@ -1,33 +1,42 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
-@Document(collection = "users")
+@Entity
+@Table(name = "users")
 public class User {
 
     @Id
     private String id;
 
-    @Indexed
-    private String email;
+        private String email;
 
     private String name;
 
     private String phone;
 
-    @Field("google_id")
+    @Column(name = "google_id")
     private String googleId;
 
     private String role = "USER";
 
-    @Field("created_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
+    @Column(name = "created_at")
     private Date createdAt;
 
-    @Field("last_login")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
+    @Column(name = "last_login")
     private Date lastLogin;
 
     public String getId() {
@@ -92,5 +101,11 @@ public class User {
 
     public void setLastLogin(Date lastLogin) {
         this.lastLogin = lastLogin;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
