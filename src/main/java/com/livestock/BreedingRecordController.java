@@ -107,6 +107,7 @@ public class BreedingRecordController {
                     .filter(event -> (BreedingRecord.MATING.equals(event.getEventType())
                             || BreedingRecord.PREGNANCY_CONFIRMATION.equals(event.getEventType()))
                             && event.getEventDate() != null && !event.getEventDate().isBlank()
+                            && !parseDate(event.getEventDate(), "Existing breeding record has an invalid date").isAfter(eventDate)
                             && event.getSireId() != null && !event.getSireId().isBlank())
                     .max(Comparator.comparing(BreedingRecord::getEventDate,
                             Comparator.nullsLast(Comparator.naturalOrder())))
