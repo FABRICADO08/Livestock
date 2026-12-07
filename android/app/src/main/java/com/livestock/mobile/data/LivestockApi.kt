@@ -16,6 +16,12 @@ interface LivestockApi {
     @GET("api/auth/session")
     suspend fun session(): UserSession
 
+    @GET("api/auth/users")
+    suspend fun users(): List<Map<String, Any?>>
+
+    @PUT("api/auth/users/{email}")
+    suspend fun updateUserRole(@Path("email") email: String, @Body body: Map<String, String>): Map<String, String>
+
     @POST("api/auth/logout")
     suspend fun logout(): Map<String, String>
 
