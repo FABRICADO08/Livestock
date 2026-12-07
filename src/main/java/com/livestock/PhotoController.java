@@ -31,7 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Animal photo uploads stored in MongoDB GridFS. Photos belong to a livestock
  * record: only the record owner (or an admin) can add or remove them. Photos
- * are visible to owners/admins and to signed-in users for active marketplace listings.
+ * are visible to authenticated farm users; buyers can view photos only for active marketplace listings.
  */
 @RestController
 @RequestMapping("/api/livestock")
@@ -115,13 +115,10 @@ public class PhotoController {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
         String role = auth.currentUserRole(session);
-        String ownerEmail = animal.getCreatedByEmail() != null
-                ? animal.getCreatedByEmail() : animal.getCreatedBy();
-        boolean owner = ownerEmail != null && ownerEmail.equalsIgnoreCase(auth.requireEmail(session));
         boolean publicListing = (animal.getStatus() == null || "ACTIVE".equalsIgnoreCase(animal.getStatus()))
                 && (animal.getForSale() == null || Boolean.TRUE.equals(animal.getForSale()));
-        if (!"ADMIN".equalsIgnoreCase(role) && !owner && !publicListing) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access photos for this private animal");
+        if ("BUYER".equalsIgnoreCase(role) && !publicListing) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Buyers can access photos for active marketplace listings only");
         }
         GridFsResource resource = gridFsTemplate.getResource(file);
         String contentType = file.getMetadata() != null && file.getMetadata().containsKey("_contentType")
