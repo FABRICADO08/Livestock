@@ -48,7 +48,9 @@ function setupEventListeners() {
     }
     [healthFilter, genderFilter, statusFilter, speciesFilter].forEach(filter => {
         if (filter) filter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
-    })
+    });
+    if (breedFilter) breedFilter.addEventListener('input', debounce(() => { currentPage = 0; loadLivestock(); }, 400));
+    document.getElementById('archived-refresh')?.addEventListener('click', loadArchivedAnimals);
 
     const marketplaceSearch = document.getElementById('marketplace-search');
     const marketplaceSpecies = document.getElementById('marketplace-species');
