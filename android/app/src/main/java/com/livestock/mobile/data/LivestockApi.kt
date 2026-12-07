@@ -8,6 +8,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.PUT
 import retrofit2.http.Multipart
 import retrofit2.http.Part
+import retrofit2.http.Query
 
 interface LivestockApi {
     @POST("api/auth/google")
@@ -33,6 +34,9 @@ interface LivestockApi {
 
     @GET("api/livestock/")
     suspend fun livestock(): List<LivestockItem>
+
+    @GET("api/livestock/")
+    suspend fun livestockByStatus(@Query("status") status: String): List<LivestockItem>
 
     @GET("api/livestock/?status=ALL&include_archived=true&page=0&limit=1000")
     suspend fun allLivestockIncludingArchived(): List<LivestockItem>
