@@ -47,6 +47,12 @@ interface LivestockApi {
     @PUT("api/livestock/{id}")
     suspend fun updateLivestock(@Path("id") id: String, @Body body: SaveLivestockRequest): Map<String, Any?>
 
+    @PUT("api/livestock/{id}/status")
+    suspend fun updateLivestockStatus(
+        @Path("id") id: String,
+        @Body body: Map<String, String>
+    ): Map<String, Any?>
+
     @DELETE("api/livestock/{id}")
     suspend fun deleteLivestock(@Path("id") id: String): Map<String, Any?>
 
