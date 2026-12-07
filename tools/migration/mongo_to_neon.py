@@ -68,7 +68,7 @@ COLLECTIONS: dict[str, tuple[str, dict[str, str], set[str]]] = {
     "notifications": ("notifications", {
         "id": "_id", "recipient_email": "recipient_email", "type": "type",
         "title": "title", "message": "message", "link": "link",
-        "read_flag": "read", "created_at": "created_at",
+        "read_flag": "read_flag", "created_at": "created_at",
     }, set()),
     "breeding_records": ("breeding_records", {
         "id": "_id", "livestock_id": "livestock_id", "event_type": "event_type",
@@ -180,8 +180,6 @@ def main() -> int:
                     )
                 photo_imported += 1
             counts["gridfs_photos"] = {"source": photo_read, "processed": photo_imported, "orphaned": photo_orphaned}
-            if args.apply:
-                conn.commit()
     mongo.close()
     print(json.dumps({"mode": "APPLY" if args.apply else "DRY_RUN", "collections": counts}, indent=2))
     if any(v.get("orphaned", 0) for v in counts.values()):
