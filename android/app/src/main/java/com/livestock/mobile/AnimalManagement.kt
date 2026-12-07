@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -62,7 +63,8 @@ fun AnimalEditorDialog(
     var colorMarkings by remember(animal) { mutableStateOf(animal?.color_markings.orEmpty()) }
     var damId by remember(animal) { mutableStateOf(animal?.dam_id.orEmpty()) }
     var sireId by remember(animal) { mutableStateOf(animal?.sire_id.orEmpty()) }
-    var notes by remember(animal) { mutableStateOf("") }
+    var notes by remember(animal) { mutableStateOf(animal?.notes.orEmpty()) }
+    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: false) }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
 
@@ -83,7 +85,7 @@ fun AnimalEditorDialog(
                 OutlinedTextField(classification, { classification = it }, label = { Text("Classification") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(productionType, { productionType = it }, label = { Text("Production type") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(vaccinationStatus, { vaccinationStatus = it }, label = { Text("Vaccination status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Animal status: ACTIVE, SOLD or DEAD") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
+                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Animal status: ACTIVE, SOLD, DEAD or ARCHIVED") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(health, { health = it }, label = { Text("Health status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(location, { location = it }, label = { Text("Location / camp") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -103,6 +105,10 @@ fun AnimalEditorDialog(
                             )
                         }
                     }
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = forSale, onCheckedChange = { forSale = it })
+                    Text("List this animal for sale")
                 }
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -131,7 +137,7 @@ fun AnimalEditorDialog(
                         dam_id = damId.trim().ifBlank { null },
                         sire_id = sireId.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
-                        for_sale = price.toDoubleOrNull() != null,
+                        for_sale = forSale,
                         price = price.toDoubleOrNull()
                     )
                     scope.launch {
