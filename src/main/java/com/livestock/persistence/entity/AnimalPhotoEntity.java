@@ -10,6 +10,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "animal_photos")
@@ -23,6 +25,8 @@ public class AnimalPhotoEntity {
     @Column(name = "file_name", length = 255) private String fileName;
     @Column(name = "image_data", nullable = false, columnDefinition = "bytea") private byte[] imageData;
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at", nullable = false) private Date createdAt = new Date();
     @PrePersist
     void assignIdWhenMissing() {
