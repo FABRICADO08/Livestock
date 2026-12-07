@@ -80,4 +80,27 @@ class BreedingReminderControllerTests {
         mockMvc.perform(get("/api/livestock/breeding-due").session(session))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void hidesOldExpectedBirthAfterANewMatingCycleStarts() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("farmer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("USER");
+        Livestock dam = new Livestock();
+        dam.setId("dam-1"); dam.setSpecies("Cattle"); dam.setCreatedByEmail("farmer@example.com");
+        BreedingRecord confirmation = new BreedingRecord();
+        confirmation.setLivestockId("dam-1");
+        confirmation.setEventType(BreedingRecord.PREGNANCY_CONFIRMATION);
+        confirmation.setEventDate(LocalDate.now().minusDays(30).toString());
+        confirmation.setExpectedBirthDate(LocalDate.now().plusDays(20).toString());
+        BreedingRecord newMating = new BreedingRecord();
+        newMating.setLivestockId("dam-1");
+        newMating.setEventType(BreedingRecord.MATING);
+        newMating.setEventDate(LocalDate.now().minusDays(2).toString());
+        when(livestock.findAll()).thenReturn(List.of(dam));
+        when(records.findAll()).thenReturn(List.of(confirmation, newMating));
+
+        mockMvc.perform(get("/api/livestock/breeding-due").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").doesNotExist());
+    }
 }
