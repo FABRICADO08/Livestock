@@ -65,12 +65,15 @@ public class BreedingReminderController {
             catch (RuntimeException ignored) { continue; }
             boolean pregnancyEnded = all.stream().anyMatch(event -> {
                 if (!Objects.equals(event.getLivestockId(), confirmation.getLivestockId())
-                        || !(BreedingRecord.BIRTH.equals(event.getEventType())
-                            || (BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType())
-                                && !"PREGNANT".equalsIgnoreCase(event.getOutcome())))
                         || event.getEventDate() == null || event.getEventDate().isBlank()) return false;
-                try { return !LocalDate.parse(event.getEventDate()).isBefore(confirmationDate); }
-                catch (RuntimeException ignored) { return false; }
+                try {
+                    LocalDate otherDate = LocalDate.parse(event.getEventDate());
+                    if (BreedingRecord.MATING.equals(event.getEventType())) return otherDate.isAfter(confirmationDate);
+                    boolean terminalOutcome = BreedingRecord.BIRTH.equals(event.getEventType())
+                            || (BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType())
+                                && !"PREGNANT".equalsIgnoreCase(event.getOutcome()));
+                    return terminalOutcome && !otherDate.isBefore(confirmationDate);
+                } catch (RuntimeException ignored) { return false; }
             });
             if (pregnancyEnded) continue;
             String label = (dam.getSpecies() == null ? "Animal" : dam.getSpecies())
