@@ -67,6 +67,7 @@ private fun LivestockApp() {
     var archivedMode by remember { mutableStateOf(false) }
     var herdQuery by remember { mutableStateOf("") }
     var herdGender by remember { mutableStateOf("All") }
+    var herdSpecies by remember { mutableStateOf("All") }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
     var marketplaceSort by remember { mutableStateOf("Newest") }
@@ -241,10 +242,16 @@ private fun LivestockApp() {
                                     val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.location, animal.color_markings)
                                         .any { it.contains(query, ignoreCase = true) }
                                     val matchesGender = herdGender == "All" || animal.gender.equals(herdGender, ignoreCase = true)
-                                    matchesQuery && matchesGender
+                                    val matchesSpecies = herdSpecies == "All" || animal.species.equals(herdSpecies, ignoreCase = true)
+                                    matchesQuery && matchesGender && matchesSpecies
                                 }
                                 if (tab == 1 && user?.role != "BUYER") {
                                     TextField(value = herdQuery, onValueChange = { herdQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search species, breed, tag or markings") }, singleLine = true)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Cattle", "Sheep", "Goat", "Pig", "Poultry").forEach { species ->
+                                            OutlinedButton(onClick = { herdSpecies = species }) { Text(if (herdSpecies == species) "✓ $species" else species) }
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("All", "Male", "Female").forEach { gender ->
                                             OutlinedButton(onClick = { herdGender = gender }) { Text(if (herdGender == gender) "✓ $gender" else gender) }
