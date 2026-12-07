@@ -4,10 +4,14 @@ async function loadLivestock() {
     try {
         const searchTerm = document.getElementById('search-input')?.value || '';
         const filter = document.getElementById('health-filter')?.value || '';
+        const species = document.getElementById('species-filter')?.value || '';
+        const gender = document.getElementById('gender-filter')?.value || '';
 
         let url = `/api/livestock/?page=${currentPage}&limit=${pageSize}`;
         if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
         if (filter) url += `&filter=${encodeURIComponent(filter)}`;
+        if (species) url += `&species=${encodeURIComponent(species)}`;
+        if (gender) url += `&gender=${encodeURIComponent(gender)}`;
 
         const response = await fetch(url);
         if (!response.ok) {
