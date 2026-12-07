@@ -41,10 +41,12 @@ function setupEventListeners() {
     const healthFilter = document.getElementById('health-filter');
     const genderFilter = document.getElementById('gender-filter');
     const statusFilter = document.getElementById('status-filter');
+    const speciesFilter = document.getElementById('species-filter');
+    const breedFilter = document.getElementById('breed-filter');
     if (searchInput) {
         searchInput.addEventListener('input', debounce(() => { currentPage = 0; loadLivestock(); }, 400));
     }
-    [healthFilter, genderFilter, statusFilter].forEach(filter => {
+    [healthFilter, genderFilter, statusFilter, speciesFilter].forEach(filter => {
         if (filter) filter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
     })
 
