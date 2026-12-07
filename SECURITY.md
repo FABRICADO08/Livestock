@@ -14,7 +14,7 @@ protected.
 ## Dependency & Vulnerability Management
 
 - **Dependabot** (`.github/dependabot.yml`) opens weekly pull requests for
-  Maven dependencies, GitHub Actions, and Docker base images whenever new
+  Maven and Android Gradle dependencies, GitHub Actions, and Docker base images whenever new
   versions are published.
 - **CI** (`.github/workflows/ci.yml`) builds and tests every push and pull request.
 - **CodeQL** is configured through GitHub repository security settings (default setup); it performs static analysis and uploads code-scanning results. There is no custom CodeQL workflow in this repository.
