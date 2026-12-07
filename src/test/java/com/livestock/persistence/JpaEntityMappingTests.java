@@ -12,13 +12,12 @@ import com.livestock.PurchaseRequest;
 import com.livestock.User;
 import com.livestock.WeightRecord;
 import com.livestock.persistence.entity.AnimalPhotoEntity;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.lang.reflect.Method;
 import java.util.List;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import org.junit.jupiter.api.Test;
 
 class JpaEntityMappingTests {
@@ -79,9 +78,9 @@ class JpaEntityMappingTests {
         for (Class<?> entityType : ENTITIES) {
             for (var field : entityType.getDeclaredFields()) {
                 if (field.getType() == java.util.Date.class) {
-                    JdbcTypeCode jdbcType = field.getAnnotation(JdbcTypeCode.class);
-                    assertNotNull(jdbcType, entityType.getSimpleName() + "." + field.getName());
-                    assertEquals(SqlTypes.TIMESTAMP_WITH_TIMEZONE, jdbcType.value());
+                    Convert converter = field.getAnnotation(Convert.class);
+                    assertNotNull(converter, entityType.getSimpleName() + "." + field.getName());
+                    assertEquals(com.livestock.persistence.converter.UtcDateTimeConverter.class, converter.converter());
                 }
             }
         }
