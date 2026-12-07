@@ -97,24 +97,45 @@ def normalize(value: Any) -> Any:
     return value
 
 def map_document(source_name: str, doc: dict[str, Any]) -> dict[str, Any]:
-    table, mapping, _ = COLLECTIONS[source_name]
+    _, mapping, _ = COLLECTIONS[source_name]
     row = {target: normalize(doc.get(source_field)) for target, source_field in mapping.items()}
     if not row.get("id"):
         raise ValueError(f"{source_name}: encountered a record without _id")
-    if source_name == "livestock":
+    if source_name == "users":
+        row["role"] = row.get("role") or "USER"
+    elif source_name == "livestock":
         row["ownership_history"] = row.get("ownership_history") or []
         row["photo_urls"] = row.get("photo_urls") or []
-        row["id_tag_normalized"] = row.get("id_tag_normalized") or normalize_tag(row.get("id_tag"))
-        row["rfid_tag_normalized"] = row.get("rfid_tag_normalized") or normalize_tag(row.get("rfid_tag"))
+        # Recompute these values using the same canonical rule as Livestock setters.
+        row["id_tag_normalized"] = normalize_tag(row.get("id_tag"))
+        row["rfid_tag_normalized"] = normalize_tag(row.get("rfid_tag"))
+        row["status"] = row.get("status") or "ACTIVE"
+        if "for_sale" not in doc:
+            row["for_sale"] = True
     elif source_name == "weight_records":
         row["change_history"] = row.get("change_history") or []
+        row["unit"] = row.get("unit") or "kg"
         if row["deleted"] is None:
             row["deleted"] = False
+    elif source_name == "purchase_requests":
+        row["status"] = row.get("status") or "PENDING"
     elif source_name == "breeding_records":
         row["offspring_ids"] = row.get("offspring_ids") or []
-    elif source_name == "notifications" and row["read_flag"] is None:
-        row["read_flag"] = False
+    elif source_name == "notifications":
+        if row["read_flag"] is None:
+            row["read_flag"] = False
+        if row["created_at"] is None:
+            row["created_at"] = stable_created_at(doc.get("_id"))
     return row
+
+
+def stable_created_at(source_id: Any) -> datetime:
+    if isinstance(source_id, ObjectId):
+        return source_id.generation_time.astimezone(timezone.utc)
+    if ObjectId.is_valid(str(source_id)):
+        return ObjectId(str(source_id)).generation_time.astimezone(timezone.utc)
+    # Deterministic fallback for legacy notifications without a timestamp or ObjectId.
+    return datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def normalize_tag(value: Any) -> str | None:
@@ -180,6 +201,11 @@ def main() -> int:
     # Fail fast before touching the target if either endpoint is unreachable.
     mongo.admin.command("ping")
     counts: dict[str, dict[str, int]] = {}
+    source_livestock_ids = {
+        str(doc["_id"]) for doc in source["livestock"].find({}, {"_id": 1})
+    }
+    seen_id_tags: dict[str, str] = {}
+    seen_rfid_tags: dict[str, str] = {}
     with psycopg.connect(pg_dsn, sslmode="require") as conn:
         with conn.transaction():
             for source_name, (table, mapping, json_columns) in COLLECTIONS.items():
@@ -187,6 +213,26 @@ def main() -> int:
                 for doc in source[source_name].find({}).batch_size(args.batch_size):
                     read += 1
                     row = map_document(source_name, doc)
+                    if source_name == "livestock":
+                        for field, seen, label in (
+                            ("id_tag_normalized", seen_id_tags, "ID"),
+                            ("rfid_tag_normalized", seen_rfid_tags, "RFID"),
+                        ):
+                            tag = row.get(field)
+                            if tag and tag in seen and seen[tag] != row["id"]:
+                                raise RuntimeError(
+                                    f"Duplicate normalized {label} tag {tag!r} on source records "
+                                    f"{seen[tag]!r} and {row['id']!r}; resolve before importing"
+                                )
+                            if tag:
+                                seen[tag] = row["id"]
+                    if source_name in {"health_records", "weight_records", "breeding_records"}:
+                        animal_id = row.get("livestock_id")
+                        if not animal_id or animal_id not in source_livestock_ids:
+                            raise RuntimeError(
+                                f"{source_name} record {row['id']!r} references missing livestock_id "
+                                f"{animal_id!r}; resolve source integrity before importing"
+                            )
                     state = insert_row(conn, table, row, json_columns, args.apply)
                     if state == "inserted":
                         inserted += 1
@@ -236,7 +282,19 @@ def main() -> int:
                     if photo_cursor.rowcount == 1:
                         photo_imported += 1
                     else:
-                        photo_existing += 1
+                        same_photo = conn.execute(
+                            """SELECT 1 FROM animal_photos
+                               WHERE id = %s AND livestock_id = %s AND content_type = %s
+                                 AND file_name = %s AND image_data = %s
+                                 AND created_by_email IS NOT DISTINCT FROM %s
+                                 AND created_at IS NOT DISTINCT FROM %s""",
+                            (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo",
+                             data, metadata.get("created_by_email"), normalize(file_doc.get("uploadDate"))),
+                        ).fetchone()
+                        if same_photo:
+                            photo_existing += 1
+                        else:
+                            photo_conflicts += 1
                 else:
                     already_there = conn.execute(
                         "SELECT 1 FROM animal_photos WHERE id = %s AND livestock_id = %s AND content_type = %s AND file_name = %s AND image_data = %s",
