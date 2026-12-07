@@ -533,9 +533,12 @@ public class LivestockController {
         try {
             livestockRepository.save(animal);
         } catch (org.springframework.dao.DuplicateKeyException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "An animal with ID tag '" + (animal.getIdTag() == null ? "" : animal.getIdTag().trim())
-                            + "' already exists. ID tags must be unique.");
+            boolean rfidConflict = e.getMessage() != null && e.getMessage().contains("rfid_tag_normalized");
+            String message = rfidConflict
+                    ? "An animal with RFID tag '" + (animal.getRfidTag() == null ? "" : animal.getRfidTag().trim()) + "' already exists."
+                    : "An animal with ID tag '" + (animal.getIdTag() == null ? "" : animal.getIdTag().trim())
+                            + "' already exists. ID tags must be unique.";
+            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
         }
     }
 
