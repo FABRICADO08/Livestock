@@ -46,7 +46,7 @@ Use Neon's pooled endpoint for application traffic and the direct endpoint for m
 
 A repeatable Python importer lives in `tools/migration/mongo_to_neon.py`. It is the only part of the repository that still uses PyMongo, BSON ObjectId and GridFS, because it reads the legacy source database. These dependencies are not part of the Spring Boot runtime.
 
-The importer covers all seven collections and GridFS photo bytes. It preserves string IDs, converts BSON dates/IDs, recomputes normalized livestock tags, applies deterministic defaults for legacy rows, checks source relationships, preflights duplicate normalized tags against source and target, and compares existing records and photo bytes/metadata without overwriting conflicts. It is dry-run by default.
+The importer covers all seven collections and GridFS photo bytes. It preserves string IDs, converts BSON dates/IDs, recomputes normalized livestock tags, applies deterministic defaults for legacy rows, checks animal references and pedigree parents, preflights case-insensitive duplicate user emails and normalized livestock tags against source and target, and compares existing records and photo bytes/metadata without overwriting conflicts. It is dry-run by default.
 
 Install the pinned dependencies:
 
