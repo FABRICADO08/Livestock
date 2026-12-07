@@ -185,4 +185,22 @@ class BreedingRecordControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Record pregnancy confirmation after the latest mating event before recording its outcome or birth")));
     }
+
+    @Test
+    void pregnancyConfirmationRequiresExpectedBirthDate() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(livestock.findById("sire-1")).thenReturn(Optional.of(animal("sire-1", "farmer@example.com", "Male")));
+        BreedingRecord mating = new BreedingRecord();
+        mating.setEventType(BreedingRecord.MATING);
+        mating.setEventDate(LocalDate.now().minusDays(20).toString());
+        mating.setSireId("sire-1");
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of(mating));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"PREGNANCY_CONFIRMATION\",\"event_date\":\"" + LocalDate.now().minusDays(5) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Expected birth date is required for pregnancy confirmation")));
+    }
 }
