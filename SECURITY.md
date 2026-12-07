@@ -16,8 +16,8 @@ protected.
 - **Dependabot** (`.github/dependabot.yml`) opens weekly pull requests for
   Maven dependencies, GitHub Actions, and Docker base images whenever new
   versions are published.
-- **CI** (`.github/workflows/ci.yml`) builds and tests every pull request, so
-  dependency updates are verified before merging.
+- **CI** (`.github/workflows/ci.yml`) builds and tests every push and pull request.
+- **CodeQL** (`.github/workflows/codeql.yml`) performs scheduled Java/Kotlin static analysis and uploads code-scanning results.
 - Repository maintainers should also enable **Dependency graph**,
   **Dependabot alerts**, and **Dependabot security updates** under
   *Settings → Code security* so known CVEs trigger automatic fix PRs
@@ -35,3 +35,12 @@ reproduce, and potential impact. You can expect an acknowledgement within a
 few days and a status update once the report is triaged. If the report is
 accepted, a fix will be developed and released on `main`, and credit will be
 given in the security advisory unless you prefer to remain anonymous.
+
+
+## Secret handling and incident response
+
+- Never commit `local.properties`, `.env`, OAuth credentials, database connection strings, signing keys or service-account files.
+- Store runtime credentials in the deployment platform's secret store and CI-only values in GitHub Actions secrets.
+- If a credential is committed or exposed, revoke/rotate it immediately. Removing the file from the current branch does not remove it from Git history; history cleanup must be coordinated after rotation.
+- Production session cookies must remain Secure and HttpOnly. Credentialed CORS requests must use an explicit origin allowlist.
+- Android builds must receive the Google web client ID through a local Gradle property or CI secret; do not hardcode private signing material in the repository.
