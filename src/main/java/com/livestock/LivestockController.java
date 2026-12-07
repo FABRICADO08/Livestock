@@ -285,6 +285,10 @@ public class LivestockController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found");
         }
         Map<String, Object> json = toJson(animal);
+        if ("BUYER".equalsIgnoreCase(role)) {
+            json.put("dam_id", null);
+            json.put("sire_id", null);
+        }
         json.put("offspring_ids", livestockRepository.findAll().stream()
                 .filter(child -> child.getId() != null && !child.getId().equals(animal.getId()))
                 .filter(child -> id.equals(child.getDamId()) || id.equals(child.getSireId()))
