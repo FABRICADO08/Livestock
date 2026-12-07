@@ -46,6 +46,7 @@ class NeonPostgresPersistenceIntegrationTests {
         registry.add("NEON_DATABASE_USERNAME", POSTGRES::getUsername);
         registry.add("NEON_DATABASE_PASSWORD", POSTGRES::getPassword);
         registry.add("NEON_FLYWAY_ENABLED", () -> "true");
+        registry.add("spring.flyway.enabled", () -> "true");
     }
 
     @Autowired UserRepository users;
