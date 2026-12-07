@@ -134,13 +134,6 @@ public class LivestockController {
         if ("BUYER".equalsIgnoreCase(role)) return List.of();
 
         Query query = new Query();
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-            String displayName = UserDisplayNameSupport.resolve(mongoTemplate, auth.requireEmail(session));
-            query.addCriteria(new Criteria().orOperator(
-                    Criteria.where("created_by_email").is(auth.requireEmail(session)),
-                    Criteria.where("created_by").is(auth.requireEmail(session)),
-                    Criteria.where("created_by").is(displayName)));
-        }
         if (q != null && !q.trim().isEmpty()) {
             Pattern pattern = Pattern.compile(Pattern.quote(q.trim()), Pattern.CASE_INSENSITIVE);
             query.addCriteria(new Criteria().orOperator(
@@ -216,12 +209,12 @@ public class LivestockController {
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
         String role = auth.currentUserRole(session);
-        if (!"ADMIN".equalsIgnoreCase(role) && !isOwnedBy(animal, auth.requireEmail(session))
-                && !(isActive(animal) && (animal.getForSale() == null || Boolean.TRUE.equals(animal.getForSale())))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access this private animal record");
+        boolean publicListing = isActive(animal)
+                && (animal.getForSale() == null || Boolean.TRUE.equals(animal.getForSale()));
+        if ("BUYER".equalsIgnoreCase(role) && !publicListing) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Buyers can access active marketplace listings only");
         }
-        return "ADMIN".equalsIgnoreCase(role) || isOwnedBy(animal, auth.requireEmail(session))
-                ? toJson(animal) : toMarketplaceJson(animal);
+        return "BUYER".equalsIgnoreCase(role) ? toMarketplaceJson(animal) : toJson(animal);
     }
 
     // Vaccination records due within 30 days (or overdue) for the animals the
@@ -281,14 +274,7 @@ public class LivestockController {
 
         List<Livestock> all = livestockRepository.findAll();
         String role = auth.currentUserRole(session);
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-            if ("BUYER".equalsIgnoreCase(role)) {
-                all = List.of();
-            } else {
-                String email = auth.requireEmail(session);
-                all = all.stream().filter(animal -> isOwnedBy(animal, email)).toList();
-            }
-        }
+        if ("BUYER".equalsIgnoreCase(role)) all = List.of();
         long healthy = all.stream().filter(a -> "Healthy".equals(a.getHealthStatus())).count();
         long sick = all.stream().filter(a -> a.getHealthStatus() != null && !"Healthy".equals(a.getHealthStatus())).count();
         long speciesCount = all.stream().map(Livestock::getSpecies).filter(Objects::nonNull).distinct().count();
