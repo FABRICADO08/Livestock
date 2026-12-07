@@ -149,11 +149,11 @@ public class LivestockController {
         if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
         if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
         if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-            query.addCriteria(Criteria.where("created_by_email").is(email));
-        }
-
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+            all.removeIf(animal -> !ownedBy(animal, email, displayName));
+        }
         Comparator<Livestock> comparator = comparatorFor(sort);
         if (comparator != null) {
             all.sort(comparator);
@@ -200,8 +200,8 @@ public class LivestockController {
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
         String role = auth.currentUserRole(session);
-        String ownerEmail = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
-        if (!"ADMIN".equalsIgnoreCase(role) && (ownerEmail == null || !email.equalsIgnoreCase(ownerEmail))) {
+        String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        if (!"ADMIN".equalsIgnoreCase(role) && !ownedBy(animal, email, displayName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only view your own livestock records");
         }
         return toJson(animal);
@@ -482,12 +482,18 @@ public class LivestockController {
         }
         Livestock existing = found.get();
         String role = auth.currentUserRole(session);
-        String ownerEmail = existing.getCreatedByEmail() != null ? existing.getCreatedByEmail() : existing.getCreatedBy();
-        if (!"ADMIN".equalsIgnoreCase(role)
-                && (ownerEmail == null || !email.equalsIgnoreCase(ownerEmail))) {
+        String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        if (!"ADMIN".equalsIgnoreCase(role) && !ownedBy(existing, email, displayName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only modify your own records");
         }
         return existing;
+    }
+
+    private boolean ownedBy(Livestock animal, String email, String displayName) {
+        if (animal.getCreatedByEmail() != null && animal.getCreatedByEmail().equalsIgnoreCase(email)) return true;
+        String createdBy = animal.getCreatedBy();
+        return createdBy != null && (createdBy.equalsIgnoreCase(email)
+                || (displayName != null && createdBy.equalsIgnoreCase(displayName)));
     }
 
     private Comparator<Livestock> comparatorFor(String sort) {
