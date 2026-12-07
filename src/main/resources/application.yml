@@ -9,7 +9,6 @@ spring:
     jpa:
       repositories:
         enabled: false
-  data:
     mongodb:
       # Production must receive an explicit managed MongoDB URI from the hosting environment.
       # Do not silently fall back to localhost in a container: that would make the web service
