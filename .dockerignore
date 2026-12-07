@@ -1,0 +1,13 @@
+# Keep local Maven output out of the image context. The CI test job creates
+# target/ before the Docker build, and those files must not be copied as root-owned
+# artifacts into the non-root builder stage.
+target/
+**/target/
+
+# Exclude repository metadata and local-only configuration.
+.git/
+**/.git/
+local.properties
+**/local.properties
+.env
+.env.*

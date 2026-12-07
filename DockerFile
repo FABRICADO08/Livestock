@@ -1,7 +1,11 @@
-# Step 1: Build the application using Maven
+# Step 1: Build the application using Maven without root privileges
 FROM maven:3-eclipse-temurin-27 AS build
-COPY . /app
+RUN groupadd --system --gid 10001 builder \
+ && useradd --system --uid 10001 --gid builder --create-home --home-dir /home/builder builder
 WORKDIR /app
+RUN chown builder:builder /app
+COPY --chown=builder:builder . /app
+USER 10001:10001
 RUN mvn clean package -DskipTests
 
 # Step 2: Run the Spring Boot application using Temurin
