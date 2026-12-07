@@ -107,6 +107,7 @@ public class LivestockController {
                                           @RequestParam(name = "filter", required = false) String filter,
                                           @RequestParam(name = "sort", required = false) String sort,
                                           @RequestParam(name = "status", required = false) String status,
+                                          @RequestParam(name = "gender", required = false) String gender,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
@@ -120,6 +121,9 @@ public class LivestockController {
                     Criteria.where("breed").regex(pattern),
                     Criteria.where("id_tag").regex(pattern),
                     Criteria.where("color_markings").regex(pattern)));
+        }
+        if (gender != null && !gender.isBlank()) {
+            query.addCriteria(Criteria.where("gender").is(gender.trim()));
         }
         if ("healthy".equalsIgnoreCase(filter)) {
             query.addCriteria(Criteria.where("health_status").is("Healthy"));
