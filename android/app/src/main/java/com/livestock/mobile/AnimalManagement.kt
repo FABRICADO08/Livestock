@@ -84,7 +84,7 @@ fun AnimalEditorDialog(
                 OutlinedTextField(acquisitionDate, { acquisitionDate = it }, label = { Text("Acquisition date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(productionType, { productionType = it }, label = { Text("Production type") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(vaccinationStatus, { vaccinationStatus = it }, label = { Text("Vaccination status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Lifecycle status (ACTIVE / SOLD / DEAD / ARCHIVED)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Lifecycle status (ACTIVE / SOLD / DEAD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Checkbox(checked = forSale, onCheckedChange = { forSale = it })
                     Text("List this animal for sale")
