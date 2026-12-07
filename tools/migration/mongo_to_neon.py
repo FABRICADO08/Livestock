@@ -164,6 +164,23 @@ def photo_id_from_url(url: Any) -> str | None:
     candidate = url.rstrip("/").split("/")[-1]
     return candidate or None
 
+def collect_photo_references(animals: Any) -> tuple[dict[str, str], set[str]]:
+    """Return photo -> animal ownership and IDs referenced by multiple animals."""
+    owners: dict[str, str] = {}
+    ambiguous: set[str] = set()
+    for animal in animals:
+        animal_id = str(animal["_id"])
+        for url in animal.get("photo_urls") or []:
+            photo_id = photo_id_from_url(url)
+            if not photo_id:
+                continue
+            previous_owner = owners.get(photo_id)
+            if previous_owner and previous_owner != animal_id:
+                ambiguous.add(photo_id)
+            else:
+                owners[photo_id] = animal_id
+    return owners, ambiguous
+
 
 def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> str:
     columns = list(row)
@@ -298,18 +315,9 @@ def main() -> int:
                     "reconciled": inserted + existing == read and conflicts == 0
                 }
 
-            livestock_photo_refs: dict[str, str] = {}
-            ambiguous_photo_refs: set[str] = set()
-            for animal in source["livestock"].find({}, {"_id": 1, "photo_urls": 1}):
-                animal_id = str(animal["_id"])
-                for url in animal.get("photo_urls") or []:
-                    photo_id = photo_id_from_url(url)
-                    if photo_id:
-                        previous_owner = livestock_photo_refs.get(photo_id)
-                        if previous_owner and previous_owner != animal_id:
-                            ambiguous_photo_refs.add(photo_id)
-                        else:
-                            livestock_photo_refs[photo_id] = animal_id
+            livestock_photo_refs, ambiguous_photo_refs = collect_photo_references(
+                source["livestock"].find({}, {"_id": 1, "photo_urls": 1})
+            )
 
             # Detect broken photo URLs before importing: every referenced GridFS ID
             # must exist, and one blob must not be assigned to multiple animals.
