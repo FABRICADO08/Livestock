@@ -349,4 +349,33 @@ class LivestockControllerValidationTests {
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("SOLD");
     }
+
+    @Test
+    void createPersistsRfidTagAndRejectsDuplicateCaseInsensitively() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("existing-1");
+        existing.setRfidTag("RFID-001");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+        String duplicateBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"rfid-001\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(duplicateBody))
+                .andExpect(status().isConflict());
+
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of());
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("new-1");
+            return saved;
+        });
+        String validBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"RFID-002\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("success")));
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("RFID-002");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTagNormalized()).isEqualTo("RFID-002");
+    }
 }
