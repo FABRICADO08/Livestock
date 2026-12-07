@@ -69,6 +69,15 @@ fun AnimalEditorDialog(
     var notes by remember(animal) { mutableStateOf(animal?.notes.orEmpty()) }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
+    var offspringIds by remember(animal) { mutableStateOf(animal?.offspring_ids.orEmpty()) }
+
+    LaunchedEffect(animal?.id) {
+        if (animal != null) {
+            runCatching { ApiClient.api.getLivestock(animal.id) }
+                .onSuccess { offspringIds = it.offspring_ids }
+                .onFailure { onError(it.message ?: "Could not load related animal records") }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
