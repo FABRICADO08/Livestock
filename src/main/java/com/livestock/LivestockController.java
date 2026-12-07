@@ -173,7 +173,6 @@ public class LivestockController {
         }
 
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
-        String role = auth.currentUserRole(session);
         if (!"ADMIN".equalsIgnoreCase(role)) {
             if ("BUYER".equalsIgnoreCase(role)) {
                 all = List.of();
