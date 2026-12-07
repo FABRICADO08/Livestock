@@ -396,7 +396,7 @@ public class LivestockController {
                     ? seller.getName() : seller.getEmail());
         }
 
-        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(userRepository, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         saveHandlingDuplicateIdTag(existing);
@@ -426,7 +426,7 @@ public class LivestockController {
         }
 
         existing.setStatus(normalized);
-        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(userRepository, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         livestockRepository.save(existing);
@@ -486,7 +486,7 @@ public class LivestockController {
         String createdBy = animal.getCreatedBy();
         if (createdBy == null) return false;
         return createdBy.equalsIgnoreCase(email)
-                || createdBy.equalsIgnoreCase(UserDisplayNameSupport.resolve(mongoTemplate, email));
+                || createdBy.equalsIgnoreCase(UserDisplayNameSupport.resolve(userRepository, email));
     }
 
     private Map<String, Object> ownershipEvent(String from, String to, Date changedAt,
