@@ -1,26 +1,33 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * A dated animal weight measurement. Edits and removals are retained in the
  * change history; normal list responses exclude soft-deleted measurements.
  */
-@Document(collection = "weight_records")
+@Entity
+@Table(name = "weight_records")
 public class WeightRecord {
 
     @Id
     private String id;
 
     @JsonProperty("livestock_id")
-    @Field("livestock_id")
+    @Column(name = "livestock_id")
     private String livestockId;
 
     private Double weight;
@@ -28,11 +35,11 @@ public class WeightRecord {
     private String unit = "kg";
 
     @JsonProperty("weight_kg")
-    @Field("weight_kg")
+    @Column(name = "weight_kg")
     private Double weightKg;
 
     @JsonProperty("measured_at")
-    @Field("measured_at")
+    @Column(name = "measured_at")
     private String measuredAt;
 
     private String notes;
@@ -40,33 +47,37 @@ public class WeightRecord {
     private String source;
 
     @JsonProperty("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email")
     private String createdByEmail;
 
     @JsonProperty("created_at")
-    @Field("created_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     @JsonProperty("updated_by_email")
-    @Field("updated_by_email")
+    @Column(name = "updated_by_email")
     private String updatedByEmail;
 
     @JsonProperty("updated_at")
-    @Field("updated_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "updated_at")
     private Date updatedAt;
 
     private Boolean deleted = false;
 
     @JsonProperty("deleted_by_email")
-    @Field("deleted_by_email")
+    @Column(name = "deleted_by_email")
     private String deletedByEmail;
 
     @JsonProperty("deleted_at")
-    @Field("deleted_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "deleted_at")
     private Date deletedAt;
 
     @JsonProperty("change_history")
-    @Field("change_history")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "change_history", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, Object>> changeHistory = new ArrayList<>();
 
     public String getId() { return id; }
@@ -102,5 +113,11 @@ public class WeightRecord {
     public List<Map<String, Object>> getChangeHistory() { return changeHistory; }
     public void setChangeHistory(List<Map<String, Object>> changeHistory) {
         this.changeHistory = changeHistory == null ? new ArrayList<>() : changeHistory;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
