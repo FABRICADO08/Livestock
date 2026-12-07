@@ -246,7 +246,7 @@ private fun LivestockApp() {
                                     matchesQuery && matchesGender && matchesSpecies
                                 }
                                 if (tab == 1 && user?.role != "BUYER") {
-                                    TextField(value = herdQuery, onValueChange = { herdQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search species, breed, tag or markings") }, singleLine = true)
+                                    TextField(value = herdQuery, onValueChange = { herdQuery = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search species, breed, ear/RFID tag or markings") }, singleLine = true)
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("All", "Cattle", "Sheep", "Goat", "Pig", "Poultry").forEach { species ->
                                             OutlinedButton(onClick = { herdSpecies = species }) { Text(if (herdSpecies == species) "✓ $species" else species) }
