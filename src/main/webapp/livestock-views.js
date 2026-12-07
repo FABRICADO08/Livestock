@@ -716,7 +716,8 @@ async function saveBreedingRecord() {
         const body = {
             event_type: type,
             event_date: document.getElementById('br-date').value,
-            sire_id: document.getElementById('br-sire').value.trim() || null,
+            sire_id: ['MATING', 'PREGNANCY_CONFIRMATION', 'BIRTH'].includes(type)
+                ? (document.getElementById('br-sire').value.trim() || null) : null,
             expected_birth_date: type === 'PREGNANCY_CONFIRMATION' ? document.getElementById('br-expected').value || null : null,
             outcome: type === 'PREGNANCY_OUTCOME' ? document.getElementById('br-outcome').value : null,
             offspring_ids: type === 'BIRTH' ? document.getElementById('br-offspring').value.split(',').map(x => x.trim()).filter(Boolean) : [],
