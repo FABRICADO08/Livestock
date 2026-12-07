@@ -20,6 +20,12 @@ from pymongo import MongoClient
 from bson import ObjectId
 from gridfs import GridFS
 
+class ImportPreflightError(Exception):
+    def __init__(self, report: dict[str, Any]):
+        super().__init__("Import preflight conflicts detected; transaction rolled back")
+        self.report = report
+
+
 COLLECTIONS: dict[str, tuple[str, dict[str, str], set[str]]] = {
     "users": ("users", {
         "id": "_id", "email": "email", "name": "name", "phone": "phone",
@@ -328,6 +334,15 @@ def main() -> int:
                 "orphaned": photo_orphaned,
                 "reconciled": photo_imported + photo_existing == photo_read and photo_conflicts == 0 and photo_orphaned == 0
             }
+            if args.apply and any(
+                value.get("orphaned", 0) or value.get("conflicting_existing_ids", 0)
+                for value in counts.values()
+            ):
+                raise ImportPreflightError({
+                    "mode": "APPLY_ABORTED_ROLLED_BACK",
+                    "note": "Counts below are attempted inserts; the PostgreSQL transaction was rolled back.",
+                    "collections": counts,
+                })
     mongo.close()
     print(json.dumps({"mode": "APPLY" if args.apply else "DRY_RUN", "collections": counts}, indent=2))
     if any(v.get("orphaned", 0) or v.get("conflicting_existing_ids", 0)
@@ -338,6 +353,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
+    except ImportPreflightError as exc:
+        print(json.dumps(exc.report, indent=2), file=sys.stderr)
+        raise SystemExit(2)
     except Exception as exc:
         print(f"Migration failed: {exc}", file=sys.stderr)
         raise
