@@ -481,7 +481,8 @@ class LivestockControllerValidationTests {
         String validBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"RFID-002\"}";
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(validBody))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code", is(201)));
         ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("RFID-002");
