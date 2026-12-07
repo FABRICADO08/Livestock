@@ -250,6 +250,9 @@ private fun LivestockApp() {
                                     }
                                     Text("${visibleAnimals.size} matching animals", style = MaterialTheme.typography.bodySmall)
                                 }
+                                if (visibleAnimals.isEmpty()) {
+                                    Text(if (tab == 2) "No animals match these filters." else "No livestock records yet.")
+                                }
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(visibleAnimals) { animal ->
                                         Card(Modifier.fillMaxWidth()) {
