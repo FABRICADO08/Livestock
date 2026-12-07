@@ -1,6 +1,6 @@
 # Livestock Management System (Java Edition)
 
-A responsive web application for managing livestock records with MongoDB persistence, Google OAuth sign-in, and role-based access control.
+A responsive web application for managing livestock records with Neon PostgreSQL persistence, Google OAuth sign-in, and role-based access control.
 
 ## Key Features
 
@@ -15,7 +15,7 @@ A responsive web application for managing livestock records with MongoDB persist
 - Purchase requests: buyers request to buy an animal; the seller (record owner) or an admin approves or declines from the Purchase Requests view. While a request is pending the marketplace shows "Waiting for approval" to that buyer and "Purchase pending" to everyone else, and the Buy button is hidden. Approving marks the animal `SOLD` and declines competing requests; buyers track their requests (and cancel pending ones) under My Purchases
 - Email notifications: the animal owner and buyer are emailed when a purchase request is created, approved, declined or cancelled (requires SMTP settings, see Environment Variables)
 - In-app notifications: a bell icon with an unread badge in the navbar shows purchase requests, approvals/declines/cancellations and vaccination reminders even when email delivery is unavailable
-- Animal photos: owners/admins can attach up to 5 photos per animal (JPEG/PNG/WebP/GIF, max 5 MB each); photos are stored in MongoDB GridFS and shown as photo cards in the marketplace and as a gallery in the detail view
+- Animal photos: owners/admins can attach up to 5 photos per animal (JPEG/PNG/WebP/GIF, max 5 MB each); photos are stored in PostgreSQL and shown as photo cards in the marketplace and as a gallery in the detail view
 - Health records: per-animal log of vaccinations, treatments and checkups (date, vet, notes, next due date); due/overdue vaccinations are surfaced on the dashboard and create in-app notifications for the owner
 - Marketplace filters and photo cards: buyers browse a photo card grid and can filter by species, gender and max price, search by species/breed/ID tag/location, and sort by price, age or newest
 - Reports: XLSX export of animals, sold/dead animals and pending purchase requests
@@ -23,7 +23,7 @@ A responsive web application for managing livestock records with MongoDB persist
 - Health check endpoint: `GET /actuator/health` for uptime monitoring (e.g. Render)
 - New sign-ins default to `USER`; admins can change a user's role to `BUYER` in User Management
 - Audit trail per record (`created_by`, `updated_by`, `created_at`, `updated_at`) - records store the owner's full name plus their email (`created_by_email`)
-- ID tags (`id_tag`) are unique - enforced in code and by a unique MongoDB index; an animal cannot be saved with a tag already used by another record, and the tag cannot be changed once the record exists
+- ID tags (`id_tag`) are unique - enforced in code and by a unique PostgreSQL index; an animal cannot be saved with a tag already used by another record, and the tag cannot be changed once the record exists
 - User collection with name, role and login tracking
 - CRUD dashboard with search/filter/statistics
 
@@ -31,7 +31,7 @@ A responsive web application for managing livestock records with MongoDB persist
 
 - Java 25
 - Spring Boot 4.2 (embedded Tomcat)
-- Spring Data MongoDB
+- Spring Data JPA
 - HTML5 + Bootstrap 5 + JavaScript
 - Gson
 
@@ -39,33 +39,31 @@ A responsive web application for managing livestock records with MongoDB persist
 
 - JDK 25+
 - Maven
-- MongoDB (local instance or MongoDB Atlas connection string)
+- Neon PostgreSQL database (or a local PostgreSQL instance for development)
 - Google Cloud OAuth 2.0 Client ID (Web application)
 
 ## Database Setup
 
-No manual schema setup is required. MongoDB creates the `livestock` and `users` collections automatically when the first records are written.
+The database schema is managed by Flyway. On startup, the application applies versioned migrations and Hibernate validates the resulting schema. Provision a Neon PostgreSQL database and configure the required environment variables before starting the application.
 
 ## Environment Variables
 
 Set these environment variables (Render.com or local shell):
 
 ```bash
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/<database>?retryWrites=true&w=majority
+NEON_JDBC_URL=jdbc:postgresql://<host>/<database>?sslmode=require
+NEON_DATABASE_USERNAME=<database_user>
+NEON_DATABASE_PASSWORD=<database_password>
+NEON_DB_POOL_MAX_SIZE=5
 GOOGLE_CLIENT_ID=<google_oauth_client_id>
 ADMIN_EMAILS=admin1@gmail.com,admin2@gmail.com
 ```
 
-On Render, set `MONGO_URI` and reference it in your properties so Spring uses it:
-
-```properties
-# Tells Spring to use your MongoDB URL on Render
-spring.data.mongodb.uri=${MONGO_URI}
-```
+On Render, configure `NEON_JDBC_URL`, `NEON_DATABASE_USERNAME`, and `NEON_DATABASE_PASSWORD` in the service Environment settings. Use Neon's pooled connection endpoint for application traffic and require TLS with `sslmode=require`. Never put database credentials in source control.
 
 Do not commit local configuration files. The application reads secrets from environment variables only. Keep `local.properties`, `.env` files and credential exports out of Git; if a credential was ever committed, rotate it because removing the file does not remove it from Git history.
 
-The MongoDB connection is configured in `src/main/resources/application.yml` and requires `MONGO_URI`. There is deliberately no localhost fallback in the hosted application: set a local MongoDB URI in your shell for local development, and set the managed database URI in Render. See [Render deployment configuration](docs/deployment/render.md).
+The PostgreSQL connection is configured in `src/main/resources/application.yml` and requires `NEON_JDBC_URL`, `NEON_DATABASE_USERNAME`, and `NEON_DATABASE_PASSWORD`. There is deliberately no localhost fallback in the hosted application. See [Render deployment configuration](docs/deployment/render.md).
 
 ## Google OAuth Setup
 
@@ -99,7 +97,13 @@ Render builds the Docker image from `DockerFile` (multi-stage Maven build, then 
 
 Set these environment variables in the Render dashboard:
 
-- `MONGO_URI` – MongoDB connection string
+- `NEON_JDBC_URL` – Neon PostgreSQL JDBC URL with `sslmode=require`
+- `NEON_DATABASE_USERNAME` – Neon database username
+- `NEON_DATABASE_PASSWORD` – Neon database password
+- `NEON_DB_POOL_MAX_SIZE` – optional Hikari maximum pool size (default 5)
+- `NEON_DB_POOL_MIN_IDLE` – optional Hikari minimum idle connections (default 1)
+- `NEON_DB_CONNECTION_TIMEOUT_MS` – optional Hikari connection timeout (default 30000 ms)
+- `NEON_FLYWAY_ENABLED` – optional Flyway toggle (default true)
 - `GOOGLE_CLIENT_ID` – Google OAuth client ID
 - `ADMIN_EMAILS` – comma-separated admin emails
 - `PORT` – injected automatically by Render
@@ -140,12 +144,12 @@ Set these environment variables in the Render dashboard:
 - `PUT /api/notifications/read-all` – mark all your notifications as read
 - `GET /actuator/health` – liveness/readiness probe (no authentication required)
 
-Record IDs are MongoDB ObjectId strings.
+Record IDs are strings. Imported legacy MongoDB ObjectId values are retained as strings; new records receive UUID string IDs.
 
 
 ## Android application
 
-A native Android client is maintained under `android/` and uses the same Spring Boot API and MongoDB-backed data as the web application.
+A native Android client is maintained under `android/` and uses the same Spring Boot API and PostgreSQL-backed data as the web application.
 
 ### Build the Android app
 
@@ -169,7 +173,9 @@ The Android client authenticates with Google Credential Manager and uses the exi
 
 Configure these values in the deployment secret/environment settings:
 
-- `MONGO_URI` – rotated MongoDB connection string; use a database user with least-privilege access
+- `NEON_JDBC_URL` – Neon PostgreSQL JDBC URL using TLS (`sslmode=require`)
+- `NEON_DATABASE_USERNAME` and `NEON_DATABASE_PASSWORD` – deployment-managed database credentials
+- Use Neon's pooled endpoint for application traffic and least-privilege database credentials
 - `GOOGLE_CLIENT_ID` – Google OAuth web client ID
 - `ADMIN_EMAILS` – comma-separated administrator allowlist
 - `CORS_ALLOWED_ORIGINS` – exact comma-separated HTTPS origins permitted to make credentialed browser API requests
