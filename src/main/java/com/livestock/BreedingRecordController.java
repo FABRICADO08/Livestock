@@ -127,12 +127,8 @@ public class BreedingRecordController {
             throw bad("Select a sire animal when recording a mating event");
         }
 
-        LocalDate latestHeat = latestDate(previous, BreedingRecord.HEAT);
         LocalDate latestMating = latestDate(previous, BreedingRecord.MATING);
         LocalDate latestConfirmation = latestDate(previous, BreedingRecord.PREGNANCY_CONFIRMATION);
-        if (BreedingRecord.MATING.equals(type) && latestHeat != null && eventDate.isBefore(latestHeat)) {
-            throw bad("Mating date cannot be before the recorded heat observation");
-        }
         if ((BreedingRecord.PREGNANCY_CONFIRMATION.equals(type) || BreedingRecord.BIRTH.equals(type)
                 || BreedingRecord.PREGNANCY_OUTCOME.equals(type))
                 && latestMating == null) {
