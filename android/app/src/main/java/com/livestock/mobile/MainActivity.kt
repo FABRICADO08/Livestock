@@ -65,6 +65,10 @@ private fun LivestockApp() {
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var showArchived by remember { mutableStateOf(false) }
+    var livestockQuery by remember { mutableStateOf("") }
+    var livestockSpecies by remember { mutableStateOf("All") }
+    var livestockGender by remember { mutableStateOf("All") }
+    var livestockStatus by remember { mutableStateOf("ACTIVE") }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
     var marketplaceSort by remember { mutableStateOf("Newest") }
@@ -78,7 +82,7 @@ private fun LivestockApp() {
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
-            else -> animals = if (tab == 1 && showArchived) ApiClient.api.allLivestockIncludingArchived().filter { it.archived } else ApiClient.api.livestock()
+            else -> animals = if (tab == 1 && showArchived) ApiClient.api.allLivestockIncludingArchived().filter { it.archived } else if (tab == 1 && livestockStatus != "ACTIVE") ApiClient.api.livestockByStatus(livestockStatus) else ApiClient.api.livestock()
         }
     }
 
@@ -90,7 +94,7 @@ private fun LivestockApp() {
         loading = false
     }
 
-    LaunchedEffect(user, tab, showArchived) {
+    LaunchedEffect(user, tab, showArchived, livestockStatus) {
         if (user != null) {
             loading = true
             runCatching { loadTab() }.onFailure { error = it.message ?: "Could not load data" }
