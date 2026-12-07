@@ -2,6 +2,7 @@ package com.livestock.mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LivestockApp() {
+    val activity = LocalActivity.current ?: return
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
@@ -75,7 +77,6 @@ private fun LivestockApp() {
                                 error = null
                                 try {
                                     // Credential Manager sign-in is initiated by the host Activity.
-                                    val activity = LocalActivity.current
                                     val manager = CredentialManager.create(activity)
                                     val option = GetGoogleIdOption.Builder()
                                         .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
