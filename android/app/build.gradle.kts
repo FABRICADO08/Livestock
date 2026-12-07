@@ -8,6 +8,9 @@ android {
     namespace = "com.livestock.mobile"
     compileSdk = 36
 
+    val apiBaseUrl = (project.findProperty("API_BASE_URL") as String?) ?: "https://livestock-m7q4.onrender.com/"
+    val googleWebClientId = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?) ?: ""
+
     defaultConfig {
         applicationId = "com.livestock.mobile"
         minSdk = 26
