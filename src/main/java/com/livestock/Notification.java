@@ -29,21 +29,25 @@ public class Notification {
     public static final String TYPE_BREEDING_DUE = "BREEDING_DUE";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
-        @Column(name = "recipient_email")
+    @Column(name = "recipient_email", nullable = false, length = 320)
     private String recipientEmail;
 
+    @Column(name = "type", length = 80)
     private String type;
 
+    @Column(name = "title", length = 500)
     private String title;
 
+    @Column(name = "message", columnDefinition = "text")
     private String message;
 
-    @Column(name = "link")
+    @Column(name = "link", columnDefinition = "text")
     private String link;
 
-    @Column(name = "read_flag")
+    @Column(name = "read_flag", nullable = false)
     private boolean read = false;
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
