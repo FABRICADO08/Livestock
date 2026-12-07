@@ -348,7 +348,6 @@ public class LivestockController {
         existing.setColorMarkings(animal.getColorMarkings());
         existing.setDamId(blankToNull(animal.getDamId()));
         existing.setSireId(blankToNull(animal.getSireId()));
-        validateProfileFields(existing);
         if (animal.getForSale() != null) {
             existing.setForSale(animal.getForSale());
         }
