@@ -489,11 +489,7 @@ public class LivestockController {
     }
 
     private Map<String, Object> success(String message, int status) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("status", "success");
-        body.put("message", message);
-        body.put("code", status);
-        return body;
+        return ApiResponseSupport.success(message, status);
     }
 
     private Map<String, Object> toJson(Livestock a) {
