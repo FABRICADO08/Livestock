@@ -30,7 +30,7 @@ A responsive web application for managing livestock records with MongoDB persist
 ## Technology Stack
 
 - Java 25
-- Spring Boot 3.5 (embedded Tomcat)
+- Spring Boot 4.2 (embedded Tomcat)
 - Spring Data MongoDB
 - HTML5 + Bootstrap 5 + JavaScript
 - Gson
