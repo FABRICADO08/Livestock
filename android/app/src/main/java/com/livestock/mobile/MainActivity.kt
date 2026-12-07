@@ -292,6 +292,10 @@ private fun LivestockApp() {
                                 Text(user?.email.orEmpty())
                                 Text("Role: ${user?.role.orEmpty()}")
                                 Spacer(Modifier.height(16.dp))
+                                if (user?.role == "ADMIN") {
+                                    AdminUsersPanel(onError = { error = it })
+                                    Spacer(Modifier.height(12.dp))
+                                }
                                 Button(onClick = {
                                     scope.launch {
                                         runCatching { ApiClient.api.logout() }
