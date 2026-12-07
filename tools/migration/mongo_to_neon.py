@@ -151,6 +151,13 @@ def normalize_tag(value: Any) -> str | None:
     return normalized or None
 
 
+def normalize_email(value: Any) -> str | None:
+    if value is None:
+        return None
+    normalized = str(value).strip().casefold()
+    return normalized or None
+
+
 def photo_id_from_url(url: Any) -> str | None:
     if not isinstance(url, str) or not url.strip():
         return None
@@ -212,6 +219,7 @@ def main() -> int:
     }
     seen_id_tags: dict[str, str] = {}
     seen_rfid_tags: dict[str, str] = {}
+    seen_user_emails: dict[str, str] = {}
     with psycopg.connect(pg_dsn, sslmode="require") as conn:
         with conn.transaction():
             for source_name, (table, mapping, json_columns) in COLLECTIONS.items():
@@ -219,7 +227,32 @@ def main() -> int:
                 for doc in source[source_name].find({}).batch_size(args.batch_size):
                     read += 1
                     row = map_document(source_name, doc)
+                    if source_name == "users":
+                        normalized_email = normalize_email(row.get("email"))
+                        if not normalized_email:
+                            raise RuntimeError(f"User record {row['id']!r} has no email; resolve before importing")
+                        if normalized_email in seen_user_emails and seen_user_emails[normalized_email] != row["id"]:
+                            raise RuntimeError(
+                                f"Case-insensitive duplicate user email exists on source records "
+                                f"{seen_user_emails[normalized_email]!r} and {row['id']!r}; resolve before importing"
+                            )
+                        seen_user_emails[normalized_email] = row["id"]
+                        target_user = conn.execute(
+                            "SELECT id FROM users WHERE lower(email) = %s", (normalized_email,)
+                        ).fetchone()
+                        if target_user and target_user[0] != row["id"]:
+                            raise RuntimeError(
+                                f"Neon already contains a user with a matching case-insensitive email "
+                                f"under a different ID ({target_user[0]!r}); resolve before importing"
+                            )
                     if source_name == "livestock":
+                        for parent_field in ("dam_id", "sire_id"):
+                            parent_id = row.get(parent_field)
+                            if parent_id and parent_id not in source_livestock_ids:
+                                raise RuntimeError(
+                                    f"Livestock record {row['id']!r} references missing {parent_field} "
+                                    f"{parent_id!r}; resolve source integrity before importing"
+                                )
                         for field, seen, label in (
                             ("id_tag_normalized", seen_id_tags, "ID"),
                             ("rfid_tag_normalized", seen_rfid_tags, "RFID"),
