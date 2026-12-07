@@ -6,6 +6,7 @@ from tools.migration.mongo_to_neon import (
     map_document,
     normalize,
     normalize_tag,
+    stable_created_at,
     photo_id_from_url,
 )
 
@@ -37,11 +38,11 @@ def test_livestock_normalized_tags_are_backfilled_when_missing():
     assert row["photo_urls"] == []
 
 
-def test_existing_normalized_tag_is_not_overwritten():
+def test_normalized_tags_are_recomputed_from_canonical_source_tags():
     row = map_document("livestock", {
         "_id": "animal-1", "id_tag": "ab-123", "id_tag_normalized": "LEGACY-NORMALIZED",
     })
-    assert row["id_tag_normalized"] == "LEGACY-NORMALIZED"
+    assert row["id_tag_normalized"] == "AB-123"
 
 
 def test_weight_and_breeding_json_defaults_are_arrays():
@@ -75,3 +76,22 @@ def test_photo_id_is_extracted_only_from_nonempty_urls():
     assert photo_id_from_url("https://example.test/p/abc123/") == "abc123"
     assert photo_id_from_url(None) is None
     assert photo_id_from_url("/") is None
+
+def test_importer_applies_database_required_defaults_for_legacy_rows():
+    user = map_document("users", {"_id": "user-1", "email": "u@example.com"})
+    animal = map_document("livestock", {"_id": "animal-1"})
+    purchase = map_document("purchase_requests", {"_id": "purchase-1"})
+    weight = map_document("weight_records", {"_id": "weight-1", "livestock_id": "animal-1"})
+    assert user["role"] == "USER"
+    assert animal["status"] == "ACTIVE"
+    assert animal["for_sale"] is True
+    assert purchase["status"] == "PENDING"
+    assert weight["unit"] == "kg"
+
+
+def test_notification_timestamp_fallback_is_stable_for_object_ids():
+    source_id = ObjectId("64b64c0f1a2b3c4d5e6f7890")
+    first = stable_created_at(source_id)
+    second = stable_created_at(str(source_id))
+    assert first == second
+    assert first == source_id.generation_time
