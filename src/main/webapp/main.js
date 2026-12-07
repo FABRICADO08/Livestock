@@ -35,6 +35,7 @@ function setupEventListeners() {
     document.querySelectorAll('[data-goto-view]').forEach(item => {
         item.addEventListener('click', () => switchView(item.dataset.gotoView));
     });
+    document.getElementById('archived-refresh')?.addEventListener('click', loadArchivedAnimals);
 
     const searchInput = document.getElementById('search-input');
     const healthFilter = document.getElementById('health-filter');
