@@ -29,6 +29,7 @@ data class LivestockItem(
     val markings: String? = null,
     val dam_id: String? = null,
     val sire_id: String? = null,
+    val offspring_ids: List<String> = emptyList(),
     val ownership_history: List<Map<String, Any?>> = emptyList(),
     val date_of_birth: String? = null,
     val weight: Double? = null,
