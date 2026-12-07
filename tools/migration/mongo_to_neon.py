@@ -103,8 +103,7 @@ def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_c
         return
     quoted = ", ".join(f'"{c}"' for c in columns)
     placeholders = ", ".join(["%s"] * len(columns))
-    updates = ", ".join(f'"{c}" = EXCLUDED."{c}"' for c in columns if c != "id")
-    sql = f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders}) ON CONFLICT (id) DO UPDATE SET {updates}'
+    sql = f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders}) ON CONFLICT (id) DO NOTHING'
     conn.execute(sql, values)
 
 def main() -> int:
@@ -172,9 +171,7 @@ def main() -> int:
                         """INSERT INTO animal_photos
                            (id, livestock_id, content_type, file_name, image_data, created_by_email, created_at)
                            VALUES (%s, %s, %s, %s, %s, %s, %s)
-                           ON CONFLICT (id) DO UPDATE SET livestock_id=EXCLUDED.livestock_id,
-                             content_type=EXCLUDED.content_type, file_name=EXCLUDED.file_name,
-                             image_data=EXCLUDED.image_data""",
+                           ON CONFLICT (id) DO NOTHING""",
                         (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo",
                          data, metadata.get("created_by_email"), normalize(file_doc.get("uploadDate"))),
                     )
