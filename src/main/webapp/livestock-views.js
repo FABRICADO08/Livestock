@@ -247,6 +247,76 @@ async function markAnimalDead(id) {
     }
 }
 
+
+async function loadArchivedAnimals() {
+    const response = await fetch('/api/livestock/?status=ALL&include_archived=true&page=0&limit=1000');
+    if (!response.ok) throw new Error('Could not load archived animals');
+    const all = await response.json();
+    cachedArchivedAnimals = visibleStatusAnimals(all.filter(animal => animal.archived === true));
+    renderArchivedAnimals();
+}
+
+function renderArchivedAnimals() {
+    const tableBody = document.getElementById('archived-table-body');
+    if (!tableBody) return;
+    tableBody.innerHTML = '';
+    if (cachedArchivedAnimals.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No archived animal records.</td></tr>';
+        return;
+    }
+    cachedArchivedAnimals.forEach(animal => {
+        const row = document.createElement('tr');
+        const age = calculateAgeFromDateOfBirth(animal.date_of_birth);
+        row.innerHTML = `
+            <td data-label="ID Tag">${escapeProfileText(animal.id_tag || animal.id)}</td>
+            <td data-label="Species"><strong>${escapeProfileText(animal.species || '—')}</strong></td>
+            <td data-label="Breed">${escapeProfileText(animal.breed || '—')}</td>
+            <td data-label="Age">${age !== null ? age : (animal.age ?? 'N/A')}</td>
+            <td data-label="Weight">${animal.weight ?? 'N/A'} kg</td>
+            <td data-label="Status"><span class="badge bg-secondary">Archived</span></td>
+            <td data-label="Owner">${escapeProfileText(animal.created_by || 'N/A')}</td>
+            <td data-label="Actions" class="table-actions actions-cell">
+                <button class="btn btn-sm btn-info action-btn" data-action="view" data-id="${animal.id}" title="View"><i class="bi bi-eye"></i></button>
+                <button class="btn btn-sm btn-success action-btn" data-action="restore" data-id="${animal.id}" title="Restore"><i class="bi bi-arrow-counterclockwise"></i></button>
+            </td>`;
+        tableBody.appendChild(row);
+    });
+    bindRowActions(tableBody, { view: viewDetails, restore: restoreAnimal });
+}
+
+async function archiveAnimal(id) {
+    const animal = [...cachedAnimals, ...cachedSoldAnimals, ...cachedDeadAnimals].find(item => String(item.id) === String(id));
+    if (!animal || !canModifyAnimal(animal)) {
+        showAlert('You can only archive your own animal records.', 'warning');
+        return;
+    }
+    if (!confirm(`Archive ${animal.species || 'this animal'} (${animal.id_tag || id})? You can restore it later.`)) return;
+    const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/archive`, { method: 'PUT' });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || 'Could not archive animal');
+    }
+    await loadLivestock();
+    if (currentView === 'archived') await loadArchivedAnimals();
+    showAlert('Animal archived. You can restore it from Archived Animals.', 'success');
+}
+
+async function restoreAnimal(id) {
+    const animal = cachedArchivedAnimals.find(item => String(item.id) === String(id));
+    if (!animal || !canModifyAnimal(animal)) {
+        showAlert('You can only restore your own animal records.', 'warning');
+        return;
+    }
+    const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/restore`, { method: 'PUT' });
+    if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.error || 'Could not restore animal');
+    }
+    await loadArchivedAnimals();
+    await loadLivestock();
+    showAlert('Animal restored to the active herd.', 'success');
+}
+
 function escapeProfileText(value) {
     return String(value ?? '').replace(/[&<>"']/g, character => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
