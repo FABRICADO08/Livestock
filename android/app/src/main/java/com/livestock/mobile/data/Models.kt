@@ -18,7 +18,11 @@ data class LivestockItem(
     val status: String? = null,
     val price: Double? = null,
     val location: String? = null,
-    val id_tag: String? = null
+    val id_tag: String? = null,
+    val date_of_birth: String? = null,
+    val weight: Double? = null,
+    val health_status: String? = null,
+    val photo_urls: List<String> = emptyList()
 )
 
 data class SaveLivestockRequest(
