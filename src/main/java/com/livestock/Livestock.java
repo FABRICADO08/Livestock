@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -44,6 +45,18 @@ public class Livestock {
     private String vaccinationStatus;
 
     private String location;
+
+    @Field("color_markings")
+    private String colorMarkings;
+
+    @Field("dam_id")
+    private String damId;
+
+    @Field("sire_id")
+    private String sireId;
+
+    @Field("ownership_history")
+    private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
 
     @JsonProperty("id_tag")
     @Field("id_tag")
@@ -210,6 +223,24 @@ public class Livestock {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public String getColorMarkings() { return colorMarkings; }
+    public void setColorMarkings(String colorMarkings) { this.colorMarkings = colorMarkings; }
+
+    public String getDamId() { return damId; }
+    public void setDamId(String damId) { this.damId = blankToNull(damId); }
+
+    public String getSireId() { return sireId; }
+    public void setSireId(String sireId) { this.sireId = blankToNull(sireId); }
+
+    public List<Map<String, Object>> getOwnershipHistory() { return ownershipHistory; }
+    public void setOwnershipHistory(List<Map<String, Object>> ownershipHistory) {
+        this.ownershipHistory = ownershipHistory == null ? new ArrayList<>() : ownershipHistory;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public String getIdTag() {
