@@ -100,7 +100,7 @@ fun AnimalEditorDialog(
                         date_of_birth = dateOfBirth.trim(),
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
-                        rfid_tag = rfidTag.trim().ifBlank { null },
+                        rfid_tag = rfidTag.trim(),
                         notes = notes.trim().ifBlank { null },
                         for_sale = price.toDoubleOrNull() != null,
                         price = price.toDoubleOrNull(),
