@@ -392,6 +392,10 @@ function renderDetailPhotos(animal) {
 async function loadHealthRecordsIntoDetail(animal) {
     const container = document.getElementById('detail-health-records');
     if (!container) return;
+    if (!canModifyAnimal(animal)) {
+        container.textContent = 'Health records are private to the animal owner.';
+        return;
+    }
     try {
         const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
         if (!response.ok) {
