@@ -29,6 +29,10 @@ The Maven project now includes Spring Data JPA, the PostgreSQL driver, and Flywa
 
 The cutover change must remove that guard, enable Flyway, configure the Neon JDBC URL/credentials from environment variables, activate JPA repository scanning, remove Mongo dependencies/configuration, and replace every MongoTemplate/GridFS call in the same deployable release. Do not deploy this scaffold as a PostgreSQL-backed application yet.
 
+## Repository-first controller conversion completed
+
+The first set of controller paths has been moved away from direct MongoTemplate calls and onto repository contracts: unread vaccination/breeding reminder deduplication, user display-name lookup, weight-record ownership lookup, purchase buyer/user lookups, livestock listing filters, and marketplace reads. This is a transitional step: the current repository interfaces are still Mongo-backed until their base interfaces and domain models are switched to JPA. GridFS photo handling and the Mongo index initializer remain Mongo-specific.
+
 ## Remaining implementation
 
 - Convert the API domain models and mapping/service layer to the JPA entities.
