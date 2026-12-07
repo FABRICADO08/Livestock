@@ -80,18 +80,6 @@ public class LivestockController {
         return "ACTIVE".equals(statusOrDefault(animal));
     }
 
-    private String displayName(String email) {
-        if (email == null || email.isBlank()) {
-            return email;
-        }
-        Pattern exact = Pattern.compile("^" + Pattern.quote(email.trim()) + "$", Pattern.CASE_INSENSITIVE);
-        return mongoTemplate.find(new Query(Criteria.where("email").regex(exact)), User.class).stream()
-                .map(User::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .findFirst()
-                .orElse(email);
-    }
-
     private void ensureIdTagAvailable(String idTag, String excludeId) {
         if (idTag == null || idTag.isBlank()) {
             return;
@@ -284,7 +272,7 @@ public class LivestockController {
         // An admin must assign the animal to a seller (a USER account); everyone
         // else owns the records they create.
         String creatorEmail = email;
-        String creatorName = displayName(email);
+        String creatorName = UserDisplayNameSupport.resolve(mongoTemplate, email);
         if ("ADMIN".equalsIgnoreCase(auth.currentUserRole(session))) {
             User seller = requireSeller(animal.getOwnerEmail());
             creatorEmail = seller.getEmail();
@@ -358,7 +346,7 @@ public class LivestockController {
                     ? seller.getName() : seller.getEmail());
         }
 
-        existing.setUpdatedBy(displayName(email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         saveHandlingDuplicateIdTag(existing);
@@ -388,7 +376,7 @@ public class LivestockController {
         }
 
         existing.setStatus(normalized);
-        existing.setUpdatedBy(displayName(email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         livestockRepository.save(existing);

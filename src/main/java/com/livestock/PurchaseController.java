@@ -99,7 +99,7 @@ public class PurchaseController {
         request.setSellerEmail(sellerEmail);
         request.setSellerName(animal.getCreatedBy());
         request.setBuyerEmail(email);
-        request.setBuyerName(displayName(email));
+        request.setBuyerName(UserDisplayNameSupport.resolve(mongoTemplate, email));
         request.setPrice(body.price != null ? body.price : animal.getPrice());
         request.setCreatedAt(new Date());
         purchaseRepository.save(request);
@@ -179,7 +179,7 @@ public class PurchaseController {
         ensurePending(request);
         request.setStatus(PurchaseRequest.STATUS_DECLINED);
         request.setResolvedAt(new Date());
-        request.setResolvedBy(displayName(email));
+        request.setResolvedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         purchaseRepository.save(request);
         notifications.notify(request.getSellerEmail(), Notification.TYPE_PURCHASE_CANCELLED,
                 "Purchase request cancelled: " + request.getAnimalSummary(),
@@ -217,7 +217,7 @@ public class PurchaseController {
         ensurePending(request);
 
         Date now = new Date();
-        String resolver = displayName(email);
+        String resolver = UserDisplayNameSupport.resolve(mongoTemplate, email);
         request.setStatus(approve ? PurchaseRequest.STATUS_APPROVED : PurchaseRequest.STATUS_DECLINED);
         request.setResolvedAt(now);
         request.setResolvedBy(resolver);
@@ -421,18 +421,6 @@ public class PurchaseController {
             summary.append(" (").append(tag).append(")");
         }
         return summary.length() == 0 ? "Animal " + animal.getId() : summary.toString();
-    }
-
-    private String displayName(String email) {
-        if (email == null || email.isBlank()) {
-            return email;
-        }
-        Pattern exact = Pattern.compile("^" + Pattern.quote(email.trim()) + "$", Pattern.CASE_INSENSITIVE);
-        return mongoTemplate.find(new Query(Criteria.where("email").regex(exact)), User.class).stream()
-                .map(User::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .findFirst()
-                .orElse(email);
     }
 
     private Map<String, Object> success(String message) {

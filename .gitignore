@@ -27,3 +27,9 @@ android/**/build/
 /src/main/resources/static/landing.js
 /src/main/resources/static/add-livestock.js
 /src/main/resources/static/signin.js
+# Generated frontend modules copied from src/main/webapp during Maven validation
+/src/main/resources/static/shared.js
+/src/main/resources/static/main-utils.js
+/src/main/resources/static/livestock-views.js
+/src/main/resources/static/notifications-marketplace.js
+/src/main/resources/static/management-views.js
