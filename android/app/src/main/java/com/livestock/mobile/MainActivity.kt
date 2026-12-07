@@ -31,6 +31,7 @@ import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.livestock.mobile.data.ApiClient
+import com.livestock.mobile.data.CreatePurchaseRequest
 import com.livestock.mobile.data.GoogleSignInRequest
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.UserSession
@@ -49,12 +50,25 @@ private fun LivestockApp() {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
+    var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    suspend fun loadAnimals() {
-        animals = if (tab == 1) ApiClient.api.marketplace() else ApiClient.api.livestock()
+    suspend fun loadTab() {
+        when (tab) {
+            0 -> stats = ApiClient.api.stats()
+            2 -> animals = ApiClient.api.marketplace()
+            else -> animals = ApiClient.api.livestock()
+        }
+    }
+
+    LaunchedEffect(user, tab) {
+        if (user != null) {
+            loading = true
+            runCatching { loadTab() }.onFailure { error = it.message ?: "Could not load data" }
+            loading = false
+        }
     }
 
     MaterialTheme {
@@ -108,16 +122,12 @@ private fun LivestockApp() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
-                            listOf("Overview", "Marketplace", "Account").forEachIndexed { index, label ->
+                            listOf("Overview", "Livestock", "Marketplace", "Account").forEachIndexed { index, label ->
                                 NavigationBarItem(
                                     selected = tab == index,
                                     onClick = {
                                         tab = index
-                                        if (index < 2) scope.launch {
-                                            loading = true
-                                            runCatching { loadAnimals() }.onFailure { error = it.message }
-                                            loading = false
-                                        }
+
                                     },
                                     icon = {},
                                     label = { Text(label) }
@@ -132,8 +142,20 @@ private fun LivestockApp() {
                         Spacer(Modifier.height(16.dp))
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         when (tab) {
-                            0, 1 -> {
-                                Text(if (tab == 0) "My livestock" else "Marketplace", style = MaterialTheme.typography.titleLarge)
+                            0 -> {
+                                Text("Herd overview", style = MaterialTheme.typography.titleLarge)
+                                if (loading) CircularProgressIndicator()
+                                listOf("total" to "Total animals", "healthy" to "Healthy", "sick" to "Needs attention", "species_count" to "Species").forEach { (key, label) ->
+                                    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                        Column(Modifier.padding(16.dp)) {
+                                            Text(label, style = MaterialTheme.typography.labelLarge)
+                                            Text(stats[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
+                                        }
+                                    }
+                                }
+                            }
+                            1, 2 -> {
+                                Text(if (tab == 1) "My livestock" else "Marketplace", style = MaterialTheme.typography.titleLarge)
                                 if (loading) CircularProgressIndicator()
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(animals) { animal ->
@@ -144,6 +166,16 @@ private fun LivestockApp() {
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text(it) }
+                                                if (tab == 2 && user?.role == "BUYER") {
+                                                    Spacer(Modifier.height(8.dp))
+                                                    Button(onClick = {
+                                                        scope.launch {
+                                                            runCatching { ApiClient.api.requestPurchase(CreatePurchaseRequest(animal.id, animal.price)) }
+                                                                .onSuccess { error = "Purchase request submitted for approval." }
+                                                                .onFailure { error = it.message ?: "Could not submit purchase request." }
+                                                        }
+                                                    }) { Text("Request to buy") }
+                                                }
                                             }
                                         }
                                     }
@@ -153,6 +185,16 @@ private fun LivestockApp() {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
                                 Text("Role: ${user?.role.orEmpty()}")
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = {
+                                    scope.launch {
+                                        runCatching { ApiClient.api.logout() }
+                                        user = null
+                                        animals = emptyList()
+                                        stats = emptyMap()
+                                        tab = 0
+                                    }
+                                }) { Text("Sign out") }
                             }
                         }
                     }
