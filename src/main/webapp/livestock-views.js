@@ -321,6 +321,7 @@ async function viewDetails(id) {
                 <p><strong>Sire (Father) ID:</strong> ${animal.sire_id || 'N/A'}</p>
                 <p><strong>Offspring IDs:</strong> ${(animal.offspring_ids || []).join(', ') || 'None linked'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${animal.rfid_tag || 'N/A'}</p>
                 <p><strong>RFID Tag:</strong> ${escapeProfileText(animal.rfid_tag || 'N/A')}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
