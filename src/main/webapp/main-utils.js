@@ -112,3 +112,13 @@ async function exportPurchaseRequestsXlsx() {
     }
 }
 
+
+// Bind row-level actions consistently across dashboard tables.
+function bindRowActions(tableBody, handlers) {
+    if (!tableBody) return;
+    Object.entries(handlers).forEach(([action, handler]) => {
+        tableBody.querySelectorAll(`[data-action="${action}"]`).forEach(button => {
+            button.addEventListener('click', () => handler(button.dataset.id));
+        });
+    });
+}
