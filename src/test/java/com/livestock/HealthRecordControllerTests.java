@@ -144,11 +144,7 @@ class HealthRecordControllerTests {
 
         String body = "{\"type\":\"Checkup\",\"record_date\":\"2026-09-30\"}";
 
-        mockMvc.perform(post("/api/livestock/a1/health-records")
-                        .session(session)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isForbidden());
+        postHealthRecordAndExpectForbidden(session, body);
     }
 
     @Test
@@ -160,6 +156,14 @@ class HealthRecordControllerTests {
 
         String body = "{\"type\":\"Checkup\",\"record_date\":\"2026-09-30\"}";
 
+        mockMvc.perform(post("/api/livestock/a1/health-records")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    private void postHealthRecordAndExpectForbidden(MockHttpSession session, String body) throws Exception {
         mockMvc.perform(post("/api/livestock/a1/health-records")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
