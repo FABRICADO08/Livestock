@@ -38,6 +38,16 @@ interface LivestockApi {
     @GET("api/livestock/")
     suspend fun livestockByStatus(@Query("status") status: String): List<LivestockItem>
 
+    @GET("api/livestock/")
+    suspend fun searchLivestock(
+        @Query("q") query: String? = null,
+        @Query("species") species: String? = null,
+        @Query("gender") gender: String? = null,
+        @Query("status") status: String? = null,
+        @Query("page") page: Int = 0,
+        @Query("limit") limit: Int = 1000
+    ): List<LivestockItem>
+
     @GET("api/livestock/?status=ALL&include_archived=true&page=0&limit=1000")
     suspend fun allLivestockIncludingArchived(): List<LivestockItem>
 
