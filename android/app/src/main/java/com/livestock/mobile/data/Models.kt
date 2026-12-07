@@ -32,6 +32,8 @@ data class LivestockItem(
     val ownership_history: List<Map<String, Any?>> = emptyList(),
     val created_by: String? = null,
     val created_by_email: String? = null,
+    val notes: String? = null,
+    val for_sale: Boolean? = null,
     val status: String? = null,
     val price: Double? = null,
     val photo_urls: List<String> = emptyList()
