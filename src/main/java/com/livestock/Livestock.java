@@ -1,16 +1,23 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
-@Document(collection = "livestock")
+@Entity
+@Table(name = "livestock")
 public class Livestock {
 
     @Id
@@ -22,114 +29,119 @@ public class Livestock {
     private Double weight;
 
     @JsonProperty("health_status")
-    @Field("health_status")
+    @Column(name = "health_status")
     private String healthStatus;
 
     private String gender;
     private String classification;
 
     @JsonProperty("date_of_birth")
-    @Field("date_of_birth")
+    @Column(name = "date_of_birth")
     private String dateOfBirth;
 
     @JsonProperty("acquisition_date")
-    @Field("acquisition_date")
+    @Column(name = "acquisition_date")
     private String acquisitionDate;
 
     @JsonProperty("production_type")
-    @Field("production_type")
+    @Column(name = "production_type")
     private String productionType;
 
     @JsonProperty("vaccination_status")
-    @Field("vaccination_status")
+    @Column(name = "vaccination_status")
     private String vaccinationStatus;
 
     private String location;
 
     @JsonProperty("color_markings")
-    @Field("color_markings")
+    @Column(name = "color_markings")
     private String colorMarkings;
 
     @JsonProperty("dam_id")
-    @Field("dam_id")
+    @Column(name = "dam_id")
     private String damId;
 
     @JsonProperty("sire_id")
-    @Field("sire_id")
+    @Column(name = "sire_id")
     private String sireId;
 
     @JsonProperty("ownership_history")
-    @Field("ownership_history")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "ownership_history", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
 
     @JsonProperty("rfid_tag")
-    @Field("rfid_tag")
+    @Column(name = "rfid_tag")
     private String rfidTag;
 
-    @Field("rfid_tag_normalized")
+    @Column(name = "rfid_tag_normalized")
     private String rfidTagNormalized;
 
     @JsonProperty("id_tag")
-    @Field("id_tag")
+    @Column(name = "id_tag")
     private String idTag;
 
-    @Field("id_tag_normalized")
+    @Column(name = "id_tag_normalized")
     private String idTagNormalized;
 
     private String notes;
 
     @JsonProperty("registration_date")
-    @Field("registration_date")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "registration_date")
     private Date registrationDate;
 
     @JsonAlias("created_by")
-    @Field("created_by")
+    @Column(name = "created_by")
     private String createdBy;
 
     @JsonAlias("updated_by")
-    @Field("updated_by")
+    @Column(name = "updated_by")
     private String updatedBy;
 
     @JsonAlias("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email")
     private String createdByEmail;
 
     @JsonAlias("updated_by_email")
-    @Field("updated_by_email")
+    @Column(name = "updated_by_email")
     private String updatedByEmail;
 
     @JsonAlias("created_at")
-    @Field("created_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "created_at")
     private Date createdAt;
 
     @JsonAlias("updated_at")
-    @Field("updated_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Column(name = "updated_at")
     private Date updatedAt;
 
     @JsonProperty("for_sale")
-    @Field("for_sale")
+    @Column(name = "for_sale")
     private Boolean forSale = Boolean.TRUE;
 
     @JsonProperty("price")
-    @Field("price")
+    @Column(name = "price")
     private Double price;
 
     // Lifecycle status: ACTIVE (default), SOLD or DEAD. SOLD/DEAD are excluded
     // from the main animal lists.
     @JsonAlias("status")
-    @Field("status")
+    @Column(name = "status")
     private String status = "ACTIVE";
 
     // Photos uploaded for this animal; each entry is a URL served by
     // PhotoController (/api/livestock/photos/{id}).
     @JsonProperty("photo_urls")
-    @Field("photo_urls")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "photo_urls", columnDefinition = "jsonb", nullable = false)
     private List<String> photoUrls = new ArrayList<>();
 
     // Transient input used by admins to assign a record to a seller (USER) on
     // create/update. Never persisted - ownership is stored via created_by_email.
     @JsonProperty("owner_email")
-    @org.springframework.data.annotation.Transient
+    @Transient
     private String ownerEmail;
 
     public String getId() {
@@ -392,5 +404,11 @@ public class Livestock {
 
     public void setPhotoUrls(List<String> photoUrls) {
         this.photoUrls = photoUrls == null ? new ArrayList<>() : photoUrls;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
