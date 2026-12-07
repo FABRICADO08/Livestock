@@ -2,7 +2,7 @@
 
 ## Current persistence baseline
 
-The application is currently MongoDB-backed. The repository uses Spring Data MongoDB repositories and `MongoTemplate` directly in controllers/support classes. Changing the database provider to Neon does not automatically change the application's persistence engine.
+The application is currently MongoDB-backed. The repository still uses Spring Data MongoDB repositories and Mongo-annotated domain models. Direct `MongoTemplate` controller/support queries have been replaced with repository calls, but `IndexInitializer` remains the final direct MongoTemplate runtime component. Changing the database provider to Neon does not automatically change the application's persistence engine.
 
 Mongo-backed aggregates identified in the application:
 
@@ -17,20 +17,21 @@ Mongo-backed aggregates identified in the application:
 | Breeding records | `BreedingRecord` | `BreedingRecordRepository` | `breeding_records` |
 
 Mongo-specific access also exists outside repository interfaces:
-- `IndexInitializer` scans and normalizes existing livestock records, then creates indexes with `MongoTemplate`.
-- `NotificationSupport` uses `MongoTemplate.exists` for duplicate unread vaccination and breeding reminder checks.
-- `WeightRecordController`, `PurchaseController`, `LivestockController`, and `UserDisplayNameSupport` use MongoTemplate queries or helper methods.
-- Existing models use Mongo `@Document`, `@Field`, `@Indexed`, and `@Id` annotations.
-- `PhotoController` and `LivestockController` also depend on Mongo GridFS for image binaries. The PostgreSQL schema introduces `animal_photos` (`bytea`) as the initial self-contained replacement; existing GridFS files need a separate verified import and their IDs/URLs must remain resolvable.
+- `IndexInitializer` still normalizes existing livestock records and creates Mongo indexes with `MongoTemplate`; it is disabled under the `neon` profile.
+- Notification reminder deduplication, user display-name lookup, weight ownership checks, purchase lookups, livestock list filtering, and marketplace reads now use repository contracts rather than direct `MongoTemplate` queries.
+- Existing domain models and their primary repository interfaces are still Mongo-mapped and must be converted to JPA before the application can run on Neon.
+- Animal photo API controllers now depend on `AnimalPhotoStorage`, not GridFS. `MongoGridFsAnimalPhotoStorage` is the legacy adapter; `JpaAnimalPhotoStorage` is the PostgreSQL adapter selected under the `neon` profile. Existing GridFS files still require verified import and ID/URL reconciliation.
 
 ## Neon runtime configuration
 
 The application must receive a PostgreSQL JDBC URL and credentials from the deployment environment. Keep secrets out of source control.
 
 Expected environment variables:
-- `NEON_DATABASE_URL`: JDBC URL in the form `jdbc:postgresql://<host>/<database>?sslmode=require`.
+- `NEON_JDBC_URL`: application JDBC URL in the form `jdbc:postgresql://<host>/<database>?sslmode=require`.
 - `NEON_DATABASE_USERNAME`
 - `NEON_DATABASE_PASSWORD`
+- `NEON_DB_POOL_MAX_SIZE`, `NEON_DB_POOL_MIN_IDLE`, and `NEON_DB_CONNECTION_TIMEOUT_MS` (optional Hikari pool tuning)
+- `NEON_FLYWAY_ENABLED` (keep disabled until the runtime JPA cutover is ready)
 
 The deployed Neon connection string may be supplied as a single `DATABASE_URL` if the hosting platform provides it, but the application configuration must normalize it to a JDBC URL and never log credentials. Prefer Neon's pooled connection endpoint for normal application traffic and its direct endpoint for schema administration/migration operations.
 
@@ -56,7 +57,7 @@ The deployed Neon connection string may be supplied as a single `DATABASE_URL` i
 
 ## Import utility (implemented; validation still required)
 
-A repeatable Python importer now lives in `tools/migration/mongo_to_neon.py`. It covers all seven collections and GridFS photo bytes, preserves source string IDs, converts BSON dates/IDs, and uses `ON CONFLICT DO NOTHING` so reruns do not overwrite rows already present in PostgreSQL. GridFS photos are associated with animals by matching the photo ID in each animal's existing `photo_urls` entry. Unreferenced GridFS files are reported as orphans and cause a non-zero exit.
+A repeatable Python importer now lives in `tools/migration/mongo_to_neon.py`. It covers all seven collections and GridFS photo bytes, preserves source string IDs, converts BSON dates/IDs, recomputes normalized livestock tags, applies stable defaults for legacy rows, and uses non-destructive conflict handling. Existing target rows are compared field-by-field; a matching ID with different content is reported as a conflict rather than overwritten. It preflights duplicate normalized tags and missing livestock references. GridFS photos are associated with animals by matching the photo ID in each animal's existing `photo_urls` entry. Existing photo IDs are compared by metadata and bytes; unreferenced GridFS files are reported as orphans.
 
 Install the pinned dependencies:
 
@@ -68,7 +69,7 @@ Set these variables in a secure shell or CI secret store (never commit them):
 
 - `MONGO_MIGRATION_URI`: source MongoDB connection string
 - `MONGO_MIGRATION_DATABASE`: source database name
-- `NEON_DATABASE_URL`: Neon PostgreSQL connection string
+- `NEON_DATABASE_URL`: PostgreSQL/libpq connection string for psycopg, for example `postgresql://user:password@host/db?sslmode=require` (do not prefix it with `jdbc:`)
 
 The Neon schema must exist before running the importer. First run a dry-run (the default):
 
@@ -76,7 +77,7 @@ The Neon schema must exist before running the importer. First run a dry-run (the
 python tools/migration/mongo_to_neon.py
 ```
 
-Review every collection's source, inserted/missing, and already-present counts, plus GridFS orphan counts. Only after a verified MongoDB backup and review of the dry-run report, run:
+Review every collection's source, inserted, already-present, conflicting-existing-ID, and reconciliation counts, plus GridFS orphan/conflict counts. Only after a verified MongoDB backup and review of the dry-run report, run:
 
 ```bash
 python tools/migration/mongo_to_neon.py --apply
