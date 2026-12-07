@@ -115,6 +115,7 @@ public class BreedingRecordController {
         if (!"FEMALE".equalsIgnoreCase(dam.getGender())) {
             throw bad("Breeding records must be attached to a female animal (dam)");
         }
+        requireParentBornBefore(dam, eventDate, "dam");
         if (record.getSireId() != null && !record.getSireId().isBlank()) {
             Livestock sire = requireRelatedAnimal(record.getSireId(), dam, "Male", session, email, "sire");
             if (sire.getId().equals(dam.getId())) throw bad("Dam and sire must be different animals");
