@@ -3,8 +3,10 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.Date;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -21,5 +23,11 @@ public class AnimalPhotoEntity {
     @Column(name = "file_name", length = 255) private String fileName;
     @Column(name = "image_data", nullable = false, columnDefinition = "bytea") private byte[] imageData;
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
-    @Column(name = "created_at", nullable = false) private Date createdAt;
+    @Column(name = "created_at", nullable = false) private Date createdAt = new Date();
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
