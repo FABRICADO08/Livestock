@@ -159,4 +159,20 @@ class BreedingRecordControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Select a sire animal when recording a mating event")));
     }
+
+    @Test
+    void rejectsMatingBeforeSireWasBorn() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        Livestock sire = animal("sire-1", "farmer@example.com", "Male");
+        sire.setDateOfBirth(LocalDate.now().minusDays(1).toString());
+        when(livestock.findById("sire-1")).thenReturn(Optional.of(sire));
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of());
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"MATING\",\"event_date\":\"" + LocalDate.now().minusDays(2) + "\",\"sire_id\":\"sire-1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("The selected sire must be born before the recorded event")));
+    }
 }
