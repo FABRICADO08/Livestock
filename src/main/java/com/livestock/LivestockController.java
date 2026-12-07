@@ -65,7 +65,7 @@ public class LivestockController {
             return "ACTIVE";
         }
         String normalized = status.trim().toUpperCase();
-        if ("SOLD".equals(normalized) || "DEAD".equals(normalized)) {
+        if ("SOLD".equals(normalized) || "DEAD".equals(normalized) || "ARCHIVED".equals(normalized)) {
             return normalized;
         }
         return "ACTIVE";
@@ -130,7 +130,7 @@ public class LivestockController {
         // By default the list only shows live (ACTIVE) animals; Sold/Dead are
         // separated out and only returned when explicitly requested.
         String statusFilter = status == null ? "" : status.trim().toUpperCase();
-        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter)) {
+        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter) || "ARCHIVED".equals(statusFilter)) {
             query.addCriteria(Criteria.where("status").is(statusFilter));
         } else if (!"ALL".equals(statusFilter)) {
             query.addCriteria(new Criteria().orOperator(
@@ -381,9 +381,9 @@ public class LivestockController {
         String normalized = requested == null ? "" : requested.trim().toUpperCase();
         // Only allow marking a live animal as dead or undoing that (back to
         // active); SOLD stays managed by the purchase flow.
-        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized)) {
+        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized) && !"ARCHIVED".equals(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Status must be DEAD or ACTIVE");
+                    "Status must be ACTIVE, DEAD or ARCHIVED");
         }
         if ("SOLD".equals(statusOrDefault(existing))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
