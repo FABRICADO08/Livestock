@@ -23,6 +23,9 @@ public class Livestock {
     @Field("rfid_tag")
     private String rfidTag;
 
+    @Field("rfid_tag_normalized")
+    private String rfidTagNormalized;
+
     private String colour;
     private String markings;
 
@@ -153,7 +156,15 @@ public class Livestock {
     }
 
     public String getRfidTag() { return rfidTag; }
-    public void setRfidTag(String rfidTag) { this.rfidTag = rfidTag; }
+    public void setRfidTag(String rfidTag) {
+        this.rfidTag = rfidTag;
+        this.rfidTagNormalized = normalizeRfidTag(rfidTag);
+    }
+    String getRfidTagNormalized() { return rfidTagNormalized; }
+    void setRfidTagNormalized(String value) { this.rfidTagNormalized = value; }
+    public static String normalizeRfidTag(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
+    }
     public String getColour() { return colour; }
     public void setColour(String colour) { this.colour = colour; }
     public String getMarkings() { return markings; }
