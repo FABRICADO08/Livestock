@@ -66,7 +66,7 @@ fun AnimalEditorDialog(
     var damId by remember(animal) { mutableStateOf(animal?.dam_id.orEmpty()) }
     var sireId by remember(animal) { mutableStateOf(animal?.sire_id.orEmpty()) }
     var notes by remember(animal) { mutableStateOf(animal?.notes.orEmpty()) }
-    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: false) }
+    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: true) }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
 
@@ -122,7 +122,10 @@ fun AnimalEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = !saving && species.isNotBlank() && tag.isNotBlank() && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && (!isAdmin || ownerEmail.isNotBlank()),
+                enabled = !saving && species.isNotBlank() && breed.isNotBlank() && tag.isNotBlank()
+                    && gender.isNotBlank() && classification.isNotBlank()
+                    && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
+                    && (!isAdmin || ownerEmail.isNotBlank()),
                 onClick = {
                     val payload = SaveLivestockRequest(
                         species = species.trim(),
