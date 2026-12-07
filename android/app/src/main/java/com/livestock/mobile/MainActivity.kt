@@ -56,6 +56,7 @@ private fun LivestockApp() {
     var allAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
     var livestockQuery by remember { mutableStateOf("") }
     var livestockGender by remember { mutableStateOf("All") }
+    var livestockSpecies by remember { mutableStateOf("All") }
     var livestockStatus by remember { mutableStateOf("ACTIVE") }
     var archivedAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
     var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
@@ -238,8 +239,9 @@ private fun LivestockApp() {
                                         val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.rfid_tag, animal.color_markings)
                                             .any { it.contains(query, ignoreCase = true) }
                                         val matchesGender = livestockGender == "All" || animal.gender.equals(livestockGender, ignoreCase = true)
+                                        val matchesSpecies = livestockSpecies == "All" || animal.species.equals(livestockSpecies, ignoreCase = true)
                                         val matchesStatus = livestockStatus == "ALL" || (animal.status ?: "ACTIVE").equals(livestockStatus, ignoreCase = true)
-                                        matchesQuery && matchesGender && matchesStatus
+                                        matchesQuery && matchesGender && matchesSpecies && matchesStatus
                                     }
                                 } else if (tab == 2) {
                                     animals.filter { animal ->
@@ -265,6 +267,13 @@ private fun LivestockApp() {
                                         label = { Text("Search species, breed, tag or colour") },
                                         singleLine = true
                                     )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Cattle", "Sheep", "Goat", "Pig", "Poultry").forEach { species ->
+                                            OutlinedButton(onClick = { livestockSpecies = species }) {
+                                                Text(if (livestockSpecies == species) "✓ $species" else species)
+                                            }
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         listOf("All", "Male", "Female").forEach { gender ->
                                             OutlinedButton(onClick = { livestockGender = gender }) {
