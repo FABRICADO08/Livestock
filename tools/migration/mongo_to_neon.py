@@ -96,15 +96,15 @@ def normalize(value: Any) -> Any:
         return value.hex()
     return value
 
-def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> None:
+def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> bool:
     columns = list(row)
     values = [Jsonb(row[c]) if c in json_columns and row[c] is not None else row[c] for c in columns]
     if not apply:
-        return
+        return conn.execute(f'SELECT 1 FROM "{table}" WHERE id = %s', (row["id"],)).fetchone() is None
     quoted = ", ".join(f'"{c}"' for c in columns)
     placeholders = ", ".join(["%s"] * len(columns))
     sql = f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders}) ON CONFLICT (id) DO NOTHING'
-    conn.execute(sql, values)
+    return conn.execute(sql, values).rowcount == 1
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -127,7 +127,7 @@ def main() -> int:
     with psycopg.connect(pg_dsn, sslmode="require") as conn:
         with conn.transaction():
             for source_name, (table, mapping, json_columns) in COLLECTIONS.items():
-                read = 0
+                read = inserted = existing = 0
                 for doc in source[source_name].find({}).batch_size(args.batch_size):
                     read += 1
                     row = {target: normalize(doc.get(source_field)) for target, source_field in mapping.items()}
@@ -141,8 +141,11 @@ def main() -> int:
                         row["change_history"] = row.get("change_history") or []
                     if source_name == "breeding_records":
                         row["offspring_ids"] = row.get("offspring_ids") or []
-                    insert_row(conn, table, row, json_columns, args.apply)
-                counts[source_name] = {"source": read, "processed": read}
+                    if insert_row(conn, table, row, json_columns, args.apply):
+                        inserted += 1
+                    else:
+                        existing += 1
+                counts[source_name] = {"source": read, "inserted": inserted, "already_present": existing, "reconciled": inserted + existing == read}
 
             livestock_photo_refs: dict[str, str] = {}
             for animal in source["livestock"].find({}, {"_id": 1, "photo_urls": 1}):
@@ -152,7 +155,7 @@ def main() -> int:
                     livestock_photo_refs[photo_id] = animal_id
 
             fs = GridFS(source)
-            photo_read = photo_imported = photo_orphaned = 0
+            photo_read = photo_imported = photo_existing = photo_orphaned = 0
             for file_doc in source["fs.files"].find({}).batch_size(args.batch_size):
                 photo_read += 1
                 photo_id = str(file_doc["_id"])
@@ -167,7 +170,7 @@ def main() -> int:
                 if not content_type:
                     raise RuntimeError(f"GridFS photo {photo_id} has no stored content type; resolve before import")
                 if args.apply:
-                    conn.execute(
+                    photo_cursor = conn.execute(
                         """INSERT INTO animal_photos
                            (id, livestock_id, content_type, file_name, image_data, created_by_email, created_at)
                            VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -175,8 +178,17 @@ def main() -> int:
                         (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo",
                          data, metadata.get("created_by_email"), normalize(file_doc.get("uploadDate"))),
                     )
-                photo_imported += 1
-            counts["gridfs_photos"] = {"source": photo_read, "processed": photo_imported, "orphaned": photo_orphaned}
+                    if photo_cursor.rowcount == 1:
+                        photo_imported += 1
+                    else:
+                        photo_existing += 1
+                else:
+                    already_there = conn.execute("SELECT 1 FROM animal_photos WHERE id = %s", (photo_id,)).fetchone()
+                    if already_there:
+                        photo_existing += 1
+                    else:
+                        photo_imported += 1
+            counts["gridfs_photos"] = {"source": photo_read, "inserted_or_missing": photo_imported, "already_present": photo_existing, "orphaned": photo_orphaned, "reconciled": photo_imported + photo_existing + photo_orphaned == photo_read}
     mongo.close()
     print(json.dumps({"mode": "APPLY" if args.apply else "DRY_RUN", "collections": counts}, indent=2))
     if any(v.get("orphaned", 0) for v in counts.values()):
