@@ -171,6 +171,7 @@ function renderStatusList(tbodyId, animals, showPrice) {
         const row = document.createElement('tr');
         const displayAge = calculateAgeFromDateOfBirth(animal.date_of_birth);
         const canModify = canModifyAnimal(animal);
+        const isArchived = animalStatus(animal) === 'ARCHIVED';
         row.innerHTML = `
             <td data-label="ID Tag">${animal.id_tag || animal.id}</td>
             <td data-label="Species"><strong>${animal.species}</strong></td>
@@ -187,12 +188,46 @@ function renderStatusList(tbodyId, animals, showPrice) {
                 <button class="btn btn-sm btn-warning action-btn" data-action="edit" data-id="${animal.id}" title="Edit" ${canModify ? '' : 'disabled'}>
                     <i class="bi bi-pencil"></i>
                 </button>
+                ${isArchived ? `<button class="btn btn-sm btn-success action-btn" data-action="restore" data-id="${animal.id}" title="Restore to active herd" ${canModify ? '' : 'disabled'}>
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>` : ''}
             </td>
         `;
         tableBody.appendChild(row);
     });
 
-    bindRowActions(tableBody, { view: viewDetails, edit: editAnimal });
+    bindRowActions(tableBody, { view: viewDetails, edit: editAnimal, restore: restoreAnimal });
+}
+
+async function restoreAnimal(id) {
+    try {
+        const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
+        if (!animalResponse.ok) throw new Error('Could not load the archived animal');
+        const animal = await animalResponse.json();
+        if (!canModifyAnimal(animal)) {
+            showAlert('You can only restore your own records', 'warning');
+            return;
+        }
+        if (animalStatus(animal) !== 'ARCHIVED') {
+            showAlert('This animal is no longer archived. Refresh the list and try again.', 'warning');
+            return;
+        }
+        if (!confirm(`Restore ${animal.species} (${animal.id_tag || id}) to the active herd?`)) return;
+
+        const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'ACTIVE' })
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || 'Could not restore animal');
+        }
+        showAlert('Animal restored to the active herd.', 'success');
+        await Promise.all([loadArchivedAnimals(), loadLivestock()]);
+    } catch (error) {
+        showAlert('Error restoring animal: ' + error.message, 'danger');
+    }
 }
 
 async function editAnimal(id) {
