@@ -196,6 +196,85 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.breed", is("Angus")));
     }
 
+
+    @Test
+    void createPersistsExpandedHerdProfileAndInitialOwnershipHistory() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock dam = new Livestock();
+        dam.setId("dam-1");
+        dam.setSpecies("Cattle");
+        dam.setGender("Female");
+        when(livestockRepository.findById("dam-1")).thenReturn(Optional.of(dam));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("calf-1");
+            return saved;
+        });
+
+        String body = "{"
+                + "\"species\":\"Cattle\","
+                + "\"breed\":\"Bonsmara\","
+                + "\"gender\":\"Male\","
+                + "\"date_of_birth\":\"2025-01-10\","
+                + "\"color_markings\":\"Red with white face\","
+                + "\"dam_id\":\"dam-1\""
+                + "}";
+
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("success")));
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        Livestock saved = captor.getValue();
+        org.assertj.core.api.Assertions.assertThat(saved.getColorMarkings()).isEqualTo("Red with white face");
+        org.assertj.core.api.Assertions.assertThat(saved.getDamId()).isEqualTo("dam-1");
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory().get(0))
+                .containsEntry("to_owner", "user@example.com");
+    }
+
+    @Test
+    void createRejectsDamWithWrongGender() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock bull = new Livestock();
+        bull.setId("bull-1");
+        bull.setSpecies("Cattle");
+        bull.setGender("Male");
+        when(livestockRepository.findById("bull-1")).thenReturn(Optional.of(bull));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"dam_id\":\"bull-1\"}";
+
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("The selected dam must be female")));
+    }
+
+    @Test
+    void getByIdReturnsExpandedRelationshipsAndOwnershipHistory() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("calf-1");
+        existing.setSpecies("Cattle");
+        existing.setColorMarkings("Black");
+        existing.setDamId("dam-1");
+        existing.setSireId("sire-1");
+        existing.setOwnershipHistory(java.util.List.of(java.util.Map.of(
+                "from_owner", "previous@example.com",
+                "to_owner", "user@example.com")));
+        when(livestockRepository.findById("calf-1")).thenReturn(Optional.of(existing));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+
+        mockMvc.perform(get("/api/livestock/calf-1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.color_markings", is("Black")))
+                .andExpect(jsonPath("$.dam_id", is("dam-1")))
+                .andExpect(jsonPath("$.sire_id", is("sire-1")))
+                .andExpect(jsonPath("$.ownership_history[0].to_owner", is("user@example.com")));
+    }
+
     @Test
     void getByIdReturnsNotFoundForUnknownId() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
