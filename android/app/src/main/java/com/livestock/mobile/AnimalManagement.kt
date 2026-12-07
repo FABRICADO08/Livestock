@@ -148,7 +148,7 @@ fun AnimalEditorDialog(
                         rfid_tag = rfidTag.trim(),
                         color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
-                        sire_id = if (normalizedType in listOf("MATING", "PREGNANCY_CONFIRMATION", "BIRTH")) sireId.trim().ifBlank { null } else null,
+                        sire_id = sireId.trim().ifBlank { null },
                         owner_email = ownerEmail.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
                         for_sale = forSale,
@@ -420,7 +420,7 @@ fun BreedingRecordsDialog(
                         event_type = normalizedType,
                         event_date = eventDate.trim(),
                         expected_birth_date = if (normalizedType == "PREGNANCY_CONFIRMATION") expectedDate.trim().ifBlank { null } else null,
-                        sire_id = sireId.trim().ifBlank { null },
+                        sire_id = if (normalizedType in listOf("MATING", "PREGNANCY_CONFIRMATION", "BIRTH")) sireId.trim().ifBlank { null } else null,
                         outcome = if (normalizedType == "PREGNANCY_OUTCOME") outcome.trim().uppercase() else null,
                         offspring_ids = if (normalizedType == "BIRTH") offspringIds.split(',').map { it.trim() }.filter { it.isNotBlank() } else emptyList(),
                         notes = notes.trim().ifBlank { null }
