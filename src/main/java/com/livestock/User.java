@@ -16,17 +16,22 @@ import java.util.Date;
 public class User {
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
-        private String email;
+    @Column(name = "email", nullable = false, length = 320)
+    private String email;
 
+    @Column(name = "name", length = 255)
     private String name;
 
+    @Column(name = "phone", length = 80)
     private String phone;
 
-    @Column(name = "google_id")
+    @Column(name = "google_id", length = 255)
     private String googleId;
 
+    @Column(name = "role", nullable = false, length = 32)
     private String role = "USER";
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
