@@ -41,6 +41,10 @@ server:
   forward-headers-strategy: framework
 
 management:
+  health:
+    mail:
+      # SMTP is optional; an absent mail host must not make database readiness fail.
+      enabled: false
   endpoints:
     web:
       exposure:
