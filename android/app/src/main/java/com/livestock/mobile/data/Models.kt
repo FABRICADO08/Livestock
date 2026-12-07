@@ -8,6 +8,7 @@ data class UserSession(
 )
 
 data class GoogleSignInRequest(val credential: String)
+data class CreatePurchaseRequest(val livestockId: String, val price: Double? = null)
 
 data class LivestockItem(
     val id: String,
