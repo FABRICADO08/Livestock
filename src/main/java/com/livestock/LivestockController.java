@@ -258,6 +258,9 @@ public class LivestockController {
                 .filter(this::isActive)
                 .map(animal -> {
                     Map<String, Object> json = toJson(animal);
+                    json.put("dam_id", null);
+                    json.put("sire_id", null);
+                    json.put("ownership_history", List.of());
                     // Surface pending purchase requests so the buyer who made
                     // one sees "waiting for approval" and everyone else sees
                     // that a purchase is already in progress.
