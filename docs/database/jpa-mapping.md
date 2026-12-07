@@ -1,45 +1,53 @@
-# JPA persistence mapping baseline
+# PostgreSQL JPA persistence mapping
 
-Status: staged implementation on `platform/neon-jpa-entities`. The existing Mongo-backed application remains the active runtime until all query and photo paths are converted.
+Status: JPA runtime conversion is implemented on this branch and verified against PostgreSQL 17 with Flyway and Testcontainers. The production/default branch is not switched until the Neon deployment configuration and existing-data migration are verified.
 
 ## Entity-to-table mapping
 
 | JPA entity | PostgreSQL table | JSONB fields |
 |---|---|---|
-| `UserEntity` | `users` | — |
-| `LivestockEntity` | `livestock` | `ownership_history`, `photo_urls` |
-| `HealthRecordEntity` | `health_records` | — |
-| `WeightRecordEntity` | `weight_records` | `change_history` |
-| `PurchaseRequestEntity` | `purchase_requests` | — |
-| `NotificationEntity` | `notifications` | — |
-| `BreedingRecordEntity` | `breeding_records` | `offspring_ids` |
+| `User` | `users` | — |
+| `Livestock` | `livestock` | `ownership_history`, `photo_urls` |
+| `HealthRecord` | `health_records` | — |
+| `WeightRecord` | `weight_records` | `change_history` |
+| `PurchaseRequest` | `purchase_requests` | — |
+| `Notification` | `notifications` | — |
+| `BreedingRecord` | `breeding_records` | `offspring_ids` |
 | `AnimalPhotoEntity` | `animal_photos` | binary `bytea` photo content |
 
-All identifiers are strings, retaining the ability to import Mongo ObjectId text without remapping. New JPA entities generate UUID string identifiers in `@PrePersist` only when an ID has not already been assigned. Foreign identifiers such as `livestock_id`, `dam_id`, and `sire_id` remain scalar values during this first mapping pass to avoid changing existing API payloads or introducing eager relationship loading.
+The seven application domain models are now JPA entities. Their existing JSON property names and API model types are retained. IDs are strings so imported Mongo ObjectId text values remain valid; new IDs are generated as UUID strings in `@PrePersist`. Relationship identifiers remain scalar values to avoid changing existing response contracts or introducing eager relationship loading.
 
-JSONB fields use Hibernate's JSON JDBC type mapping. Dates retain the current API/domain representation where fields are strings (for example, animal dates and measured-at dates); audit timestamps remain Java `Date` values mapped to PostgreSQL timestamps. Monetary values use `BigDecimal` to match PostgreSQL `numeric(14,2)`.
+JSONB fields use Hibernate's JSON JDBC mapping. Existing Java `Date` audit fields use `UtcDateTimeConverter`, converting to/from UTC `OffsetDateTime` so PostgreSQL `timestamptz` preserves instants. Monetary values remain `Double` to preserve the existing API contract and use PostgreSQL `double precision`.
 
-## Repository contracts
+## Repository and query conversion
 
-Dedicated Spring Data JPA repository interfaces now exist under `com.livestock.persistence.repository`. They define the core lookup methods required by existing controllers: case-insensitive user and buyer/seller lookup, animal-tag existence checks, per-animal health/weight/breeding history, purchase state queries, notification duplicate checks, and photo ownership lookup.
+All seven primary repository interfaces now extend Spring Data JPA. Direct MongoTemplate controller queries have been removed. User lookup, notification reminder deduplication, weight ownership, purchase lookups, livestock filtering, marketplace reads, and photo access use JPA repositories.
 
-## Controlled coexistence
+Animal photo API operations use `AnimalPhotoStorage` backed only by `JpaAnimalPhotoStorage`; image bytes are stored in `animal_photos.image_data` (`bytea`). The Mongo GridFS adapter and Mongo index initializer have been removed from application runtime.
 
-The Maven project now includes Spring Data JPA, the PostgreSQL driver, and Flyway. The current application still requires MongoDB while controller query and GridFS replacements are incomplete. To avoid an accidental startup attempt against an unconfigured Neon database, DataSource and Hibernate JPA auto-configuration and JPA repository activation are temporarily disabled in `application.yml`. This is an explicit migration guard, not the final runtime configuration.
+## Database startup and schema
 
-The cutover change must remove that guard, enable Flyway, configure the Neon JDBC URL/credentials from environment variables, activate JPA repository scanning, remove Mongo dependencies/configuration, and replace every MongoTemplate/GridFS call in the same deployable release. Do not deploy this scaffold as a PostgreSQL-backed application yet.
+- `spring-boot-starter-data-jpa` and PostgreSQL JDBC driver provide the persistence runtime.
+- `spring-boot-starter-flyway` and `flyway-database-postgresql` apply `V1__initial_postgresql_schema.sql`.
+- Hibernate uses `ddl-auto: validate`; schema changes are Flyway-owned.
+- Neon JDBC URL, username, password and Hikari pool settings are supplied only through environment variables.
+- SSL must be required in the Neon JDBC URL (`sslmode=require`).
 
-## Repository-first controller conversion completed
+## Verification
 
-The first set of controller paths has been moved away from direct MongoTemplate calls and onto repository contracts: unread vaccination/breeding reminder deduplication, user display-name lookup, weight-record ownership lookup, purchase buyer/user lookups, livestock listing filters, and marketplace reads. This is a transitional step: the current repository interfaces are still Mongo-backed until their base interfaces and domain models are switched to JPA. GridFS photo handling and the Mongo index initializer remain Mongo-specific.
+`NeonPostgresPersistenceIntegrationTests` starts a PostgreSQL 17 Testcontainers database, runs Flyway on an empty schema, starts the full Spring application, persists and reads all seven domain aggregates plus photo bytes, verifies JSONB fields and repository queries, and exercises the authenticated livestock HTTP endpoint plus unauthenticated rejection.
 
-## Remaining implementation
+The latest fully verified CI run passed:
+- Maven compile and test suite, including PostgreSQL integration tests
+- Production container build
+- Migration importer validation and unit tests
+- CodeQL analysis
 
-- Convert the API domain models and mapping/service layer to the JPA entities.
-- Replace MongoTemplate queries in livestock, weight, purchase, notification and user display-name support.
-- Convert the current Mongo-backed domain repositories to JPA and activate the `neon` profile so `JpaAnimalPhotoStorage` is selected.
-- Remove the Mongo-backed repository and model annotations, then remove the MongoDB runtime dependency and configuration.
-- Rely on Flyway migrations after duplicate normalized tags have been preflighted; the legacy `IndexInitializer` is already disabled in the `neon` profile.
-- Replace Mongo-specific test doubles and add PostgreSQL integration tests.
-- Remove MongoDB dependencies and configuration only after all runtime references have been removed.
-- Verify data import/reconciliation and a rollback before production cutover.
+## Remaining cutover work
+
+- Add the actual Neon JDBC credentials to the deployment secret store; do not paste credentials into source or chat.
+- Verify the Neon connection and health endpoint in a non-production deployment.
+- Take and verify a MongoDB backup, run the importer dry-run, resolve duplicate tags/orphan photos/conflicting rows, then apply and reconcile counts.
+- Verify photo URLs, authorization, and key workflows after import.
+- Exercise rollback before production cutover.
+- Merge/deploy only after these external checks are complete.
