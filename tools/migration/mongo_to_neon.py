@@ -305,11 +305,16 @@ def main() -> int:
                         else:
                             photo_conflicts += 1
                 else:
-                    already_there = conn.execute(
-                        "SELECT 1 FROM animal_photos WHERE id = %s AND livestock_id = %s AND content_type = %s AND file_name = %s AND image_data = %s",
-                        (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo", data),
+                    same_photo = conn.execute(
+                        """SELECT 1 FROM animal_photos
+                           WHERE id = %s AND livestock_id = %s AND content_type = %s
+                             AND file_name = %s AND image_data = %s
+                             AND created_by_email IS NOT DISTINCT FROM %s
+                             AND created_at IS NOT DISTINCT FROM %s""",
+                        (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo",
+                         data, metadata.get("created_by_email"), normalize(file_doc.get("uploadDate"))),
                     ).fetchone()
-                    if already_there:
+                    if same_photo:
                         photo_existing += 1
                     else:
                         other = conn.execute("SELECT 1 FROM animal_photos WHERE id = %s", (photo_id,)).fetchone()
