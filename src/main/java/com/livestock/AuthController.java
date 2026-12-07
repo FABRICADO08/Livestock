@@ -272,9 +272,7 @@ public class AuthController {
         if (email == null) {
             return Optional.empty();
         }
-        return userRepository.findAll().stream()
-                .filter(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(email))
-                .findFirst();
+        return userRepository.findByEmailIgnoreCase(email);
     }
 
     private String resolveRoleFromDatabase(String email, String fallbackRole) {
