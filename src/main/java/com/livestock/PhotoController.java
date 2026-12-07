@@ -22,7 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Animal photo uploads stored in MongoDB GridFS. Photos belong to a livestock
+ * Animal photo uploads stored through the configured photo-storage adapter. Photos belong to a livestock
  * record: only the record owner (or an admin) can add or remove them. Photos
  * are visible to authenticated farm users; buyers can view photos only for active marketplace listings.
  */
