@@ -424,11 +424,7 @@ public class PurchaseController {
     }
 
     private Map<String, Object> success(String message) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", "success");
-        body.put("message", message);
-        body.put("code", HttpStatus.OK.value());
-        return body;
+        return ApiResponseSupport.success(message, HttpStatus.OK.value());
     }
 
     private Map<String, Object> toJson(PurchaseRequest r) {
