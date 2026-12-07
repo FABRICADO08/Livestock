@@ -19,7 +19,7 @@
     <java.version>25</java.version>
     <!-- Override Spring Boot managed versions to pull in security patches ahead of the next Spring Boot release -->
     <log4j2.version>2.26.1</log4j2.version>
-    <lombok.version>1.18.42</lombok.version>
+    <lombok.version>1.18.48</lombok.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
 
