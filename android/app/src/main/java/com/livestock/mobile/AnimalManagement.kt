@@ -49,6 +49,11 @@ fun AnimalEditorDialog(
     var species by remember(animal) { mutableStateOf(animal?.species.orEmpty()) }
     var breed by remember(animal) { mutableStateOf(animal?.breed.orEmpty()) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
+    var rfidTag by remember(animal) { mutableStateOf(animal?.rfid_tag.orEmpty()) }
+    var colour by remember(animal) { mutableStateOf(animal?.colour.orEmpty()) }
+    var markings by remember(animal) { mutableStateOf(animal?.markings.orEmpty()) }
+    var damId by remember(animal) { mutableStateOf(animal?.dam_id.orEmpty()) }
+    var sireId by remember(animal) { mutableStateOf(animal?.sire_id.orEmpty()) }
     var gender by remember(animal) { mutableStateOf(animal?.gender.orEmpty()) }
     var dateOfBirth by remember(animal) { mutableStateOf(animal?.date_of_birth.orEmpty()) }
     var weight by remember(animal) { mutableStateOf(animal?.weight?.toString().orEmpty()) }
@@ -69,6 +74,12 @@ fun AnimalEditorDialog(
                 OutlinedTextField(species, { species = it }, label = { Text("Species *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(breed, { breed = it }, label = { Text("Breed") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
+                OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(colour, { colour = it }, label = { Text("Colour") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(markings, { markings = it }, label = { Text("Distinctive markings") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(damId, { damId = it }, label = { Text("Dam (mother) record ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire (father) record ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text("Parent links are optional. Enter the existing animal record ID; the server validates sex and relationship.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -76,6 +87,16 @@ fun AnimalEditorDialog(
                 OutlinedTextField(location, { location = it }, label = { Text("Location") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (animal != null && animal.ownership_history.isNotEmpty()) {
+                    Text("Ownership history", style = MaterialTheme.typography.titleMedium)
+                    animal.ownership_history.forEach { event ->
+                        val owner = event["owner_name"]?.toString()
+                            ?: event["owner_email"]?.toString()
+                            ?: "Recorded owner"
+                        val started = event["started_at"]?.toString()?.take(10) ?: "Date not recorded"
+                        Text(owner + " · " + started)
+                    }
+                }
                 Text("Required fields are marked with *.", style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -92,6 +113,11 @@ fun AnimalEditorDialog(
                         date_of_birth = dateOfBirth.trim(),
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
+                        rfid_tag = rfidTag.trim().ifBlank { null },
+                        colour = colour.trim().ifBlank { null },
+                        markings = markings.trim().ifBlank { null },
+                        dam_id = damId.trim().ifBlank { null },
+                        sire_id = sireId.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
                         for_sale = price.toDoubleOrNull() != null,
                         price = price.toDoubleOrNull()
