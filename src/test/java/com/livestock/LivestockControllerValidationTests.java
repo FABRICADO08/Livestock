@@ -16,8 +16,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -43,9 +41,6 @@ class LivestockControllerValidationTests {
 
     @MockitoBean
     private NotificationSupport notifications;
-
-    @MockitoBean
-    private MongoTemplate mongoTemplate;
 
     @MockitoBean
     private GridFsTemplate gridFsTemplate;
@@ -512,18 +507,14 @@ class LivestockControllerValidationTests {
 
 
     @Test
-    void livestockListQueryIsScopedToTheSignedInOwner() throws Exception {
+    void livestockListUsesRepositoryForStatusAllQuery() throws Exception {
         MockHttpSession session = sessionAs("owner@example.com");
-        when(mongoTemplate.find(any(Query.class), org.mockito.ArgumentMatchers.eq(Livestock.class)))
-                .thenReturn(java.util.List.of());
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of());
 
         mockMvc.perform(get("/api/livestock/?status=ALL").session(session))
                 .andExpect(status().isOk());
 
-        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
-        verify(mongoTemplate).find(queryCaptor.capture(), org.mockito.ArgumentMatchers.eq(Livestock.class));
-        org.assertj.core.api.Assertions.assertThat(queryCaptor.getValue().getQueryObject().toJson())
-                .doesNotContain("owner@example.com");
+        verify(livestockRepository).findAll();
     }
 
 
