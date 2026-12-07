@@ -9,3 +9,16 @@ target/
 .DS_Store
 .idea/
 *.iml
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+google-services.json
+
+# Android / Gradle build output
+.gradle/
+android/.gradle/
+android/**/build/
