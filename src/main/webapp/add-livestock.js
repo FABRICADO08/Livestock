@@ -228,6 +228,7 @@ async function loadAnimalForEdit() {
             throw new Error('Could not load record');
         }
         const animal = await response.json();
+        await loadParentOptions(animal.id);
 
         if (!canModifyAnimal(animal)) {
             showAlert('You can only edit your own records', 'warning');
