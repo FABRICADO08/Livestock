@@ -232,6 +232,9 @@ async function loadAnimalForEdit() {
         document.getElementById('production-type').value = animal.production_type || '';
         document.getElementById('vaccination-status').value = animal.vaccination_status || '';
         document.getElementById('location').value = animal.location || '';
+        document.getElementById('color-markings').value = animal.color_markings || '';
+        document.getElementById('dam-id').value = animal.dam_id || '';
+        document.getElementById('sire-id').value = animal.sire_id || '';
         document.getElementById('id-tag').value = animal.id_tag || '';
         // The ID tag is fixed once the animal exists: it cannot be edited on
         // update, so make the field read-only and skip the duplicate check.
@@ -343,6 +346,9 @@ async function handleFormSubmit(e) {
         production_type: document.getElementById('production-type').value,
         vaccination_status: document.getElementById('vaccination-status').value,
         location: document.getElementById('location').value,
+        color_markings: document.getElementById('color-markings').value.trim(),
+        dam_id: document.getElementById('dam-id').value.trim() || null,
+        sire_id: document.getElementById('sire-id').value.trim() || null,
         id_tag: idTag,
         price: priceValue === '' ? null : parseFloat(priceValue),
         for_sale: document.getElementById('for-sale').checked,
