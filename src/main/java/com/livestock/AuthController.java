@@ -47,13 +47,8 @@ public class AuthController {
 
     @GetMapping({"", "/", "/session"})
     public Map<String, String> session(HttpSession session) {
-        String email = auth.currentUserEmail(session);
-        if (email == null || email.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not authenticated");
-        }
-
-        String role = resolveRoleFromDatabase(email, auth.currentUserRole(session));
-        session.setAttribute("userRole", role);
+        String email = auth.requireEmail(session);
+        String role = auth.currentUserRole(session);
         String picture = (String) session.getAttribute("userPicture");
         String name = (String) session.getAttribute("userName");
 
@@ -273,12 +268,6 @@ public class AuthController {
             return Optional.empty();
         }
         return userRepository.findByEmailIgnoreCase(email);
-    }
-
-    private String resolveRoleFromDatabase(String email, String fallbackRole) {
-        return findByEmail(email)
-                .map(u -> auth.normalizeRole(u.getRole()))
-                .orElse(auth.normalizeRole(fallbackRole));
     }
 
     private boolean isAdminEmail(String email) {
