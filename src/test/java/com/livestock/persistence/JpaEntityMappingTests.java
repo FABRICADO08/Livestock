@@ -4,28 +4,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.livestock.BreedingRecord;
+import com.livestock.HealthRecord;
+import com.livestock.Livestock;
+import com.livestock.Notification;
+import com.livestock.PurchaseRequest;
+import com.livestock.User;
+import com.livestock.WeightRecord;
 import com.livestock.persistence.entity.AnimalPhotoEntity;
-import com.livestock.persistence.entity.BreedingRecordEntity;
-import com.livestock.persistence.entity.HealthRecordEntity;
-import com.livestock.persistence.entity.LivestockEntity;
-import com.livestock.persistence.entity.NotificationEntity;
-import com.livestock.persistence.entity.PurchaseRequestEntity;
-import com.livestock.persistence.entity.UserEntity;
-import com.livestock.persistence.entity.WeightRecordEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.lang.reflect.Method;
 import java.util.List;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.junit.jupiter.api.Test;
 
 class JpaEntityMappingTests {
     private static final List<Class<?>> ENTITIES = List.of(
-            UserEntity.class, LivestockEntity.class, HealthRecordEntity.class,
-            WeightRecordEntity.class, PurchaseRequestEntity.class,
-            NotificationEntity.class, BreedingRecordEntity.class, AnimalPhotoEntity.class);
+            User.class, Livestock.class, HealthRecord.class, WeightRecord.class,
+            PurchaseRequest.class, Notification.class, BreedingRecord.class, AnimalPhotoEntity.class);
 
     @Test
     void everyPostgresTableHasAnExplicitJpaEntityMapping() {
@@ -38,13 +37,13 @@ class JpaEntityMappingTests {
 
     @Test
     void entityTableNamesMatchTheFlywaySchema() {
-        assertEquals("users", UserEntity.class.getAnnotation(Table.class).name());
-        assertEquals("livestock", LivestockEntity.class.getAnnotation(Table.class).name());
-        assertEquals("health_records", HealthRecordEntity.class.getAnnotation(Table.class).name());
-        assertEquals("weight_records", WeightRecordEntity.class.getAnnotation(Table.class).name());
-        assertEquals("purchase_requests", PurchaseRequestEntity.class.getAnnotation(Table.class).name());
-        assertEquals("notifications", NotificationEntity.class.getAnnotation(Table.class).name());
-        assertEquals("breeding_records", BreedingRecordEntity.class.getAnnotation(Table.class).name());
+        assertEquals("users", User.class.getAnnotation(Table.class).name());
+        assertEquals("livestock", Livestock.class.getAnnotation(Table.class).name());
+        assertEquals("health_records", HealthRecord.class.getAnnotation(Table.class).name());
+        assertEquals("weight_records", WeightRecord.class.getAnnotation(Table.class).name());
+        assertEquals("purchase_requests", PurchaseRequest.class.getAnnotation(Table.class).name());
+        assertEquals("notifications", Notification.class.getAnnotation(Table.class).name());
+        assertEquals("breeding_records", BreedingRecord.class.getAnnotation(Table.class).name());
         assertEquals("animal_photos", AnimalPhotoEntity.class.getAnnotation(Table.class).name());
     }
 
@@ -76,7 +75,7 @@ class JpaEntityMappingTests {
     }
 
     @Test
-    void auditTimestampsUsePostgresTimezoneAwareJdbcTypes() throws Exception {
+    void auditTimestampsUsePostgresTimezoneAwareJdbcTypes() {
         for (Class<?> entityType : ENTITIES) {
             for (var field : entityType.getDeclaredFields()) {
                 if (field.getType() == java.util.Date.class) {
