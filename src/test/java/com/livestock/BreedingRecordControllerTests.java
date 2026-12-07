@@ -145,4 +145,17 @@ class BreedingRecordControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Event date cannot be in the future")));
     }
+
+    @Test
+    void matingRequiresSireDetails() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of());
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"MATING\",\"event_date\":\"" + LocalDate.now().minusDays(1) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Select a sire animal when recording a mating event")));
+    }
 }
