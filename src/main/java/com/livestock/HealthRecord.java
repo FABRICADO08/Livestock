@@ -1,19 +1,25 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * A health event for one animal: a vaccination, treatment or checkup.
  * Records with a next_due_date drive the due/overdue vaccination reminders
  * on the dashboard and in notifications.
  */
-@Document(collection = "health_records")
+@Entity
+@Table(name = "health_records")
 public class HealthRecord {
 
     public static final String TYPE_VACCINATION = "Vaccination";
@@ -23,9 +29,8 @@ public class HealthRecord {
     @Id
     private String id;
 
-    @Indexed
-    @JsonProperty("livestock_id")
-    @Field("livestock_id")
+        @JsonProperty("livestock_id")
+    @Column(name = "livestock_id")
     private String livestockId;
 
     // Vaccination, Treatment or Checkup
@@ -33,7 +38,7 @@ public class HealthRecord {
 
     // Date the event happened, YYYY-MM-DD
     @JsonProperty("record_date")
-    @Field("record_date")
+    @Column(name = "record_date")
     private String recordDate;
 
     @JsonAlias("vet")
@@ -43,14 +48,16 @@ public class HealthRecord {
 
     // Optional follow-up date (YYYY-MM-DD) used for vaccination reminders
     @JsonProperty("next_due_date")
-    @Field("next_due_date")
+    @Column(name = "next_due_date")
     private String nextDueDate;
 
     @JsonAlias("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email")
     private String createdByEmail;
 
-    @Field("created_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     public String getId() {
@@ -123,5 +130,11 @@ public class HealthRecord {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
