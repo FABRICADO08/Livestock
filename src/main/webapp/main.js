@@ -217,6 +217,7 @@ const VIEW_TITLES = {
     animals: ['Animals', 'Live animals currently in your herd'],
     sold: ['Sold Animals', 'Animals that have been sold'],
     dead: ['Dead Animals', 'Animals recorded as dead'],
+    archived: ['Archived Animals', 'Inactive records retained for reference'],
     marketplace: ['Marketplace', 'Browse livestock available for sale'],
     users: ['Users', 'Manage user accounts and roles'],
     sales: ['Sales', 'Livestock currently listed for sale'],
@@ -253,6 +254,7 @@ function switchView(view) {
     }
     if (view === 'sold') loadSoldAnimals();
     if (view === 'dead') loadDeadAnimals();
+    if (view === 'archived') loadArchivedAnimals();
     if (view === 'sales') loadLivestock().then(renderSales);
     if (view === 'requests') loadPurchaseRequests();
     if (view === 'health') loadLivestock().then(renderHealth);
