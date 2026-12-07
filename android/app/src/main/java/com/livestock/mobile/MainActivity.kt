@@ -53,6 +53,7 @@ private fun LivestockApp() {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
+    var archivedAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
     var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
@@ -147,16 +148,24 @@ private fun LivestockApp() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
-                            listOf("Overview", "Livestock", "Marketplace", "Account").forEachIndexed { index, label ->
-                                NavigationBarItem(
-                                    selected = tab == index,
-                                    onClick = {
-                                        tab = index
-                                    },
-                                    icon = {},
-                                    label = { Text(label) }
-                                )
-                            }
+                            listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived")
+                                .forEach { (destination, label) ->
+                                    NavigationBarItem(
+                                        selected = tab == destination,
+                                        onClick = {
+                                            tab = destination
+                                            if (destination == 6) {
+                                                scope.launch {
+                                                    runCatching { ApiClient.api.livestockByStatus("ARCHIVED") }
+                                                        .onSuccess { archivedAnimals = it }
+                                                        .onFailure { error = it.message ?: "Could not load archived animals." }
+                                                }
+                                            }
+                                        },
+                                        icon = {},
+                                        label = { Text(label) }
+                                    )
+                                }
                         }
                     }
                 ) { padding ->
@@ -382,6 +391,26 @@ private fun LivestockApp() {
                                     }
                                 }
                             }
+                            6 -> {
+                                Text("Archived animals", style = MaterialTheme.typography.titleLarge)
+                                Text("Records are retained for reference and can be restored by changing their status.")
+                                if (archivedAnimals.isEmpty()) {
+                                    Text("No archived animals.")
+                                }
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(archivedAnimals) { animal ->
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
+                                                Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                Text("Status: ${animal.status ?: "ARCHIVED"}")
+                                                animal.color_markings?.let { Text("Colour / markings: $it") }
+                                                Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit / restore") }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             else -> {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
@@ -419,7 +448,11 @@ private fun LivestockApp() {
                 showAnimalEditor = false
                 editingAnimal = null
                 scope.launch {
-                    runCatching { animals = ApiClient.api.livestock(); stats = ApiClient.api.stats() }
+                    runCatching {
+                        animals = ApiClient.api.livestock()
+                        archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
+                        stats = ApiClient.api.stats()
+                    }
                         .onFailure { error = it.message ?: "Saved, but refresh failed." }
                 }
                 error = "Animal saved successfully."
