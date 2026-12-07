@@ -113,7 +113,8 @@ public class LivestockController {
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
+        String role = auth.currentUserRole(session);
 
         Query query = new Query();
         if (q != null && !q.trim().isEmpty()) {
@@ -148,6 +149,11 @@ public class LivestockController {
         if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
         if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
         if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            query.addCriteria(new Criteria().orOperator(
+                    Criteria.where("created_by_email").is(email),
+                    Criteria.where("created_by").is(email)));
+        }
 
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
         Comparator<Livestock> comparator = comparatorFor(sort);
@@ -189,9 +195,14 @@ public class LivestockController {
 
     @GetMapping("/{id}")
     public Map<String, Object> getById(@PathVariable("id") String id, HttpSession session) {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
+        String role = auth.currentUserRole(session);
+        String ownerEmail = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
+        if (!"ADMIN".equalsIgnoreCase(role) && (ownerEmail == null || !email.equalsIgnoreCase(ownerEmail))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only view your own livestock records");
+        }
         return toJson(animal);
     }
 
@@ -294,10 +305,10 @@ public class LivestockController {
         animal.setId(null);
         animal.setAge(computedAge);
         animal.setStatus(normalizeStatus(animal.getStatus()));
-        validateProfileFields(animal);
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
+        validateProfileFields(animal, creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
         animal.setCreatedAt(now);
@@ -361,6 +372,7 @@ public class LivestockController {
                     ? seller.getName() : seller.getEmail());
         }
 
+        validateProfileFields(existing, existing.getCreatedByEmail());
         existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
@@ -505,14 +517,19 @@ public class LivestockController {
 
     private String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
 
-    private void validateProfileFields(Livestock animal) {
+    private void validateProfileFields(Livestock animal, String ownerEmail) {
         if (animal.getColorMarkings() != null && animal.getColorMarkings().length() > 160) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Colour/markings must be 160 characters or fewer");
         }
         for (String parentId : List.of(animal.getDamId() == null ? "" : animal.getDamId(), animal.getSireId() == null ? "" : animal.getSireId())) {
             if (parentId.isBlank()) continue;
             if (parentId.equals(animal.getId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own parent");
-            if (!livestockRepository.existsById(parentId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A linked parent animal was not found");
+            Livestock parent = livestockRepository.findById(parentId).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "A linked parent animal was not found"));
+            String parentOwner = parent.getCreatedByEmail() != null ? parent.getCreatedByEmail() : parent.getCreatedBy();
+            if (ownerEmail != null && (parentOwner == null || !ownerEmail.equalsIgnoreCase(parentOwner))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Linked parents must belong to the same owner");
+            }
         }
         if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and sire must be different animals");
