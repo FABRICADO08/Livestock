@@ -23,6 +23,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,9 @@ private fun LivestockApp() {
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var marketplaceQuery by remember { mutableStateOf("") }
+    var marketplaceGender by remember { mutableStateOf("All") }
+    var marketplaceSort by remember { mutableStateOf("Newest") }
 
     suspend fun loadTab() {
         when (tab) {
@@ -198,8 +203,48 @@ private fun LivestockApp() {
                                 if (tab == 1 && user?.role != "BUYER") {
                                     Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
                                 }
+                                val visibleAnimals = if (tab == 2) {
+                                    animals.filter { animal ->
+                                        val query = marketplaceQuery.trim()
+                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.location)
+                                            .any { it.contains(query, ignoreCase = true) }
+                                        val matchesGender = marketplaceGender == "All" || animal.gender.equals(marketplaceGender, ignoreCase = true)
+                                        matchesQuery && matchesGender
+                                    }.let { filtered ->
+                                        when (marketplaceSort) {
+                                            "Price: low to high" -> filtered.sortedBy { it.price ?: Double.MAX_VALUE }
+                                            "Price: high to low" -> filtered.sortedByDescending { it.price ?: 0.0 }
+                                            "Oldest" -> filtered.sortedBy { it.date_of_birth.orEmpty() }
+                                            else -> filtered
+                                        }
+                                    }
+                                } else animals
+                                if (tab == 2) {
+                                    TextField(
+                                        value = marketplaceQuery,
+                                        onValueChange = { marketplaceQuery = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Search species, breed, tag or location") },
+                                        singleLine = true
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Male", "Female").forEach { gender ->
+                                            OutlinedButton(onClick = { marketplaceGender = gender }) {
+                                                Text(if (marketplaceGender == gender) "✓ $gender" else gender)
+                                            }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("Newest", "Price: low to high", "Price: high to low", "Oldest").forEach { sort ->
+                                            OutlinedButton(onClick = { marketplaceSort = sort }) {
+                                                Text(if (marketplaceSort == sort) "• $sort" else sort)
+                                            }
+                                        }
+                                    }
+                                    Text("${visibleAnimals.size} matching animals", style = MaterialTheme.typography.bodySmall)
+                                }
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    items(animals) { animal ->
+                                    items(visibleAnimals) { animal ->
                                         Card(Modifier.fillMaxWidth()) {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
