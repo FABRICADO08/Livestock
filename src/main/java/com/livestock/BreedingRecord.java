@@ -1,5 +1,6 @@
 package com.livestock;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -17,24 +18,33 @@ public class BreedingRecord {
 
     @Id
     private String id;
+    @JsonProperty("livestock_id")
     @Field("livestock_id")
     private String livestockId;
+    @JsonProperty("event_type")
     @Field("event_type")
     private String eventType;
+    @JsonProperty("event_date")
     @Field("event_date")
     private String eventDate;
+    @JsonProperty("expected_birth_date")
     @Field("expected_birth_date")
     private String expectedBirthDate;
+    @JsonProperty("sire_id")
     @Field("sire_id")
     private String sireId;
     private String outcome;
     private String notes;
+    @JsonProperty("offspring_ids")
     @Field("offspring_ids")
     private List<String> offspringIds = new ArrayList<>();
+    @JsonProperty("created_by_email")
     @Field("created_by_email")
     private String createdByEmail;
+    @JsonProperty("created_at")
     @Field("created_at")
     private Date createdAt;
+    @JsonProperty("updated_at")
     @Field("updated_at")
     private Date updatedAt;
 
