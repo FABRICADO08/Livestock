@@ -383,6 +383,10 @@ async function viewDetails(id) {
             editAnimal(animal.id);
         };
     }
+    const weightBtn = document.getElementById('view-weight-btn');
+    if (weightBtn) {
+        weightBtn.style.display = canModifyAnimal(animal) ? '' : 'none';
+    }
 
     // Allow marking a live animal as dead straight from the details view
     const deadBtn = document.getElementById('view-dead-btn');
