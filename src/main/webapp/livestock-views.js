@@ -102,14 +102,12 @@ function displayLivestock(animals) {
         tableBody.appendChild(row);
     });
 
-    tableBody.querySelectorAll('[data-action="view"]').forEach(btn =>
-        btn.addEventListener('click', () => viewDetails(btn.dataset.id)));
-    tableBody.querySelectorAll('[data-action="edit"]').forEach(btn =>
-        btn.addEventListener('click', () => editAnimal(btn.dataset.id)));
-    tableBody.querySelectorAll('[data-action="dead"]').forEach(btn =>
-        btn.addEventListener('click', () => markAnimalDead(btn.dataset.id)));
-    tableBody.querySelectorAll('[data-action="delete"]').forEach(btn =>
-        btn.addEventListener('click', () => deleteAnimal(btn.dataset.id)));
+    bindRowActions(tableBody, {
+        view: viewDetails,
+        edit: editAnimal,
+        dead: markAnimalDead,
+        delete: deleteAnimal
+    });
 }
 
 /* ---------------- Sold / Dead (separated lists) ---------------- */
@@ -188,10 +186,7 @@ function renderStatusList(tbodyId, animals, showPrice) {
         tableBody.appendChild(row);
     });
 
-    tableBody.querySelectorAll('[data-action="view"]').forEach(btn =>
-        btn.addEventListener('click', () => viewDetails(btn.dataset.id)));
-    tableBody.querySelectorAll('[data-action="edit"]').forEach(btn =>
-        btn.addEventListener('click', () => editAnimal(btn.dataset.id)));
+    bindRowActions(tableBody, { view: viewDetails, edit: editAnimal });
 }
 
 async function editAnimal(id) {
