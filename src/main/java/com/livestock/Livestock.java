@@ -54,6 +54,18 @@ public class Livestock {
 
     private String notes;
 
+    @JsonProperty("color_markings")
+    @Field("color_markings")
+    private String colorMarkings;
+
+    @JsonProperty("dam_id")
+    @Field("dam_id")
+    private String damId;
+
+    @JsonProperty("sire_id")
+    @Field("sire_id")
+    private String sireId;
+
     @JsonProperty("registration_date")
     @Field("registration_date")
     private Date registrationDate;
@@ -232,6 +244,13 @@ public class Livestock {
     public static String normalizeIdTag(String idTag) {
         return idTag == null || idTag.isBlank() ? null : idTag.trim().toUpperCase(java.util.Locale.ROOT);
     }
+
+    public String getColorMarkings() { return colorMarkings; }
+    public void setColorMarkings(String colorMarkings) { this.colorMarkings = colorMarkings; }
+    public String getDamId() { return damId; }
+    public void setDamId(String damId) { this.damId = damId; }
+    public String getSireId() { return sireId; }
+    public void setSireId(String sireId) { this.sireId = sireId; }
 
     public String getNotes() {
         return notes;
