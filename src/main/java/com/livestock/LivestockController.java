@@ -198,6 +198,7 @@ public class LivestockController {
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
         auth.requireEmail(session);
+        if ("BUYER".equalsIgnoreCase(auth.currentUserRole(session))) return List.of();
 
         Query query = new Query();
         if (!includeArchived) query.addCriteria(Criteria.where("archived").ne(true));
@@ -278,6 +279,10 @@ public class LivestockController {
         auth.requireEmail(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
+        if ("BUYER".equalsIgnoreCase(auth.currentUserRole(session))
+                && (!isActive(animal) || animal.isArchived() || Boolean.FALSE.equals(animal.getForSale()))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found");
+        }
         Map<String, Object> json = toJson(animal);
         json.put("offspring_ids", livestockRepository.findAll().stream()
                 .filter(child -> child.getId() != null && !child.getId().equals(animal.getId()))
@@ -342,7 +347,9 @@ public class LivestockController {
     public Map<String, Object> stats(HttpSession session) {
         auth.requireEmail(session);
 
-        List<Livestock> all = livestockRepository.findAll();
+        List<Livestock> all = livestockRepository.findAll().stream()
+                .filter(animal -> !animal.isArchived())
+                .toList();
         long healthy = all.stream().filter(a -> "Healthy".equals(a.getHealthStatus())).count();
         long sick = all.stream().filter(a -> a.getHealthStatus() != null && !"Healthy".equals(a.getHealthStatus())).count();
         long speciesCount = all.stream().map(Livestock::getSpecies).filter(Objects::nonNull).distinct().count();
@@ -389,6 +396,7 @@ public class LivestockController {
         animal.setId(null);
         animal.setAge(computedAge);
         animal.setStatus(normalizeStatus(animal.getStatus()));
+        animal.setArchived(false);
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
