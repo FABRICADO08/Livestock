@@ -124,6 +124,8 @@ public class LivestockController {
                                           @RequestParam(name = "filter", required = false) String filter,
                                           @RequestParam(name = "sort", required = false) String sort,
                                           @RequestParam(name = "status", required = false) String status,
+                                          @RequestParam(name = "species", required = false) String species,
+                                          @RequestParam(name = "breed", required = false) String breed,
                                           @RequestParam(name = "gender", required = false) String gender,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
@@ -142,6 +144,12 @@ public class LivestockController {
                     Criteria.where("id_tag").regex(pattern),
                     Criteria.where("rfid_tag").regex(pattern),
                     Criteria.where("color_markings").regex(pattern)));
+        }
+        if (species != null && !species.isBlank()) {
+            query.addCriteria(Criteria.where("species").is(species.trim()));
+        }
+        if (breed != null && !breed.isBlank()) {
+            query.addCriteria(Criteria.where("breed").regex(Pattern.compile(Pattern.quote(breed.trim()), Pattern.CASE_INSENSITIVE)));
         }
         if (gender != null && !gender.isBlank()) {
             query.addCriteria(Criteria.where("gender").is(gender.trim()));
