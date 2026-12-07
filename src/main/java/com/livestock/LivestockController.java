@@ -365,8 +365,10 @@ public class LivestockController {
         existing.setProductionType(animal.getProductionType());
         existing.setVaccinationStatus(animal.getVaccinationStatus());
         existing.setLocation(animal.getLocation());
-        existing.setRfidTag(animal.getRfidTag());
-        ensureRfidTagAvailable(existing.getRfidTag(), id);
+        if (animal.getRfidTag() != null) {
+            existing.setRfidTag(animal.getRfidTag());
+            ensureRfidTagAvailable(existing.getRfidTag(), id);
+        }
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
