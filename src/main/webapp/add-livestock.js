@@ -232,6 +232,11 @@ async function loadAnimalForEdit() {
         document.getElementById('production-type').value = animal.production_type || '';
         document.getElementById('vaccination-status').value = animal.vaccination_status || '';
         document.getElementById('location').value = animal.location || '';
+        document.getElementById('color-markings').value = animal.color_markings || '';
+        document.getElementById('dam-id').value = animal.dam_id || '';
+        document.getElementById('sire-id').value = animal.sire_id || '';
+        document.getElementById('offspring-ids').value = (animal.offspring_ids || []).join(', ');
+        renderOwnershipHistory(animal.ownership_history || []);
         document.getElementById('id-tag').value = animal.id_tag || '';
         // The ID tag is fixed once the animal exists: it cannot be edited on
         // update, so make the field read-only and skip the duplicate check.
@@ -267,6 +272,27 @@ async function loadAnimalForEdit() {
     } catch (error) {
         showAlert('Error loading record: ' + error.message, 'danger');
     }
+}
+
+function renderOwnershipHistory(history) {
+    const section = document.getElementById('ownership-history-section');
+    const list = document.getElementById('ownership-history');
+    if (!section || !list) return;
+    list.replaceChildren();
+    if (!Array.isArray(history) || history.length === 0) {
+        section.hidden = true;
+        return;
+    }
+    section.hidden = false;
+    history.slice().reverse().forEach(event => {
+        const item = document.createElement('div');
+        item.className = 'list-group-item';
+        const when = event.changed_at ? new Date(event.changed_at).toLocaleString() : 'Date unavailable';
+        const from = event.from_owner || 'Initial registration';
+        const to = event.to_owner || 'Unknown owner';
+        item.textContent = `${when} · ${from} → ${to}${event.reason ? ' · ' + event.reason : ''}`;
+        list.appendChild(item);
+    });
 }
 
 function canModifyAnimal(animal) {
@@ -343,6 +369,9 @@ async function handleFormSubmit(e) {
         production_type: document.getElementById('production-type').value,
         vaccination_status: document.getElementById('vaccination-status').value,
         location: document.getElementById('location').value,
+        color_markings: document.getElementById('color-markings').value.trim(),
+        dam_id: document.getElementById('dam-id').value.trim() || null,
+        sire_id: document.getElementById('sire-id').value.trim() || null,
         id_tag: idTag,
         price: priceValue === '' ? null : parseFloat(priceValue),
         for_sale: document.getElementById('for-sale').checked,
