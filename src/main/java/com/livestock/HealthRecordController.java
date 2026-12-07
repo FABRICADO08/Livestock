@@ -50,7 +50,7 @@ public class HealthRecordController {
     @GetMapping({"", "/"})
     public List<Map<String, Object>> list(@PathVariable("livestockId") String livestockId, HttpSession session) {
         auth.requireEmail(session);
-        requireAnimal(livestockId);
+        requireOwnedAnimal(livestockId, session, auth.requireEmail(session));
         return healthRecordRepository.findByLivestockId(livestockId).stream()
                 .sorted(Comparator.comparing(HealthRecord::getRecordDate,
                         Comparator.nullsLast(Comparator.reverseOrder())))
