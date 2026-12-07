@@ -22,6 +22,7 @@ public class Notification {
     public static final String TYPE_PURCHASE_CANCELLED = "PURCHASE_CANCELLED";
     public static final String TYPE_SALE_COMPLETED = "SALE_COMPLETED";
     public static final String TYPE_VACCINATION_DUE = "VACCINATION_DUE";
+    public static final String TYPE_BREEDING_DUE = "BREEDING_DUE";
 
     @Id
     private String id;
