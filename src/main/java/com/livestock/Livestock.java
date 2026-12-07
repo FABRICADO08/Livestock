@@ -122,6 +122,12 @@ public class Livestock {
     @Field("archived")
     private boolean archived = false;
 
+    @Field("archived_at")
+    private Date archivedAt;
+
+    @Field("restored_at")
+    private Date restoredAt;
+
     // Photos uploaded for this animal; each entry is a URL served by
     // PhotoController (/api/livestock/photos/{id}).
     @JsonProperty("photo_urls")
@@ -364,6 +370,10 @@ public class Livestock {
 
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }
+    public Date getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(Date archivedAt) { this.archivedAt = archivedAt; }
+    public Date getRestoredAt() { return restoredAt; }
+    public void setRestoredAt(Date restoredAt) { this.restoredAt = restoredAt; }
 
     public String getStatus() {
         return status;
