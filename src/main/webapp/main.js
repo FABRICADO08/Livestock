@@ -39,12 +39,14 @@ function setupEventListeners() {
 
     const searchInput = document.getElementById('search-input');
     const healthFilter = document.getElementById('health-filter');
+    const genderFilter = document.getElementById('gender-filter');
+    const statusFilter = document.getElementById('status-filter');
     if (searchInput) {
         searchInput.addEventListener('input', debounce(() => { currentPage = 0; loadLivestock(); }, 400));
     }
-    if (healthFilter) {
-        healthFilter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
-    }
+    [healthFilter, genderFilter, statusFilter].forEach(filter => {
+        if (filter) filter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
+    })
 
     const marketplaceSearch = document.getElementById('marketplace-search');
     const marketplaceSpecies = document.getElementById('marketplace-species');
