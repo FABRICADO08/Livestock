@@ -46,6 +46,7 @@ function statusBadgeHtml(animal) {
     const status = animalStatus(animal);
     if (status === 'SOLD') return '<span class="badge bg-info text-dark">Sold</span>';
     if (status === 'DEAD') return '<span class="badge bg-dark">Dead</span>';
+    if (status === 'ARCHIVED') return '<span class="badge bg-secondary">Archived</span>';
     return '<span class="badge bg-secondary">Active</span>';
 }
 
@@ -266,6 +267,9 @@ async function viewDetails(id) {
                 <p><strong>Breed:</strong> ${animal.breed}</p>
                 <p><strong>Gender:</strong> ${animal.gender}</p>
                 <p><strong>Classification:</strong> ${animal.classification}</p>
+                <p><strong>Colour / Markings:</strong> ${animal.color_markings || 'N/A'}</p>
+                <p><strong>Dam ID:</strong> ${animal.dam_id || 'N/A'}</p>
+                <p><strong>Sire ID:</strong> ${animal.sire_id || 'N/A'}</p>
                 <p><strong>Age:</strong> ${calculateAgeFromDateOfBirth(animal.date_of_birth) ?? animal.age} years</p>
                 <p><strong>Weight:</strong> ${animal.weight} kg</p>
             </div>
@@ -337,6 +341,26 @@ async function viewDetails(id) {
         deadBtn.onclick = () => {
             bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
             markAnimalDead(animal.id);
+        };
+    }
+
+    const archiveBtn = document.getElementById('view-archive-btn');
+    if (archiveBtn) {
+        const canArchive = canModifyAnimal(animal) && animalStatus(animal) === 'ACTIVE';
+        archiveBtn.style.display = canArchive ? '' : 'none';
+        archiveBtn.onclick = async () => {
+            if (!confirm('Archive this animal? It will be hidden from the active herd but retained in records.')) return;
+            try {
+                const response = await fetch('/api/livestock/' + encodeURIComponent(animal.id) + '/status', {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'ARCHIVED' })
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(result.error || 'Could not archive animal');
+                bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
+                showAlert('Animal archived. Its record has been retained.', 'success');
+                await loadLivestock();
+            } catch (error) { showAlert(error.message, 'danger'); }
         };
     }
 
