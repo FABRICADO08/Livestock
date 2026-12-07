@@ -51,6 +51,12 @@ public class Livestock {
 
     @Field("id_tag_normalized")
     private String idTagNormalized;
+    @JsonProperty("rfid_tag")
+    @Field("rfid_tag")
+    private String rfidTag;
+
+    @Field("rfid_tag_normalized")
+    private String rfidTagNormalized;
 
     private String notes;
 
@@ -243,6 +249,28 @@ public class Livestock {
 
     void setIdTagNormalized(String idTagNormalized) {
         this.idTagNormalized = idTagNormalized;
+    }
+
+    public String getRfidTag() {
+        return rfidTag;
+    }
+
+    public void setRfidTag(String rfidTag) {
+        this.rfidTag = rfidTag;
+        this.rfidTagNormalized = normalizeRfidTag(rfidTag);
+    }
+
+    String getRfidTagNormalized() {
+        return rfidTagNormalized;
+    }
+
+    void setRfidTagNormalized(String rfidTagNormalized) {
+        this.rfidTagNormalized = rfidTagNormalized;
+    }
+
+    public static String normalizeRfidTag(String rfidTag) {
+        return rfidTag == null || rfidTag.isBlank()
+                ? null : rfidTag.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public static String normalizeIdTag(String idTag) {
