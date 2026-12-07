@@ -16,7 +16,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,7 +42,7 @@ class LivestockControllerValidationTests {
     private NotificationSupport notifications;
 
     @MockitoBean
-    private GridFsTemplate gridFsTemplate;
+    private AnimalPhotoStorage photoStorage;
 
     @MockitoBean
     private AuthSupport auth;
