@@ -38,6 +38,13 @@ public class IndexInitializer {
                     mongoTemplate.save(animal);
                 }
             }
+            for (Livestock animal : mongoTemplate.findAll(Livestock.class)) {
+                String normalizedRfidTag = Livestock.normalizeRfidTag(animal.getRfidTag());
+                if (!java.util.Objects.equals(animal.getRfidTagNormalized(), normalizedRfidTag)) {
+                    animal.setRfidTagNormalized(normalizedRfidTag);
+                    mongoTemplate.save(animal);
+                }
+            }
             livestockOps.ensureIndex(new Index().on("status", Sort.Direction.ASC));
             livestockOps.ensureIndex(new Index().on("created_by_email", Sort.Direction.ASC));
             livestockOps.ensureIndex(new Index().on("id_tag", Sort.Direction.ASC)
@@ -46,6 +53,10 @@ public class IndexInitializer {
                     .sparse());
             livestockOps.ensureIndex(new Index().on("id_tag_normalized", Sort.Direction.ASC)
                     .named("id_tag_normalized_unique_idx")
+                    .unique()
+                    .sparse());
+            livestockOps.ensureIndex(new Index().on("rfid_tag_normalized", Sort.Direction.ASC)
+                    .named("rfid_tag_normalized_unique_idx")
                     .unique()
                     .sparse());
             mongoTemplate.indexOps(HealthRecord.class)
