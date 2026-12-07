@@ -319,4 +319,76 @@ class LivestockControllerValidationTests {
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("SOLD");
     }
+
+    @Test
+    void createPersistsExpandedProfileAndInitialOwnershipHistory() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("profile123");
+            return saved;
+        });
+
+        String body = "{"
+                + "\\"species\\":\\"Cattle\\","
+                + "\\"gender\\":\\"Female\\","
+                + "\\"date_of_birth\\":\\"2022-02-01\\","
+                + "\\"rfid_tag\\":\\"rfid-001\\","
+                + "\\"colour\\":\\"Red and white\\","
+                + "\\"markings\\":\\"White forehead\\","
+                + "\\"dam_id\\":null,"
+                + "\\"sire_id\\":null"
+                + "}";
+
+        mockMvc.perform(post("/api/livestock/")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("profile123")));
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        Livestock saved = captor.getValue();
+        org.assertj.core.api.Assertions.assertThat(saved.getRfidTag()).isEqualTo("rfid-001");
+        org.assertj.core.api.Assertions.assertThat(saved.getColour()).isEqualTo("Red and white");
+        org.assertj.core.api.Assertions.assertThat(saved.getMarkings()).isEqualTo("White forehead");
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory().get(0).get("owner_email"))
+                .isEqualTo("user@example.com");
+    }
+
+    @Test
+    void createRejectsDuplicateRfidTagIgnoringCase() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("existing123");
+        existing.setRfidTag("RFID-001");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+
+        String body = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2022-02-01\\","
+                + "\\"rfid_tag\\":\\"rfid-001\\"}";
+
+        mockMvc.perform(post("/api/livestock/")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error", is("An animal with RFID tag 'rfid-001' already exists.")));
+    }
+
+    @Test
+    void createRejectsInvalidProfileFieldLength() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        String body = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2022-02-01\\","
+                + "\\"colour\\":\\"" + "x".repeat(81) + "\\"}";
+
+        mockMvc.perform(post("/api/livestock/")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Colour must be 80 characters or fewer.")));
+    }
+
 }
