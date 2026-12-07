@@ -53,6 +53,7 @@ private fun LivestockApp() {
     var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -63,7 +64,10 @@ private fun LivestockApp() {
 
     suspend fun loadTab() {
         when (tab) {
-            0 -> stats = ApiClient.api.stats()
+            0 -> {
+                stats = ApiClient.api.stats()
+                vaccinationsDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.vaccinationsDue()
+            }
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
@@ -156,6 +160,29 @@ private fun LivestockApp() {
                                         Column(Modifier.padding(16.dp)) {
                                             Text(label, style = MaterialTheme.typography.labelLarge)
                                             Text(stats[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
+                                        }
+                                    }
+                                }
+                                if (user?.role != "BUYER") {
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Vaccinations due", style = MaterialTheme.typography.titleLarge)
+                                    if (vaccinationsDue.isEmpty()) {
+                                        Text("No vaccinations are due in the next 30 days.")
+                                    } else {
+                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(vaccinationsDue, key = { it["livestock_id"].toString() + it["next_due_date"].toString() }) { reminder ->
+                                                Card(Modifier.fillMaxWidth()) {
+                                                    Column(Modifier.padding(12.dp)) {
+                                                        val animalName = listOfNotNull(reminder["species"]?.toString(), reminder["breed"]?.toString()).joinToString(" ")
+                                                        Text(animalName.ifBlank { "Animal" }, style = MaterialTheme.typography.titleMedium)
+                                                        Text("Tag: ${reminder["id_tag"]?.toString() ?: reminder["livestock_id"]?.toString().orEmpty()}")
+                                                        Text("Due: ${reminder["next_due_date"]?.toString().orEmpty()}")
+                                                        if (reminder["overdue"] == true) {
+                                                            Text("Overdue", color = MaterialTheme.colorScheme.error)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
