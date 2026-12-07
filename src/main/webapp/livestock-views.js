@@ -44,6 +44,12 @@ function isOwnAnimal(animal) {
         || (currentUser.name && createdBy === currentUser.name.toLowerCase());
 }
 
+function escapeProfileText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+}
+
 function animalStatus(animal) {
     return (animal.status || 'ACTIVE').toUpperCase();
 }
