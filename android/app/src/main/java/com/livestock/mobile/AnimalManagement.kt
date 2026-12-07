@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AnimalEditorDialog(
     animal: LivestockItem?,
+    isAdmin: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -50,6 +51,7 @@ fun AnimalEditorDialog(
     var species by remember(animal) { mutableStateOf(animal?.species.orEmpty()) }
     var breed by remember(animal) { mutableStateOf(animal?.breed.orEmpty()) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
+    var ownerEmail by remember(animal) { mutableStateOf(animal?.created_by_email.orEmpty()) }
     var gender by remember(animal) { mutableStateOf(animal?.gender.orEmpty()) }
     var dateOfBirth by remember(animal) { mutableStateOf(animal?.date_of_birth.orEmpty()) }
     var acquisitionDate by remember(animal) { mutableStateOf(animal?.acquisition_date.orEmpty()) }
@@ -78,7 +80,10 @@ fun AnimalEditorDialog(
             ) {
                 OutlinedTextField(species, { species = it }, label = { Text("Species *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(breed, { breed = it }, label = { Text("Breed") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
+                if (isAdmin) {
+                    OutlinedTextField(ownerEmail, { ownerEmail = it }, label = { Text("Assign to seller email *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
                 OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(acquisitionDate, { acquisitionDate = it }, label = { Text("Acquisition date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -117,7 +122,7 @@ fun AnimalEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = !saving && species.isNotBlank() && tag.isNotBlank() && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
+                enabled = !saving && species.isNotBlank() && tag.isNotBlank() && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && (!isAdmin || ownerEmail.isNotBlank()),
                 onClick = {
                     val payload = SaveLivestockRequest(
                         species = species.trim(),
@@ -136,6 +141,7 @@ fun AnimalEditorDialog(
                         color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
                         sire_id = sireId.trim().ifBlank { null },
+                        owner_email = ownerEmail.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
                         for_sale = forSale,
                         price = price.toDoubleOrNull()
