@@ -368,8 +368,10 @@ public class LivestockController {
         existing.setProductionType(animal.getProductionType());
         existing.setVaccinationStatus(animal.getVaccinationStatus());
         existing.setLocation(animal.getLocation());
-        existing.setRfidTag(animal.getRfidTag());
-        ensureRfidTagAvailable(existing.getRfidTag(), id);
+        if (animal.getRfidTag() != null) {
+            existing.setRfidTag(animal.getRfidTag());
+            ensureRfidTagAvailable(existing.getRfidTag(), id);
+        }
         existing.setColorMarkings(animal.getColorMarkings());
         existing.setDamId(animal.getDamId());
         existing.setSireId(animal.getSireId());
