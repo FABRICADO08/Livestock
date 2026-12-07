@@ -50,6 +50,8 @@ private fun LivestockApp() {
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
     var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
+    var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -58,6 +60,8 @@ private fun LivestockApp() {
         when (tab) {
             0 -> stats = ApiClient.api.stats()
             2 -> animals = ApiClient.api.marketplace()
+            4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
+            5 -> notifications = ApiClient.api.notifications()
             else -> animals = ApiClient.api.livestock()
         }
     }
@@ -178,6 +182,84 @@ private fun LivestockApp() {
                                     }
                                 }
                             }
+                            4 -> {
+                                Text(if (user?.role == "BUYER") "My purchases" else "Purchase requests", style = MaterialTheme.typography.titleLarge)
+                                if (loading) CircularProgressIndicator()
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(purchases) { item ->
+                                        val purchaseId = item["id"]?.toString().orEmpty()
+                                        val status = item["status"]?.toString().orEmpty()
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(item["animal_summary"]?.toString() ?: "Animal purchase", style = MaterialTheme.typography.titleMedium)
+                                                Text("Status: $status")
+                                                item["price"]?.let { Text("Offer: R $it") }
+                                                if (status.equals("PENDING", true)) {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        if (user?.role == "BUYER") {
+                                                            Button(onClick = {
+                                                                scope.launch {
+                                                                    runCatching { ApiClient.api.cancelPurchase(purchaseId) }
+                                                                        .onSuccess { purchases = ApiClient.api.myPurchases() }
+                                                                        .onFailure { error = it.message }
+                                                                }
+                                                            }) { Text("Cancel") }
+                                                        } else {
+                                                            Button(onClick = {
+                                                                scope.launch {
+                                                                    runCatching { ApiClient.api.approvePurchase(purchaseId) }
+                                                                        .onSuccess { purchases = ApiClient.api.pendingPurchases(); error = "Purchase approved." }
+                                                                        .onFailure { error = it.message }
+                                                                }
+                                                            }) { Text("Approve") }
+                                                            Button(onClick = {
+                                                                scope.launch {
+                                                                    runCatching { ApiClient.api.declinePurchase(purchaseId) }
+                                                                        .onSuccess { purchases = ApiClient.api.pendingPurchases() }
+                                                                        .onFailure { error = it.message }
+                                                                }
+                                                            }) { Text("Decline") }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            5 -> {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Notifications", style = MaterialTheme.typography.titleLarge)
+                                    Button(onClick = {
+                                        scope.launch {
+                                            runCatching { ApiClient.api.markAllNotificationsRead() }
+                                                .onSuccess { notifications = ApiClient.api.notifications() }
+                                                .onFailure { error = it.message }
+                                        }
+                                    }) { Text("Mark all read") }
+                                }
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(notifications) { item ->
+                                        val notificationId = item["id"]?.toString().orEmpty()
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(16.dp)) {
+                                                Text(item["title"]?.toString() ?: "Notification", style = MaterialTheme.typography.titleMedium)
+                                                Text(item["message"]?.toString().orEmpty())
+                                                Text(if (item["read"] == true) "Read" else "Unread")
+                                                if (item["read"] != true) {
+                                                    Button(onClick = {
+                                                        scope.launch {
+                                                            runCatching { ApiClient.api.markNotificationRead(notificationId) }
+                                                                .onSuccess { notifications = ApiClient.api.notifications() }
+                                                                .onFailure { error = it.message }
+                                                        }
+                                                    }) { Text("Mark read") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             else -> {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
@@ -189,6 +271,8 @@ private fun LivestockApp() {
                                         user = null
                                         animals = emptyList()
                                         stats = emptyMap()
+                                        purchases = emptyList()
+                                        notifications = emptyList()
                                         tab = 0
                                     }
                                 }) { Text("Sign out") }
