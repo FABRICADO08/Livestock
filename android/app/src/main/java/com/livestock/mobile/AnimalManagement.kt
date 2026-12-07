@@ -127,6 +127,11 @@ fun AnimalEditorDialog(
                         health_status = health.trim().ifBlank { "Healthy" },
                         gender = gender.trim().ifBlank { null },
                         date_of_birth = dateOfBirth.trim(),
+                        acquisition_date = acquisitionDate.trim().ifBlank { null },
+                        production_type = productionType.trim().ifBlank { null },
+                        vaccination_status = vaccinationStatus.trim().ifBlank { null },
+                        status = status.trim().ifBlank { "ACTIVE" },
+                        classification = classification.trim().ifBlank { null },
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
                         rfid_tag = rfidTag.trim().ifBlank { null },
@@ -135,7 +140,7 @@ fun AnimalEditorDialog(
                         dam_id = damId.trim().ifBlank { null },
                         sire_id = sireId.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
-                        for_sale = price.toDoubleOrNull() != null,
+                        for_sale = forSale,
                         price = price.toDoubleOrNull()
                     )
                     scope.launch {
