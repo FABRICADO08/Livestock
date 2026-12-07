@@ -105,3 +105,26 @@ data class SaveWeightRecordRequest(
     val notes: String? = null,
     val source: String? = null
 )
+
+
+data class BreedingRecordItem(
+    val id: String,
+    val livestock_id: String? = null,
+    val event_type: String,
+    val event_date: String,
+    val expected_birth_date: String? = null,
+    val sire_id: String? = null,
+    val outcome: String? = null,
+    val offspring_ids: List<String> = emptyList(),
+    val notes: String? = null
+)
+
+data class SaveBreedingRecordRequest(
+    val event_type: String,
+    val event_date: String,
+    val expected_birth_date: String? = null,
+    val sire_id: String? = null,
+    val outcome: String? = null,
+    val offspring_ids: List<String> = emptyList(),
+    val notes: String? = null
+)
