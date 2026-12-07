@@ -260,9 +260,25 @@
                             <div class="col-12 col-md-8">
                                 <input type="text" id="search-input" class="form-control" placeholder="Search by species, breed, or ID tag...">
                             </div>
-                            <div class="col-12 col-md-4">
-                                <select id="health-filter" class="form-select">
-                                    <option value="">All Status</option>
+                            <div class="col-6 col-md-3">
+                                <select id="gender-filter" class="form-select" aria-label="Filter by gender">
+                                    <option value="">All genders</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <select id="status-filter" class="form-select" aria-label="Filter by animal status">
+                                    <option value="">Active animals</option>
+                                    <option value="ALL">All statuses</option>
+                                    <option value="SOLD">Sold</option>
+                                    <option value="DEAD">Dead</option>
+                                    <option value="ARCHIVED">Archived</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <select id="health-filter" class="form-select" aria-label="Filter by health">
+                                    <option value="">All health statuses</option>
                                     <option value="healthy">Healthy Only</option>
                                     <option value="sick">Sick Only</option>
                                 </select>
