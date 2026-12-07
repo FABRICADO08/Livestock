@@ -351,7 +351,7 @@ async function handleFormSubmit(e) {
         dam_id: document.getElementById('dam-id').value.trim() || null,
         sire_id: document.getElementById('sire-id').value.trim() || null,
         id_tag: idTag,
-        rfid_tag: document.getElementById('rfid-tag').value.trim() || null,
+        rfid_tag: document.getElementById('rfid-tag').value.trim(),
         price: priceValue === '' ? null : parseFloat(priceValue),
         for_sale: document.getElementById('for-sale').checked,
         notes: document.getElementById('notes').value
