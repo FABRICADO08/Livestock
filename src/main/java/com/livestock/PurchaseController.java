@@ -175,7 +175,7 @@ public class PurchaseController {
         ensurePending(request);
         request.setStatus(PurchaseRequest.STATUS_DECLINED);
         request.setResolvedAt(new Date());
-        request.setResolvedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        request.setResolvedBy(UserDisplayNameSupport.resolve(userRepository, email));
         purchaseRepository.save(request);
         notifications.notify(request.getSellerEmail(), Notification.TYPE_PURCHASE_CANCELLED,
                 "Purchase request cancelled: " + request.getAnimalSummary(),
@@ -213,7 +213,7 @@ public class PurchaseController {
         ensurePending(request);
 
         Date now = new Date();
-        String resolver = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        String resolver = UserDisplayNameSupport.resolve(userRepository, email);
         request.setStatus(approve ? PurchaseRequest.STATUS_APPROVED : PurchaseRequest.STATUS_DECLINED);
         request.setResolvedAt(now);
         request.setResolvedBy(resolver);
