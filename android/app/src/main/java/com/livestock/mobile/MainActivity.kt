@@ -38,6 +38,7 @@ import com.livestock.mobile.data.GoogleSignInRequest
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.UserSession
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,7 +83,17 @@ private fun LivestockApp() {
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
-            else -> animals = if (tab == 1 && showArchived) ApiClient.api.allLivestockIncludingArchived().filter { it.archived } else if (tab == 1 && livestockStatus != "ACTIVE") ApiClient.api.livestockByStatus(livestockStatus) else ApiClient.api.livestock()
+            else -> animals = if (tab == 1 && showArchived) {
+                ApiClient.api.allLivestockIncludingArchived().filter { it.archived }
+            } else if (tab == 1) {
+                ApiClient.api.searchLivestock(
+                    query = livestockQuery.trim().ifBlank { null },
+                    species = livestockSpecies.takeIf { it != "All" },
+                    gender = livestockGender.takeIf { it != "All" },
+                    status = livestockStatus.takeIf { it != "ACTIVE" },
+                    limit = 1000
+                )
+            } else ApiClient.api.livestock()
         }
     }
 
@@ -94,8 +105,9 @@ private fun LivestockApp() {
         loading = false
     }
 
-    LaunchedEffect(user, tab, showArchived, livestockStatus) {
+    LaunchedEffect(user, tab, showArchived, livestockStatus, livestockQuery, livestockSpecies, livestockGender) {
         if (user != null) {
+            if (tab == 1) delay(250)
             loading = true
             runCatching { loadTab() }.onFailure { error = it.message ?: "Could not load data" }
             loading = false
