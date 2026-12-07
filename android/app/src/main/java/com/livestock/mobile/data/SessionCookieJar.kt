@@ -35,10 +35,10 @@ internal class PersistentSessionCookieJar(context: Context) : CookieJar {
     @Synchronized
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         val now = System.currentTimeMillis()
-        val valid = readCookies().filter { it.expiresAt > now && it.matches(url) }
-        val all = readCookies().filter { it.expiresAt > now }
-        if (all.size != readCookies().size) persist(all)
-        return valid
+        val stored = readCookies()
+        val unexpired = stored.filter { it.expiresAt > now }
+        if (unexpired.size != stored.size) persist(unexpired)
+        return unexpired.filter { it.matches(url) }
     }
 
     @Synchronized
