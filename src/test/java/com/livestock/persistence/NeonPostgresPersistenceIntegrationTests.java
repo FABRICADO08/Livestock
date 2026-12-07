@@ -66,7 +66,7 @@ class NeonPostgresPersistenceIntegrationTests {
     @Autowired AnimalPhotoJpaRepository photos;
 
     @Test
-    void flywayAndJpaRepositoriesPersistEveryAggregateAndJsonbPayload() {
+    void flywayAndJpaRepositoriesPersistEveryAggregateAndJsonbPayload() throws Exception {
         User user = new User();
         user.setEmail("Farmer@example.com");
         user.setName("Farmer");
