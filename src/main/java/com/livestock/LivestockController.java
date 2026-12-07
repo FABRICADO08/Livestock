@@ -277,9 +277,10 @@ public class LivestockController {
     @GetMapping("/{id}")
     public Map<String, Object> getById(@PathVariable("id") String id, HttpSession session) {
         auth.requireEmail(session);
+        String role = auth.currentUserRole(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
-        if ("BUYER".equalsIgnoreCase(auth.currentUserRole(session))
+        if ("BUYER".equalsIgnoreCase(role)
                 && (!isActive(animal) || animal.isArchived() || Boolean.FALSE.equals(animal.getForSale()))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found");
         }
@@ -287,6 +288,8 @@ public class LivestockController {
         json.put("offspring_ids", livestockRepository.findAll().stream()
                 .filter(child -> child.getId() != null && !child.getId().equals(animal.getId()))
                 .filter(child -> id.equals(child.getDamId()) || id.equals(child.getSireId()))
+                .filter(child -> !"BUYER".equalsIgnoreCase(role)
+                        || (isActive(child) && !child.isArchived() && !Boolean.FALSE.equals(child.getForSale())))
                 .map(Livestock::getId)
                 .toList());
         return json;
