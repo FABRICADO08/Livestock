@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -485,6 +486,28 @@ class LivestockControllerValidationTests {
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("RFID-002");
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTagNormalized()).isEqualTo("RFID-002");
+    }
+
+
+    @Test
+    void livestockListOnlyReturnsRecordsOwnedByTheSignedInUser() throws Exception {
+        MockHttpSession session = sessionAs("owner@example.com");
+        Livestock mine = new Livestock();
+        mine.setId("mine-1");
+        mine.setSpecies("Cattle");
+        mine.setCreatedByEmail("owner@example.com");
+        Livestock anotherUsers = new Livestock();
+        anotherUsers.setId("other-1");
+        anotherUsers.setSpecies("Sheep");
+        anotherUsers.setCreatedByEmail("other@example.com");
+        when(mongoTemplate.find(any(Query.class), org.mockito.ArgumentMatchers.eq(Livestock.class)))
+                .thenReturn(java.util.List.of(mine, anotherUsers));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(mine, anotherUsers));
+
+        mockMvc.perform(get("/api/livestock/?status=ALL").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()", is(1)))
+                .andExpect(jsonPath("$[0].id", is("mine-1")));
     }
 
 }
