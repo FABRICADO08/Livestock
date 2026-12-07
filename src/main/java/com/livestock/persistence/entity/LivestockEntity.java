@@ -46,12 +46,18 @@ public class LivestockEntity {
     @Column(name = "id_tag", length = 120) private String idTag;
     @Column(name = "id_tag_normalized", length = 120) private String idTagNormalized;
     @Column(name = "notes", columnDefinition = "text") private String notes;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "registration_date") private Date registrationDate;
     @Column(name = "created_by", length = 320) private String createdBy;
     @Column(name = "updated_by", length = 320) private String updatedBy;
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
     @Column(name = "updated_by_email", length = 320) private String updatedByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at") private Date createdAt;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "updated_at") private Date updatedAt;
     @Column(name = "for_sale") private Boolean forSale = Boolean.TRUE;
     @Column(name = "price", precision = 14, scale = 2) private BigDecimal price;
