@@ -51,6 +51,7 @@ fun AnimalEditorDialog(
     var species by remember(animal) { mutableStateOf(animal?.species.orEmpty()) }
     var breed by remember(animal) { mutableStateOf(animal?.breed.orEmpty()) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
+    var rfidTag by remember(animal) { mutableStateOf(animal?.rfid_tag.orEmpty()) }
     var ownerEmail by remember(animal) { mutableStateOf(animal?.created_by_email.orEmpty()) }
     var gender by remember(animal) { mutableStateOf(animal?.gender.orEmpty()) }
     var dateOfBirth by remember(animal) { mutableStateOf(animal?.date_of_birth.orEmpty()) }
@@ -81,6 +82,7 @@ fun AnimalEditorDialog(
                 OutlinedTextField(species, { species = it }, label = { Text("Species *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(breed, { breed = it }, label = { Text("Breed") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
+                OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (isAdmin) {
                     OutlinedTextField(ownerEmail, { ownerEmail = it }, label = { Text("Assign to seller email *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
@@ -141,6 +143,7 @@ fun AnimalEditorDialog(
                         status = status.trim().ifBlank { "ACTIVE" },
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
+                        rfid_tag = rfidTag.trim().ifBlank { null },
                         color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
                         sire_id = sireId.trim().ifBlank { null },
