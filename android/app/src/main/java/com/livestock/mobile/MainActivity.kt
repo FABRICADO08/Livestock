@@ -268,6 +268,11 @@ private fun LivestockApp() {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                animal.rfid_tag?.takeIf { it.isNotBlank() }?.let { Text("RFID: $it") }
+                                                animal.colour?.takeIf { it.isNotBlank() }?.let { Text("Colour: $it") }
+                                                animal.markings?.takeIf { it.isNotBlank() }?.let { Text("Markings: $it") }
+                                                animal.dam_id?.takeIf { it.isNotBlank() }?.let { Text("Dam record: $it") }
+                                                animal.sire_id?.takeIf { it.isNotBlank() }?.let { Text("Sire record: $it") }
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text(it) }
