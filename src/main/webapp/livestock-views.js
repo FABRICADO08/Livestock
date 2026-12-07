@@ -6,12 +6,14 @@ async function loadLivestock() {
         const filter = document.getElementById('health-filter')?.value || '';
         const species = document.getElementById('species-filter')?.value || '';
         const gender = document.getElementById('gender-filter')?.value || '';
+        const recordStatus = document.getElementById('record-status-filter')?.value || '';
 
         let url = `/api/livestock/?page=${currentPage}&limit=${pageSize}`;
         if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
         if (filter) url += `&filter=${encodeURIComponent(filter)}`;
         if (species) url += `&species=${encodeURIComponent(species)}`;
         if (gender) url += `&gender=${encodeURIComponent(gender)}`;
+        if (recordStatus) url += `&status=${encodeURIComponent(recordStatus)}`;
 
         const response = await fetch(url);
         if (!response.ok) {
@@ -350,19 +352,21 @@ async function viewDetails(id) {
 
     const archiveBtn = document.getElementById('view-archive-btn');
     if (archiveBtn) {
-        const canArchive = canModifyAnimal(animal) && animalStatus(animal) === 'ACTIVE';
-        archiveBtn.style.display = canArchive ? '' : 'none';
+        const canChangeArchive = canModifyAnimal(animal) && ['ACTIVE', 'ARCHIVED'].includes(animalStatus(animal));
+        archiveBtn.style.display = canChangeArchive ? '' : 'none';
+        const restoring = animalStatus(animal) === 'ARCHIVED';
+        archiveBtn.innerHTML = restoring ? '<i class="bi bi-arrow-counterclockwise"></i> Restore' : '<i class="bi bi-archive"></i> Archive';
         archiveBtn.onclick = async () => {
-            if (!confirm('Archive this animal? It will be hidden from the active herd but retained in records.')) return;
+            if (!confirm(restoring ? 'Restore this animal to the active herd?' : 'Archive this animal? It will be hidden from the active herd but retained in records.')) return;
             try {
                 const response = await fetch('/api/livestock/' + encodeURIComponent(animal.id) + '/status', {
                     method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: 'ARCHIVED' })
+                    body: JSON.stringify({ status: restoring ? 'ACTIVE' : 'ARCHIVED' })
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(result.error || 'Could not archive animal');
                 bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
-                showAlert('Animal archived. Its record has been retained.', 'success');
+                showAlert(restoring ? 'Animal restored to the active herd.' : 'Animal archived. Its record has been retained.', 'success');
                 await loadLivestock();
             } catch (error) { showAlert(error.message, 'danger'); }
         };
