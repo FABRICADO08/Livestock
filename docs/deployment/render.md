@@ -12,7 +12,7 @@ Use the actual host and credentials from the MongoDB provider. Do not commit the
 
 The application intentionally has no container-local MongoDB fallback. If MONGO_URI is absent, Spring fails configuration rather than starting a web service that cannot persist data. A URI pointing to `localhost:27017` is not valid for the hosted Render service unless MongoDB is deliberately running in the same container (it is not part of this deployment).
 
-After saving the variable, redeploy the Render service. Confirm the logs no longer mention `localhost:27017`, that MongoDB index initialization completes, and that `/actuator/health` returns HTTP 200. The health response intentionally hides component details; confirm MongoDB connectivity from the startup logs and a database-backed application workflow as well.
+After saving the variable, redeploy the Render service and set its **Health Check Path** to `/actuator/health` in Render. This endpoint includes the MongoDB health contributor, so Render can distinguish a reachable database from a process that merely opened an HTTP port. Confirm the logs no longer mention `localhost:27017`, that MongoDB index initialization completes, and that `/actuator/health` returns HTTP 200. The health response intentionally hides component details; confirm MongoDB connectivity from the startup logs and a database-backed application workflow as well.
 
 ## Other runtime settings
 
