@@ -730,6 +730,7 @@ async function saveBreedingRecord() {
         bootstrap.Modal.getInstance(document.getElementById('breedingRecordModal'))?.hide();
         showAlert('Breeding event saved.', 'success');
         loadBreedingRecordsIntoDetail(pendingBreedingAnimal);
+        loadBreedingReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     } finally {
@@ -745,6 +746,7 @@ async function deleteBreedingRecord(animal, recordId) {
         if (!response.ok) throw new Error(result.error || 'Could not delete breeding event');
         showAlert('Breeding event deleted.', 'success');
         loadBreedingRecordsIntoDetail(animal);
+        loadBreedingReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     }
