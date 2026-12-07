@@ -65,7 +65,7 @@ public class LivestockController {
             return "ACTIVE";
         }
         String normalized = status.trim().toUpperCase();
-        if ("SOLD".equals(normalized) || "DEAD".equals(normalized)) {
+        if ("SOLD".equals(normalized) || "DEAD".equals(normalized) || "ARCHIVED".equals(normalized)) {
             return normalized;
         }
         return "ACTIVE";
@@ -107,6 +107,9 @@ public class LivestockController {
                                           @RequestParam(name = "filter", required = false) String filter,
                                           @RequestParam(name = "sort", required = false) String sort,
                                           @RequestParam(name = "status", required = false) String status,
+                                          @RequestParam(name = "species", required = false) String species,
+                                          @RequestParam(name = "breed", required = false) String breed,
+                                          @RequestParam(name = "gender", required = false) String gender,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
@@ -118,7 +121,10 @@ public class LivestockController {
             query.addCriteria(new Criteria().orOperator(
                     Criteria.where("species").regex(pattern),
                     Criteria.where("breed").regex(pattern),
-                    Criteria.where("id_tag").regex(pattern)));
+                    Criteria.where("id_tag").regex(pattern),
+                    Criteria.where("gender").regex(pattern),
+                    Criteria.where("classification").regex(pattern),
+                    Criteria.where("color_markings").regex(pattern)));
         }
         if ("healthy".equalsIgnoreCase(filter)) {
             query.addCriteria(Criteria.where("health_status").is("Healthy"));
@@ -129,7 +135,7 @@ public class LivestockController {
         // By default the list only shows live (ACTIVE) animals; Sold/Dead are
         // separated out and only returned when explicitly requested.
         String statusFilter = status == null ? "" : status.trim().toUpperCase();
-        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter)) {
+        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter) || "ARCHIVED".equals(statusFilter)) {
             query.addCriteria(Criteria.where("status").is(statusFilter));
         } else if (!"ALL".equals(statusFilter)) {
             query.addCriteria(new Criteria().orOperator(
@@ -138,6 +144,10 @@ public class LivestockController {
                     Criteria.where("status").is(null),
                     Criteria.where("status").is("")));
         }
+
+        if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
+        if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
+        if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
 
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
         Comparator<Livestock> comparator = comparatorFor(sort);
@@ -284,6 +294,7 @@ public class LivestockController {
         animal.setId(null);
         animal.setAge(computedAge);
         animal.setStatus(normalizeStatus(animal.getStatus()));
+        validateProfileFields(animal);
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
@@ -325,6 +336,10 @@ public class LivestockController {
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
+        existing.setColorMarkings(animal.getColorMarkings());
+        existing.setDamId(blankToNull(animal.getDamId()));
+        existing.setSireId(blankToNull(animal.getSireId()));
+        validateProfileFields(existing);
         if (animal.getForSale() != null) {
             existing.setForSale(animal.getForSale());
         }
@@ -366,9 +381,9 @@ public class LivestockController {
         String normalized = requested == null ? "" : requested.trim().toUpperCase();
         // Only allow marking a live animal as dead or undoing that (back to
         // active); SOLD stays managed by the purchase flow.
-        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized)) {
+        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized) && !"ARCHIVED".equals(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Status must be DEAD or ACTIVE");
+                    "Status must be ACTIVE, DEAD or ARCHIVED");
         }
         if ("SOLD".equals(statusOrDefault(existing))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -488,6 +503,22 @@ public class LivestockController {
         return Math.round(value * 100.0) / 100.0;
     }
 
+    private String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
+    private void validateProfileFields(Livestock animal) {
+        if (animal.getColorMarkings() != null && animal.getColorMarkings().length() > 160) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Colour/markings must be 160 characters or fewer");
+        }
+        for (String parentId : List.of(animal.getDamId() == null ? "" : animal.getDamId(), animal.getSireId() == null ? "" : animal.getSireId())) {
+            if (parentId.isBlank()) continue;
+            if (parentId.equals(animal.getId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own parent");
+            if (!livestockRepository.existsById(parentId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A linked parent animal was not found");
+        }
+        if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and sire must be different animals");
+        }
+    }
+
     private Map<String, Object> success(String message, int status) {
         return ApiResponseSupport.success(message, status);
     }
@@ -510,6 +541,9 @@ public class LivestockController {
         json.put("location", a.getLocation());
         json.put("id_tag", a.getIdTag());
         json.put("notes", a.getNotes());
+        json.put("color_markings", a.getColorMarkings());
+        json.put("dam_id", a.getDamId());
+        json.put("sire_id", a.getSireId());
         json.put("created_by", a.getCreatedBy());
         json.put("updated_by", a.getUpdatedBy());
         json.put("created_by_email", a.getCreatedByEmail());
