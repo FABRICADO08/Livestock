@@ -38,8 +38,7 @@ function renderSales() {
         tableBody.appendChild(row);
     });
 
-    tableBody.querySelectorAll('[data-action="view"]').forEach(btn =>
-        btn.addEventListener('click', () => viewDetails(btn.dataset.id)));
+    bindRowActions(tableBody, { view: viewDetails });
 }
 
 /* ---------------- Health Records ---------------- */
