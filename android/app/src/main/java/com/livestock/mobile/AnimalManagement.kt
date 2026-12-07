@@ -143,7 +143,7 @@ fun AnimalEditorDialog(
                         status = status.trim().ifBlank { "ACTIVE" },
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
-                        rfid_tag = rfidTag.trim().ifBlank { null },
+                        rfid_tag = rfidTag.trim(),
                         color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
                         sire_id = sireId.trim().ifBlank { null },

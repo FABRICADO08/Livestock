@@ -526,4 +526,24 @@ class LivestockControllerValidationTests {
                 .doesNotContain("owner@example.com");
     }
 
+
+    @Test
+    void updatePreservesRfidWhenOlderClientOmitsTheField() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("animal-1");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setRfidTag("RFID-KEEP");
+        when(livestockRepository.findById("animal-1")).thenReturn(Optional.of(existing));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2020-01-15\"}";
+        mockMvc.perform(put("/api/livestock/animal-1").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("RFID-KEEP");
+    }
 }

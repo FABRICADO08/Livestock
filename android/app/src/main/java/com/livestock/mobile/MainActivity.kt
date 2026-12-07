@@ -264,7 +264,7 @@ private fun LivestockApp() {
                                         value = livestockQuery,
                                         onValueChange = { livestockQuery = it },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Search species, breed, tag or colour") },
+                                        label = { Text("Search species, breed, ear/RFID tag or colour") },
                                         singleLine = true
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -336,6 +336,25 @@ private fun LivestockApp() {
                                                 animal.dam_id?.let { Text("Dam: $it") }
                                                 animal.sire_id?.let { Text("Sire: $it") }
                                                 if (animal.offspring_ids.isNotEmpty()) Text("Offspring: ${animal.offspring_ids.joinToString()}")
+                                                if (tab == 1) {
+                                                    Text("Ownership history", style = MaterialTheme.typography.titleSmall)
+                                                    if (animal.ownership_history.isEmpty()) {
+                                                        Text("No ownership history available.", style = MaterialTheme.typography.bodySmall)
+                                                    } else {
+                                                        animal.ownership_history.forEach { event ->
+                                                            val fromOwner = event["from_owner"]?.toString() ?: "Initial registration"
+                                                            val toOwner = event["to_owner"]?.toString() ?: "Unknown owner"
+                                                            val changedAt = event["changed_at"]?.toString() ?: "Date unavailable"
+                                                            Text("$changedAt · $fromOwner → $toOwner", style = MaterialTheme.typography.bodySmall)
+                                                        }
+                                                    }
+                                                }
+                                                if (tab == 1) {
+                                                    animal.created_by?.takeIf { it.isNotBlank() }?.let { Text("Created by: $it", style = MaterialTheme.typography.bodySmall) }
+                                                    animal.created_at?.takeIf { it.isNotBlank() }?.let { Text("Created: $it", style = MaterialTheme.typography.bodySmall) }
+                                                    animal.updated_by?.takeIf { it.isNotBlank() }?.let { Text("Updated by: $it", style = MaterialTheme.typography.bodySmall) }
+                                                    animal.updated_at?.takeIf { it.isNotBlank() }?.let { Text("Updated: $it", style = MaterialTheme.typography.bodySmall) }
+                                                }
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text(it) }
                                                 if (tab == 1 && user?.role != "BUYER") {
