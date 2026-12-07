@@ -43,6 +43,11 @@ The latest fully verified CI run passed:
 - Migration importer validation and unit tests
 - CodeQL analysis
 
+## Deployment verification workflows
+
+- `.github/workflows/neon-connection-smoke.yml` is manually triggered and performs read-only checks for a TLS-encrypted Neon connection plus the Flyway, livestock, and animal photo tables.
+- `.github/workflows/mongo-to-neon-import.yml` is manually triggered; dry-run is the default and apply requires explicit confirmation that a verified MongoDB backup exists.
+
 ## Remaining cutover work
 
 - Add the actual Neon JDBC credentials to the deployment secret store; do not paste credentials into source or chat.
