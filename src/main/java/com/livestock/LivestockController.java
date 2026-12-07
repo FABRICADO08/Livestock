@@ -129,7 +129,17 @@ public class LivestockController {
                                           HttpSession session) {
         auth.requireEmail(session);
 
+        String role = auth.currentUserRole(session);
+        if ("BUYER".equalsIgnoreCase(role)) return List.of();
+
         Query query = new Query();
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String displayName = UserDisplayNameSupport.resolve(mongoTemplate, auth.requireEmail(session));
+            query.addCriteria(new Criteria().orOperator(
+                    Criteria.where("created_by_email").is(auth.requireEmail(session)),
+                    Criteria.where("created_by").is(auth.requireEmail(session)),
+                    Criteria.where("created_by").is(displayName)));
+        }
         if (q != null && !q.trim().isEmpty()) {
             Pattern pattern = Pattern.compile(Pattern.quote(q.trim()), Pattern.CASE_INSENSITIVE);
             query.addCriteria(new Criteria().orOperator(
@@ -204,6 +214,11 @@ public class LivestockController {
         auth.requireEmail(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
+        String role = auth.currentUserRole(session);
+        if (!"ADMIN".equalsIgnoreCase(role) && !isOwnedBy(animal, auth.requireEmail(session))
+                && !(isActive(animal) && (animal.getForSale() == null || Boolean.TRUE.equals(animal.getForSale())))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access this private animal record");
+        }
         return toJson(animal);
     }
 
@@ -263,6 +278,15 @@ public class LivestockController {
         auth.requireEmail(session);
 
         List<Livestock> all = livestockRepository.findAll();
+        String role = auth.currentUserRole(session);
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            if ("BUYER".equalsIgnoreCase(role)) {
+                all = List.of();
+            } else {
+                String email = auth.requireEmail(session);
+                all = all.stream().filter(animal -> isOwnedBy(animal, email)).toList();
+            }
+        }
         long healthy = all.stream().filter(a -> "Healthy".equals(a.getHealthStatus())).count();
         long sick = all.stream().filter(a -> a.getHealthStatus() != null && !"Healthy".equals(a.getHealthStatus())).count();
         long speciesCount = all.stream().map(Livestock::getSpecies).filter(Objects::nonNull).distinct().count();
@@ -466,6 +490,16 @@ public class LivestockController {
                     "An animal with ID tag '" + (animal.getIdTag() == null ? "" : animal.getIdTag().trim())
                             + "' already exists. ID tags must be unique.");
         }
+    }
+
+    private boolean isOwnedBy(Livestock animal, String email) {
+        if (animal == null || email == null) return false;
+        String ownerEmail = animal.getCreatedByEmail();
+        if (ownerEmail != null && ownerEmail.equalsIgnoreCase(email)) return true;
+        String createdBy = animal.getCreatedBy();
+        if (createdBy == null) return false;
+        return createdBy.equalsIgnoreCase(email)
+                || createdBy.equalsIgnoreCase(UserDisplayNameSupport.resolve(mongoTemplate, email));
     }
 
     private Map<String, Object> ownershipEvent(String from, String to, Date changedAt,
