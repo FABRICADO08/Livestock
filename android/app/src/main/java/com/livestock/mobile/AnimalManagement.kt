@@ -82,7 +82,6 @@ fun AnimalEditorDialog(
                 OutlinedTextField(species, { species = it }, label = { Text("Species *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(breed, { breed = it }, label = { Text("Breed") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
-                OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (isAdmin) {
                     OutlinedTextField(ownerEmail, { ownerEmail = it }, label = { Text("Assign to seller email *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
