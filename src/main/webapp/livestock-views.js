@@ -383,6 +383,8 @@ async function viewDetails(id) {
         <p><strong>Acquisition Date:</strong> ${animal.acquisition_date || 'N/A'}</p>
         <p><strong>Notes:</strong> ${animal.notes || 'None'}</p>
         <p><strong>Created By:</strong> ${animal.created_by || 'N/A'}</p>
+        ${animal.archived ? '<p><strong>Archived:</strong> ' + (animal.archived_at ? new Date(animal.archived_at).toLocaleString() : 'Yes') + '</p>' : ''}
+        ${animal.restored_at ? '<p><strong>Last restored:</strong> ' + new Date(animal.restored_at).toLocaleString() + '</p>' : ''}
         <p><strong>Updated By:</strong> ${animal.updated_by || 'N/A'}</p>
         <h6 class="mt-3">Ownership history</h6>
         <div class="list-group list-group-flush mb-3">
