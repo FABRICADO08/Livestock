@@ -24,30 +24,33 @@ public class BreedingRecord {
     public static final String BIRTH = "BIRTH";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
     @JsonProperty("livestock_id")
-    @Column(name = "livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
     @JsonProperty("event_type")
-    @Column(name = "event_type")
+    @Column(name = "event_type", nullable = false, length = 40)
     private String eventType;
     @JsonProperty("event_date")
-    @Column(name = "event_date")
+    @Column(name = "event_date", nullable = false, length = 32)
     private String eventDate;
     @JsonProperty("expected_birth_date")
-    @Column(name = "expected_birth_date")
+    @Column(name = "expected_birth_date", length = 32)
     private String expectedBirthDate;
     @JsonProperty("sire_id")
-    @Column(name = "sire_id")
+    @Column(name = "sire_id", length = 64)
     private String sireId;
+    @Column(name = "outcome", length = 40)
     private String outcome;
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
     @JsonProperty("offspring_ids")
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "offspring_ids", columnDefinition = "jsonb", nullable = false)
     private List<String> offspringIds = new ArrayList<>();
     @JsonProperty("created_by_email")
-    @Column(name = "created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
     @JsonProperty("created_at")
     @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
