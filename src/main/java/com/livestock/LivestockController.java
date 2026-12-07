@@ -291,6 +291,7 @@ public class LivestockController {
         if ("BUYER".equalsIgnoreCase(role)) {
             json.put("dam_id", null);
             json.put("sire_id", null);
+            json.put("ownership_history", List.of());
         }
         json.put("offspring_ids", livestockRepository.findAll().stream()
                 .filter(child -> child.getId() != null && !child.getId().equals(animal.getId()))
