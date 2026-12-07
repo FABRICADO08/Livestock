@@ -118,7 +118,8 @@ public class LivestockController {
             query.addCriteria(new Criteria().orOperator(
                     Criteria.where("species").regex(pattern),
                     Criteria.where("breed").regex(pattern),
-                    Criteria.where("id_tag").regex(pattern)));
+                    Criteria.where("id_tag").regex(pattern),
+                    Criteria.where("color_markings").regex(pattern)));
         }
         if ("healthy".equalsIgnoreCase(filter)) {
             query.addCriteria(Criteria.where("health_status").is("Healthy"));
@@ -268,6 +269,7 @@ public class LivestockController {
                     "Date of birth is required in YYYY-MM-DD format and cannot be in the future");
         }
         ensureIdTagAvailable(animal.getIdTag(), null);
+        validateAnimalRelationships(animal, null);
 
         // An admin must assign the animal to a seller (a USER account); everyone
         // else owns the records they create.
@@ -289,6 +291,8 @@ public class LivestockController {
         animal.setCreatedByEmail(creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
+        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(ownershipEvent(
+                null, creatorEmail, now, email, "Animal registered"))));
         animal.setCreatedAt(now);
         animal.setUpdatedAt(now);
         saveHandlingDuplicateIdTag(animal);
@@ -322,6 +326,10 @@ public class LivestockController {
         existing.setProductionType(animal.getProductionType());
         existing.setVaccinationStatus(animal.getVaccinationStatus());
         existing.setLocation(animal.getLocation());
+        existing.setColorMarkings(animal.getColorMarkings());
+        existing.setDamId(animal.getDamId());
+        existing.setSireId(animal.getSireId());
+        validateAnimalRelationships(existing, id);
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
@@ -341,6 +349,13 @@ public class LivestockController {
         if ("ADMIN".equalsIgnoreCase(auth.currentUserRole(session))
                 && animal.getOwnerEmail() != null && !animal.getOwnerEmail().isBlank()) {
             User seller = requireSeller(animal.getOwnerEmail());
+            if (!seller.getEmail().equalsIgnoreCase(existing.getCreatedByEmail() == null
+                    ? existing.getCreatedBy() : existing.getCreatedByEmail())) {
+                if (existing.getOwnershipHistory() == null) existing.setOwnershipHistory(new java.util.ArrayList<>());
+                existing.getOwnershipHistory().add(ownershipEvent(
+                        existing.getCreatedByEmail() == null ? existing.getCreatedBy() : existing.getCreatedByEmail(),
+                        seller.getEmail(), new Date(), email, "Ownership reassigned by administrator"));
+            }
             existing.setCreatedByEmail(seller.getEmail());
             existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
                     ? seller.getName() : seller.getEmail());
@@ -420,6 +435,46 @@ public class LivestockController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "An animal with ID tag '" + (animal.getIdTag() == null ? "" : animal.getIdTag().trim())
                             + "' already exists. ID tags must be unique.");
+        }
+    }
+
+    private Map<String, Object> ownershipEvent(String from, String to, Date changedAt,
+                                               String changedBy, String reason) {
+        Map<String, Object> event = new LinkedHashMap<>();
+        event.put("from_owner", from);
+        event.put("to_owner", to);
+        event.put("changed_at", changedAt);
+        event.put("changed_by", changedBy);
+        event.put("reason", reason);
+        return event;
+    }
+
+    private void validateAnimalRelationships(Livestock animal, String currentId) {
+        validateParent(animal.getDamId(), currentId, animal, "Female", "dam");
+        validateParent(animal.getSireId(), currentId, animal, "Male", "sire");
+        if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and sire must be different animals");
+        }
+    }
+
+    private void validateParent(String parentId, String currentId, Livestock animal,
+                                String requiredGender, String relationship) {
+        if (parentId == null || parentId.isBlank()) return;
+        if (parentId.equals(currentId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own " + relationship);
+        }
+        Livestock parent = livestockRepository.findById(parentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Selected " + relationship + " was not found"));
+        if (animal.getSpecies() != null && parent.getSpecies() != null
+                && !animal.getSpecies().equalsIgnoreCase(parent.getSpecies())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The " + relationship + " must be the same species");
+        }
+        if (parent.getGender() != null && !parent.getGender().isBlank()
+                && !requiredGender.equalsIgnoreCase(parent.getGender())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The selected " + relationship + " must be " + requiredGender.toLowerCase());
         }
     }
 
@@ -508,6 +563,14 @@ public class LivestockController {
         json.put("production_type", a.getProductionType());
         json.put("vaccination_status", a.getVaccinationStatus());
         json.put("location", a.getLocation());
+        json.put("color_markings", a.getColorMarkings());
+        json.put("dam_id", a.getDamId());
+        json.put("sire_id", a.getSireId());
+        json.put("offspring_ids", livestockRepository.findAll().stream()
+                .filter(child -> a.getId() != null && (a.getId().equals(child.getDamId())
+                        || a.getId().equals(child.getSireId())))
+                .map(Livestock::getId).filter(Objects::nonNull).toList());
+        json.put("ownership_history", a.getOwnershipHistory() == null ? List.of() : a.getOwnershipHistory());
         json.put("id_tag", a.getIdTag());
         json.put("notes", a.getNotes());
         json.put("created_by", a.getCreatedBy());
