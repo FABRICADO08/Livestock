@@ -83,3 +83,25 @@ data class SaveHealthRecordRequest(
     val notes: String? = null,
     val next_due_date: String? = null
 )
+
+
+data class WeightRecordItem(
+    val id: String,
+    val livestock_id: String? = null,
+    val weight: Double,
+    val unit: String = "kg",
+    val weight_kg: Double? = null,
+    val measured_at: String,
+    val notes: String? = null,
+    val source: String? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null
+)
+
+data class SaveWeightRecordRequest(
+    val weight: Double,
+    val unit: String = "kg",
+    val measured_at: String,
+    val notes: String? = null,
+    val source: String? = null
+)
