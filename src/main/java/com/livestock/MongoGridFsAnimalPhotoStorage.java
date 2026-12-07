@@ -31,7 +31,7 @@ public class MongoGridFsAnimalPhotoStorage implements AnimalPhotoStorage {
         Document metadata = new Document("livestock_id", livestockId)
                 .append("created_by_email", createdByEmail);
         try (ByteArrayInputStream input = new ByteArrayInputStream(imageBytes)) {
-            ObjectId id = gridFsTemplate.store(input, "livestock-photo", contentType, metadata);
+            Object id = gridFsTemplate.store(input, "livestock-photo", contentType, metadata);
             return id.toString();
         }
     }
