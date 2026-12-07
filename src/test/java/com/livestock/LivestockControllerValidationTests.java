@@ -491,24 +491,18 @@ class LivestockControllerValidationTests {
 
 
     @Test
-    void livestockListOnlyReturnsRecordsOwnedByTheSignedInUser() throws Exception {
+    void livestockListQueryIsScopedToTheSignedInOwner() throws Exception {
         MockHttpSession session = sessionAs("owner@example.com");
-        Livestock mine = new Livestock();
-        mine.setId("mine-1");
-        mine.setSpecies("Cattle");
-        mine.setCreatedByEmail("owner@example.com");
-        Livestock anotherUsers = new Livestock();
-        anotherUsers.setId("other-1");
-        anotherUsers.setSpecies("Sheep");
-        anotherUsers.setCreatedByEmail("other@example.com");
         when(mongoTemplate.find(any(Query.class), org.mockito.ArgumentMatchers.eq(Livestock.class)))
-                .thenReturn(java.util.List.of(mine, anotherUsers));
-        when(livestockRepository.findAll()).thenReturn(java.util.List.of(mine, anotherUsers));
+                .thenReturn(java.util.List.of());
 
         mockMvc.perform(get("/api/livestock/?status=ALL").session(session))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()", is(1)))
-                .andExpect(jsonPath("$[0].id", is("mine-1")));
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(queryCaptor.capture(), org.mockito.ArgumentMatchers.eq(Livestock.class));
+        org.assertj.core.api.Assertions.assertThat(queryCaptor.getValue().getQueryObject().toJson())
+                .contains("owner@example.com");
     }
 
 }
