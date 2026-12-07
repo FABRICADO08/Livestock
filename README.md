@@ -156,8 +156,9 @@ A native Android client is maintained under `android/` and uses the same Spring 
 
 ### Build the Android app
 
-- Android Studio with Android SDK 36, or Gradle 8.13+
+- Android Studio with Android SDK Platform 37, or Gradle 9.6.0+
 - JDK 17 for the Android build
+- Android Gradle Plugin 9.5.3 and Kotlin 2.5.0 (managed by the Gradle build)
 - Configure the Gradle project property `GOOGLE_WEB_CLIENT_ID` with the same Google OAuth **Web application client ID** configured as the backend's `GOOGLE_CLIENT_ID`.
 - Configure an Android OAuth client in Google Cloud for package `com.livestock.mobile` and the signing certificate SHA-1 used by your build.
 
