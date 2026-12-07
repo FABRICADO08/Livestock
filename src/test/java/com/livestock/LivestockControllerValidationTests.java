@@ -388,4 +388,18 @@ class LivestockControllerValidationTests {
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTagNormalized()).isEqualTo("RFID-002");
     }
 
+
+    @Test
+    void createRejectsRfidTagsLongerThanOneHundredCharacters() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of());
+        String tooLongRfid = "R".repeat(101);
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-05-06\",\"id_tag\":\"EAR-LONG\",\"rfid_tag\":\"" + tooLongRfid + "\"}";
+
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("RFID tag must be 100 characters or fewer.")));
+    }
+
 }
