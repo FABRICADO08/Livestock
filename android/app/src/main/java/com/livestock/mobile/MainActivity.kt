@@ -53,6 +53,10 @@ private fun LivestockApp() {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
+    var allAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
+    var livestockQuery by remember { mutableStateOf("") }
+    var livestockGender by remember { mutableStateOf("All") }
+    var livestockStatus by remember { mutableStateOf("ACTIVE") }
     var archivedAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
     var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
@@ -154,6 +158,13 @@ private fun LivestockApp() {
                                         selected = tab == destination,
                                         onClick = {
                                             tab = destination
+                                            if (destination == 1) {
+                                                scope.launch {
+                                                    runCatching { ApiClient.api.livestockByStatus("ALL") }
+                                                        .onSuccess { allAnimals = it }
+                                                        .onFailure { error = it.message ?: "Could not load livestock." }
+                                                }
+                                            }
                                             if (destination == 6) {
                                                 scope.launch {
                                                     runCatching { ApiClient.api.livestockByStatus("ARCHIVED") }
@@ -221,7 +232,16 @@ private fun LivestockApp() {
                                 if (tab == 1 && user?.role != "BUYER") {
                                     Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
                                 }
-                                val visibleAnimals = if (tab == 2) {
+                                val visibleAnimals = if (tab == 1) {
+                                    allAnimals.filter { animal ->
+                                        val query = livestockQuery.trim()
+                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.color_markings)
+                                            .any { it.contains(query, ignoreCase = true) }
+                                        val matchesGender = livestockGender == "All" || animal.gender.equals(livestockGender, ignoreCase = true)
+                                        val matchesStatus = livestockStatus == "ALL" || (animal.status ?: "ACTIVE").equals(livestockStatus, ignoreCase = true)
+                                        matchesQuery && matchesGender && matchesStatus
+                                    }
+                                } else if (tab == 2) {
                                     animals.filter { animal ->
                                         val query = marketplaceQuery.trim()
                                         val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.location)
@@ -237,6 +257,30 @@ private fun LivestockApp() {
                                         }
                                     }
                                 } else animals
+                                if (tab == 1) {
+                                    TextField(
+                                        value = livestockQuery,
+                                        onValueChange = { livestockQuery = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Search species, breed, tag or colour") },
+                                        singleLine = true
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Male", "Female").forEach { gender ->
+                                            OutlinedButton(onClick = { livestockGender = gender }) {
+                                                Text(if (livestockGender == gender) "✓ $gender" else gender)
+                                            }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf("ACTIVE", "SOLD", "DEAD", "ARCHIVED", "ALL").forEach { status ->
+                                            OutlinedButton(onClick = { livestockStatus = status }) {
+                                                Text(if (livestockStatus == status) "✓ $status" else status)
+                                            }
+                                        }
+                                    }
+                                    Text("${visibleAnimals.size} matching animals", style = MaterialTheme.typography.bodySmall)
+                                }
                                 if (tab == 2) {
                                     TextField(
                                         value = marketplaceQuery,
@@ -451,6 +495,7 @@ private fun LivestockApp() {
                 scope.launch {
                     runCatching {
                         animals = ApiClient.api.livestock()
+                        allAnimals = ApiClient.api.livestockByStatus("ALL")
                         archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
                         stats = ApiClient.api.stats()
                     }
