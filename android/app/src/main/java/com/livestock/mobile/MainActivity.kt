@@ -225,7 +225,7 @@ private fun LivestockApp() {
                                 val visibleAnimals = if (tab == 2) {
                                     animals.filter { animal ->
                                         val query = marketplaceQuery.trim()
-                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.location)
+                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.rfid_tag, animal.location)
                                             .any { it.contains(query, ignoreCase = true) }
                                         val matchesGender = marketplaceGender == "All" || animal.gender.equals(marketplaceGender, ignoreCase = true)
                                         matchesQuery && matchesGender
@@ -239,7 +239,7 @@ private fun LivestockApp() {
                                     }
                                 } else animals.filter { animal ->
                                     val query = herdQuery.trim()
-                                    val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.location, animal.color_markings)
+                                    val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.rfid_tag, animal.location, animal.color_markings)
                                         .any { it.contains(query, ignoreCase = true) }
                                     val matchesGender = herdGender == "All" || animal.gender.equals(herdGender, ignoreCase = true)
                                     val matchesSpecies = herdSpecies == "All" || animal.species.equals(herdSpecies, ignoreCase = true)
@@ -299,6 +299,7 @@ private fun LivestockApp() {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                animal.rfid_tag?.takeIf { it.isNotBlank() }?.let { Text("RFID: $it") }
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text("Location: $it") }
