@@ -620,6 +620,7 @@ private fun LivestockApp() {
                     runCatching {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
+                        breedingDue = ApiClient.api.breedingDue()
                     }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
