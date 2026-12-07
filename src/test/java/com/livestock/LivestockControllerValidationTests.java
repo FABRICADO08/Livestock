@@ -379,7 +379,8 @@ class LivestockControllerValidationTests {
         String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-05-06\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"  rfid-002  \"}";
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code", is(201)));
 
         ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
         verify(livestockRepository).save(captor.capture());
