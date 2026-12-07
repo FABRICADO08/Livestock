@@ -259,14 +259,30 @@
                     </div>
                     <div class="panel-body">
                         <div class="row g-2 mb-3">
-                            <div class="col-12 col-md-8">
-                                <input type="text" id="search-input" class="form-control" placeholder="Search by species, breed, or ID tag...">
+                            <div class="col-12 col-lg-4">
+                                <input type="text" id="search-input" class="form-control" placeholder="Search tag, RFID, colour, markings...">
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <select id="species-filter" class="form-select">
+                                    <option value="">All species</option><option value="Cattle">Cattle</option><option value="Sheep">Sheep</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <input type="text" id="breed-filter" class="form-control" placeholder="Breed">
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <select id="gender-filter" class="form-select">
+                                    <option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-lg-2">
+                                <select id="lifecycle-status-filter" class="form-select">
+                                    <option value="">Active</option><option value="SOLD">Sold</option><option value="DEAD">Dead</option><option value="ALL">All statuses</option>
+                                </select>
                             </div>
                             <div class="col-12 col-md-4">
                                 <select id="health-filter" class="form-select">
-                                    <option value="">All Status</option>
-                                    <option value="healthy">Healthy Only</option>
-                                    <option value="sick">Sick Only</option>
+                                    <option value="">All health states</option><option value="healthy">Healthy Only</option><option value="sick">Needs attention</option>
                                 </select>
                             </div>
                         </div>
