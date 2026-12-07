@@ -66,7 +66,8 @@ class BreedingRecordControllerTests {
 
         mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"event_type\":\"PREGNANCY_CONFIRMATION\",\"event_date\":\"" + LocalDate.now().minusDays(1) + "\"}"))
+                        .content("{\"event_type\":\"PREGNANCY_CONFIRMATION\",\"event_date\":\"" + LocalDate.now().minusDays(1)
+                                + "\",\"expected_birth_date\":\"" + LocalDate.now().plusDays(270) + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Record a mating event before confirming or completing a pregnancy")));
     }
