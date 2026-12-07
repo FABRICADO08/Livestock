@@ -372,6 +372,7 @@ async function viewDetails(id) {
                 <p><strong>Markings:</strong> ${escapeProfileText(animal.markings || 'N/A')}</p>
                 <p><strong>Dam record:</strong> ${escapeProfileText(animal.dam_id || 'Not recorded')}</p>
                 <p><strong>Sire record:</strong> ${escapeProfileText(animal.sire_id || 'Not recorded')}</p>
+                <p><strong>Offspring:</strong> ${(animal.offspring_ids || []).map(escapeProfileText).join(', ') || 'None recorded'}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
             </div>
