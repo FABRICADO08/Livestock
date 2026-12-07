@@ -17,7 +17,6 @@
 
   <properties>
     <java.version>25</java.version>
-    <lombok.version>1.18.48</lombok.version>
     <!-- Override Spring Boot managed versions to pull in security patches ahead of the next Spring Boot release -->
     <log4j2.version>2.26.1</log4j2.version>
     <lombok.version>1.18.48</lombok.version>
@@ -25,12 +24,6 @@
   </properties>
 
   <dependencies>
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <version>${lombok.version}</version>
-      <scope>provided</scope>
-    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -72,20 +65,6 @@
   <build>
     <finalName>livestock</finalName>
     <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.1</version>
-        <configuration>
-          <annotationProcessorPaths>
-            <path>
-              <groupId>org.projectlombok</groupId>
-              <artifactId>lombok</artifactId>
-              <version>${lombok.version}</version>
-            </path>
-          </annotationProcessorPaths>
-        </configuration>
-      </plugin>
       <!-- src/main/webapp is the single source of truth for the frontend;
            this refreshes the served copies under src/main/resources/static -->
       <plugin>
