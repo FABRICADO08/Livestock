@@ -10,6 +10,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "notifications")
@@ -24,6 +26,8 @@ public class NotificationEntity {
     @Column(name = "message", columnDefinition = "text") private String message;
     @Column(name = "link", columnDefinition = "text") private String link;
     @Column(name = "read_flag", nullable = false) private boolean read;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at", nullable = false) private Date createdAt = new Date();
     @PrePersist
     void assignIdWhenMissing() {
