@@ -15,6 +15,8 @@ import com.livestock.persistence.entity.WeightRecordEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -70,6 +72,19 @@ class JpaEntityMappingTests {
         for (Class<?> entityType : ENTITIES) {
             Method callback = entityType.getDeclaredMethod("assignIdWhenMissing");
             assertNotNull(callback.getAnnotation(PrePersist.class), entityType.getSimpleName());
+        }
+    }
+
+    @Test
+    void auditTimestampsUsePostgresTimezoneAwareJdbcTypes() throws Exception {
+        for (Class<?> entityType : ENTITIES) {
+            for (var field : entityType.getDeclaredFields()) {
+                if (field.getType() == java.util.Date.class) {
+                    JdbcTypeCode jdbcType = field.getAnnotation(JdbcTypeCode.class);
+                    assertNotNull(jdbcType, entityType.getSimpleName() + "." + field.getName());
+                    assertEquals(SqlTypes.TIMESTAMP_WITH_TIMEZONE, jdbcType.value());
+                }
+            }
         }
     }
 }
