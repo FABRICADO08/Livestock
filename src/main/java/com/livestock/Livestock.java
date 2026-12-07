@@ -1,6 +1,8 @@
 package com.livestock;
 
 import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
@@ -94,7 +96,7 @@ public class Livestock {
     private String notes;
 
     @JsonProperty("registration_date")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "registration_date")
     private Date registrationDate;
 
@@ -115,12 +117,12 @@ public class Livestock {
     private String updatedByEmail;
 
     @JsonAlias("created_at")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "created_at")
     private Date createdAt;
 
     @JsonAlias("updated_at")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "updated_at")
     private Date updatedAt;
 
