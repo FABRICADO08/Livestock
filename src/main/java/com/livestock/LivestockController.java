@@ -14,10 +14,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpSession;
-import org.bson.types.ObjectId;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,21 +36,21 @@ public class LivestockController {
     private final PurchaseRequestRepository purchaseRepository;
     private final HealthRecordRepository healthRecordRepository;
     private final NotificationSupport notifications;
-    private final GridFsTemplate gridFsTemplate;
+    private final AnimalPhotoStorage photoStorage;
     private final AuthSupport auth;
 
     public LivestockController(LivestockRepository livestockRepository, UserRepository userRepository,
                                PurchaseRequestRepository purchaseRepository,
                                HealthRecordRepository healthRecordRepository,
                                NotificationSupport notifications,
-                                GridFsTemplate gridFsTemplate,
+                                AnimalPhotoStorage photoStorage,
                                AuthSupport auth) {
         this.livestockRepository = livestockRepository;
         this.userRepository = userRepository;
         this.purchaseRepository = purchaseRepository;
         this.healthRecordRepository = healthRecordRepository;
         this.notifications = notifications;
-        this.gridFsTemplate = gridFsTemplate;
+        this.photoStorage = photoStorage;
         this.auth = auth;
     }
 
@@ -448,9 +444,7 @@ public class LivestockController {
             if (existing.getPhotoUrls() != null) {
                 for (String photoUrl : existing.getPhotoUrls()) {
                     String photoId = photoUrl == null ? "" : photoUrl.substring(photoUrl.lastIndexOf('/') + 1);
-                    if (ObjectId.isValid(photoId)) {
-                        gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
-                    }
+                    if (!photoId.isBlank()) photoStorage.delete(photoId);
                 }
             }
         } catch (Exception e) {
