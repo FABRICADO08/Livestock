@@ -466,7 +466,7 @@ class LivestockControllerValidationTests {
         existing.setId("existing-1");
         existing.setRfidTag("RFID-001");
         when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
-        String duplicateBody = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2025-01-10\\",\\"id_tag\\":\\"EAR-NEW\\",\\"rfid_tag\\":\\"rfid-001\\"}";
+        String duplicateBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"rfid-001\"}";
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(duplicateBody))
                 .andExpect(status().isConflict());
@@ -477,7 +477,7 @@ class LivestockControllerValidationTests {
             saved.setId("new-1");
             return saved;
         });
-        String validBody = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2025-01-10\\",\\"id_tag\\":\\"EAR-NEW\\",\\"rfid_tag\\":\\"RFID-002\\"}";
+        String validBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"RFID-002\"}";
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(validBody))
                 .andExpect(status().isCreated());
