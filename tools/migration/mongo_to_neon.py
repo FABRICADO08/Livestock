@@ -226,6 +226,15 @@ def main() -> int:
                                 )
                             if tag:
                                 seen[tag] = row["id"]
+                                target_match = conn.execute(
+                                    f'SELECT id FROM livestock WHERE "{field}" = %s',
+                                    (tag,),
+                                ).fetchone()
+                                if target_match and target_match[0] != row["id"]:
+                                    raise RuntimeError(
+                                        f"Neon already has normalized {label} tag {tag!r} on livestock "
+                                        f"{target_match[0]!r}; source record {row['id']!r} cannot be imported"
+                                    )
                     if source_name in {"health_records", "weight_records", "breeding_records"}:
                         animal_id = row.get("livestock_id")
                         if not animal_id or animal_id not in source_livestock_ids:
