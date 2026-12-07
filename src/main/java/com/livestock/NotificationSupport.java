@@ -73,4 +73,26 @@ public class NotificationSupport {
             log.warn("Could not store vaccination reminder for {}: {}", recipientEmail, e.getMessage());
         }
     }
+
+    /** Stores one unread expected-birth reminder per animal and expected date. */
+    public void notifyBreedingDue(String recipientEmail, String animalSummary, String expectedDate, String link) {
+        if (recipientEmail == null || recipientEmail.isBlank()) return;
+        try {
+            Pattern exactLink = Pattern.compile("^" + Pattern.quote(link == null ? "" : link) + "$");
+            boolean exists = mongoTemplate.exists(
+                    new Query(Criteria.where("recipient_email").is(recipientEmail.trim().toLowerCase())
+                            .and("type").is(Notification.TYPE_BREEDING_DUE)
+                            .and("read_flag").is(false)
+                            .and("link").regex(exactLink)),
+                    Notification.class);
+            if (!exists) {
+                notify(recipientEmail, Notification.TYPE_BREEDING_DUE,
+                        "Expected birth approaching: " + animalSummary,
+                        "An expected birth is scheduled for " + expectedDate + " for " + animalSummary + ".",
+                        link);
+            }
+        } catch (Exception e) {
+            log.warn("Could not store breeding reminder for {}: {}", recipientEmail, e.getMessage());
+        }
+    }
 }
