@@ -33,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.livestock.mobile.data.ApiClient
+import com.livestock.mobile.data.BreedingRecordItem
+import com.livestock.mobile.data.SaveBreedingRecordRequest
 import com.livestock.mobile.data.HealthRecordItem
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.SaveHealthRecordRequest
@@ -329,5 +331,112 @@ fun PhotoManagerDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}
+
+
+@Composable
+fun BreedingRecordsDialog(
+    animal: LivestockItem,
+    onDismiss: () -> Unit,
+    onError: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var records by remember(animal.id) { mutableStateOf<List<BreedingRecordItem>>(emptyList()) }
+    var eventType by remember { mutableStateOf("HEAT") }
+    var eventDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
+    var sireId by remember { mutableStateOf("") }
+    var expectedDate by remember { mutableStateOf("") }
+    var outcome by remember { mutableStateOf("PREGNANT") }
+    var offspringIds by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(true) }
+    var saving by remember { mutableStateOf(false) }
+    suspend fun refresh() {
+        records = ApiClient.api.breedingRecords(animal.id)
+        loading = false
+    }
+    LaunchedEffect(animal.id) {
+        runCatching { refresh() }.onFailure {
+            loading = false
+            onError(it.message ?: "Could not load breeding history")
+        }
+    }
+    val normalizedType = eventType.trim().uppercase()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Breeding history · ${animal.id_tag ?: animal.id}") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (loading) Text("Loading breeding events…")
+                if (!loading && records.isEmpty()) Text("No breeding events recorded yet.")
+                records.forEach { record ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text("${record.event_type.replace('_', ' ')} · ${record.event_date}", style = MaterialTheme.typography.titleSmall)
+                        record.sire_id?.let { Text("Sire: $it", style = MaterialTheme.typography.bodySmall) }
+                        record.expected_birth_date?.let { Text("Expected birth: $it", style = MaterialTheme.typography.bodySmall) }
+                        record.outcome?.let { Text("Outcome: $it", style = MaterialTheme.typography.bodySmall) }
+                        if (record.offspring_ids.isNotEmpty()) Text("Offspring: ${record.offspring_ids.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                        record.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching { ApiClient.api.deleteBreedingRecord(animal.id, record.id); refresh() }
+                                    .onFailure { onError(it.message ?: "Could not delete breeding event") }
+                            }
+                        }) { Text("Delete event") }
+                    }
+                }
+                Text("Add breeding event", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(eventType, { eventType = it.uppercase() }, label = { Text("Type: HEAT, MATING, PREGNANCY_CONFIRMATION, PREGNANCY_OUTCOME, BIRTH") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(eventDate, { eventDate = it }, label = { Text("Event date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (normalizedType in listOf("MATING", "PREGNANCY_CONFIRMATION", "BIRTH")) {
+                    OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire animal ID (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                if (normalizedType == "PREGNANCY_CONFIRMATION") {
+                    OutlinedTextField(expectedDate, { expectedDate = it }, label = { Text("Expected birth date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                if (normalizedType == "PREGNANCY_OUTCOME") {
+                    OutlinedTextField(outcome, { outcome = it.uppercase() }, label = { Text("Outcome: PREGNANT, ABORTED, STILLBORN, COMPLICATION, OTHER") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                if (normalizedType == "BIRTH") {
+                    OutlinedTextField(offspringIds, { offspringIds = it }, label = { Text("Registered offspring IDs (comma-separated) *") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    Text("Register each offspring as an animal first. Its date of birth must match this birth date.", style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !saving && normalizedType in listOf("HEAT", "MATING", "PREGNANCY_CONFIRMATION", "PREGNANCY_OUTCOME", "BIRTH")
+                    && eventDate.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}"))
+                    && (normalizedType != "PREGNANCY_CONFIRMATION" || expectedDate.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}")))
+                    && (normalizedType != "BIRTH" || offspringIds.split(',').any { it.isNotBlank() }),
+                onClick = {
+                    val payload = SaveBreedingRecordRequest(
+                        event_type = normalizedType,
+                        event_date = eventDate.trim(),
+                        expected_birth_date = expectedDate.trim().ifBlank { null },
+                        sire_id = sireId.trim().ifBlank { null },
+                        outcome = if (normalizedType == "PREGNANCY_OUTCOME") outcome.trim().uppercase() else null,
+                        offspring_ids = if (normalizedType == "BIRTH") offspringIds.split(',').map { it.trim() }.filter { it.isNotBlank() } else emptyList(),
+                        notes = notes.trim().ifBlank { null }
+                    )
+                    scope.launch {
+                        saving = true
+                        runCatching { ApiClient.api.createBreedingRecord(animal.id, payload); refresh() }
+                            .onSuccess {
+                                eventType = "HEAT"; eventDate = java.time.LocalDate.now().toString(); sireId = ""
+                                expectedDate = ""; offspringIds = ""; notes = ""
+                            }
+                            .onFailure { onError(it.message ?: "Could not save breeding event") }
+                        saving = false
+                    }
+                }
+            ) { Text(if (saving) "Saving…" else "Save event") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Close") } }
     )
 }
