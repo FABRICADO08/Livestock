@@ -411,7 +411,7 @@ fun BreedingRecordsDialog(
         confirmButton = {
             Button(
                 enabled = !saving && normalizedType in listOf("HEAT", "MATING", "PREGNANCY_CONFIRMATION", "PREGNANCY_OUTCOME", "BIRTH")
-                    && eventDate.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}"))
+                    && eventDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
                     && (normalizedType != "PREGNANCY_CONFIRMATION" || expectedDate.matches(Regex("\\\\d{4}-\\\\d{2}-\\\\d{2}")))
                     && (normalizedType != "BIRTH" || offspringIds.split(',').any { it.isNotBlank() }),
                 onClick = {
