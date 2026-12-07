@@ -466,4 +466,34 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.error", is("Dam and offspring must be the same species.")));
     }
 
+
+    @Test
+    void buyerCannotFetchUnlistedAnimalDirectly() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock animal = new Livestock();
+        animal.setId("private123");
+        animal.setForSale(false);
+        when(livestockRepository.findById("private123")).thenReturn(Optional.of(animal));
+
+        mockMvc.perform(get("/api/livestock/private123").session(session))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void buyerCanFetchActiveMarketplaceAnimal() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock animal = new Livestock();
+        animal.setId("market123");
+        animal.setForSale(true);
+        when(livestockRepository.findById("market123")).thenReturn(Optional.of(animal));
+
+        mockMvc.perform(get("/api/livestock/market123").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("market123")));
+    }
+
 }
