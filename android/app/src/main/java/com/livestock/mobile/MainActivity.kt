@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,6 +154,11 @@ private fun LivestockApp() {
                                             Text(stats[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
                                         }
                                     }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { tab = 4 }) { Text("Purchases") }
+                                    Button(onClick = { tab = 5 }) { Text("Notifications") }
                                 }
                             }
                             1, 2 -> {
