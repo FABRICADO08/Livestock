@@ -3,8 +3,11 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,8 +30,14 @@ public class BreedingRecordEntity {
     @Column(name = "outcome", length = 40) private String outcome;
     @Column(name = "notes", columnDefinition = "text") private String notes;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "offspring_ids", columnDefinition = "jsonb", nullable = false)
-    private List<String> offspringIds;
+    private List<String> offspringIds = new ArrayList<>();
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
     @Column(name = "created_at") private Date createdAt;
     @Column(name = "updated_at") private Date updatedAt;
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
