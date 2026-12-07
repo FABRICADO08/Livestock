@@ -201,6 +201,7 @@ public class LivestockController {
                     boolean ownRequest = email != null && pending.stream().anyMatch(r ->
                             r.getBuyerEmail() != null && r.getBuyerEmail().equalsIgnoreCase(email));
                     json.remove("ownership_history");
+                    json.remove("rfid_tag");
                     json.remove("dam_id");
                     json.remove("sire_id");
                     json.put("pending_request", pendingRequest);
