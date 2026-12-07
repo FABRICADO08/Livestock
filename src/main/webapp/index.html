@@ -49,6 +49,7 @@
                     <button class="nav-link-item" data-view="animals"><i class="bi bi-bucket"></i>Animals</button>
                     <button class="nav-link-item" data-view="sold"><i class="bi bi-check2-circle"></i>Sold</button>
                     <button class="nav-link-item" data-view="dead"><i class="bi bi-x-octagon"></i>Dead</button>
+                    <button class="nav-link-item" data-view="archived"><i class="bi bi-archive"></i>Archived</button>
                     <button class="nav-link-item" data-view="sales"><i class="bi bi-cart3"></i>Sales</button>
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
@@ -344,6 +345,35 @@
                                     </tr>
                                 </thead>
                                 <tbody id="dead-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== ARCHIVED VIEW ===================== -->
+            <section id="view-archived" style="display:none">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span>Archived Animals</span>
+                        <button class="btn btn-sm btn-outline-secondary" id="archived-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                    </div>
+                    <div class="panel-body">
+                        <div class="table-responsive-lg">
+                            <table class="table table-hover mb-0 mobile-card-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID Tag</th>
+                                        <th>Species</th>
+                                        <th>Breed</th>
+                                        <th>Age</th>
+                                        <th>Weight</th>
+                                        <th>Status</th>
+                                        <th>Owner</th>
+                                        <th class="table-actions text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="archived-table-body"></tbody>
                             </table>
                         </div>
                     </div>
