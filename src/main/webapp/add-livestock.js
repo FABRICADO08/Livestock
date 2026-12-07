@@ -236,6 +236,7 @@ async function loadAnimalForEdit() {
         document.getElementById('dam-id').value = animal.dam_id || '';
         document.getElementById('sire-id').value = animal.sire_id || '';
         document.getElementById('id-tag').value = animal.id_tag || '';
+        document.getElementById('rfid-tag').value = animal.rfid_tag || '';
         // The ID tag is fixed once the animal exists: it cannot be edited on
         // update, so make the field read-only and skip the duplicate check.
         const idTagInput = document.getElementById('id-tag');
@@ -350,6 +351,7 @@ async function handleFormSubmit(e) {
         dam_id: document.getElementById('dam-id').value.trim() || null,
         sire_id: document.getElementById('sire-id').value.trim() || null,
         id_tag: idTag,
+        rfid_tag: document.getElementById('rfid-tag').value.trim() || null,
         price: priceValue === '' ? null : parseFloat(priceValue),
         for_sale: document.getElementById('for-sale').checked,
         notes: document.getElementById('notes').value
