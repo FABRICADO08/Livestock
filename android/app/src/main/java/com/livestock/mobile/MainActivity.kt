@@ -264,7 +264,7 @@ private fun LivestockApp() {
                                         value = livestockQuery,
                                         onValueChange = { livestockQuery = it },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Search species, breed, tag or colour") },
+                                        label = { Text("Search species, breed, ear/RFID tag or colour") },
                                         singleLine = true
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
