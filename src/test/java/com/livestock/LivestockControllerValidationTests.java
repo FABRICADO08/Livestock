@@ -491,11 +491,13 @@ class LivestockControllerValidationTests {
         Livestock animal = new Livestock();
         animal.setId("market123");
         animal.setForSale(true);
+        animal.setDamId("private-parent");
         when(livestockRepository.findById("market123")).thenReturn(Optional.of(animal));
 
         mockMvc.perform(get("/api/livestock/market123").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id", is("market123")));
+                .andExpect(jsonPath("$.id", is("market123")))
+                .andExpect(jsonPath("$.dam_id").doesNotExist());
     }
 
 }
