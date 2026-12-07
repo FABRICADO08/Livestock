@@ -122,8 +122,9 @@ class NeonPostgresPersistenceIntegrationTests {
         photos.saveAndFlush(photo);
 
         assertThat(users.findByEmailIgnoreCase("farmer@EXAMPLE.com")).isPresent();
-        assertThat(livestock.findById(animal.getId())).get()
-                .extracting(Livestock::getOwnershipHistory).asList().hasSize(1);
+        Livestock persistedAnimal = livestock.findById(animal.getId()).orElseThrow();
+        assertThat(persistedAnimal.getOwnershipHistory()).hasSize(1);
+        assertThat(persistedAnimal.getPhotoUrls()).contains("/api/livestock/photos/photo-neon-1");
         assertThat(healthRecords.findByLivestockId(animal.getId())).hasSize(1);
         assertThat(weightRecords.findByLivestockIdAndDeletedFalseOrderByMeasuredAtAsc(animal.getId())).hasSize(1);
         assertThat(purchases.findByBuyerEmailIgnoreCase("BUYER@example.com")).hasSize(1);
