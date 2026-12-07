@@ -261,6 +261,19 @@
                                 <input type="text" id="search-input" class="form-control" placeholder="Search by species, breed, or ID tag...">
                             </div>
                             <div class="col-6 col-md-3">
+                                <select id="species-filter" class="form-select" aria-label="Filter by species">
+                                    <option value="">All species</option>
+                                    <option value="Cattle">Cattle</option>
+                                    <option value="Sheep">Sheep</option>
+                                    <option value="Goat">Goat</option>
+                                    <option value="Pig">Pig</option>
+                                    <option value="Poultry">Poultry</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <input id="breed-filter" class="form-control" placeholder="Filter breed" aria-label="Filter by breed">
+                            </div>
+                            <div class="col-6 col-md-3">
                                 <select id="gender-filter" class="form-select" aria-label="Filter by gender">
                                     <option value="">All genders</option>
                                     <option value="Male">Male</option>
