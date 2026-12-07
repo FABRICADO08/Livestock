@@ -1,14 +1,14 @@
 package com.livestock;
 
 import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.util.UUID;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Date;
 import lombok.Getter;
@@ -69,12 +69,12 @@ public class PurchaseRequest {
     @Column(name = "status", nullable = false, length = 32)
     private String status = STATUS_PENDING;
 
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
 
     @Column(name = "created_at")
     private Date createdAt;
 
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
 
     @Column(name = "resolved_at")
     private Date resolvedAt;
