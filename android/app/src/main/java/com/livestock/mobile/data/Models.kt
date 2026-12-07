@@ -20,3 +20,35 @@ data class LivestockItem(
     val location: String? = null,
     val id_tag: String? = null
 )
+
+data class SaveLivestockRequest(
+    val species: String,
+    val breed: String? = null,
+    val weight: Double? = null,
+    val health_status: String? = "Healthy",
+    val gender: String? = null,
+    val classification: String? = null,
+    val date_of_birth: String,
+    val location: String? = null,
+    val id_tag: String? = null,
+    val notes: String? = null,
+    val for_sale: Boolean = false,
+    val price: Double? = null
+)
+
+data class HealthRecordItem(
+    val id: String,
+    val type: String? = null,
+    val record_date: String? = null,
+    val vet: String? = null,
+    val notes: String? = null,
+    val next_due_date: String? = null
+)
+
+data class SaveHealthRecordRequest(
+    val type: String,
+    val record_date: String,
+    val vet: String? = null,
+    val notes: String? = null,
+    val next_due_date: String? = null
+)
