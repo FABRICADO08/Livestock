@@ -62,6 +62,13 @@ public class Livestock {
     @Field("ownership_history")
     private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
 
+    @JsonProperty("rfid_tag")
+    @Field("rfid_tag")
+    private String rfidTag;
+
+    @Field("rfid_tag_normalized")
+    private String rfidTagNormalized;
+
     @JsonProperty("id_tag")
     @Field("id_tag")
     private String idTag;
@@ -245,6 +252,21 @@ public class Livestock {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    public String getRfidTag() { return rfidTag; }
+
+    public void setRfidTag(String rfidTag) {
+        this.rfidTag = rfidTag;
+        this.rfidTagNormalized = normalizeRfidTag(rfidTag);
+    }
+
+    String getRfidTagNormalized() { return rfidTagNormalized; }
+
+    void setRfidTagNormalized(String value) { this.rfidTagNormalized = value; }
+
+    public static String normalizeRfidTag(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public String getIdTag() {
