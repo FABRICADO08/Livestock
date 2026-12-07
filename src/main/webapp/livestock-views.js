@@ -666,7 +666,7 @@ function ensureBreedingRecordModal() {
                     </select>
                 </div>
                 <div class="mb-3"><label class="form-label" for="br-date">Event date</label><input id="br-date" type="date" class="form-control"></div>
-                <div class="mb-3" id="br-sire-wrap"><label class="form-label" for="br-sire">Sire animal ID (optional)</label><input id="br-sire" class="form-control" placeholder="Registered male animal ID"></div>
+                <div class="mb-3" id="br-sire-wrap"><label class="form-label" for="br-sire">Sire animal ID *</label><input id="br-sire" class="form-control" placeholder="Registered male animal ID"></div>
                 <div class="mb-3" id="br-expected-wrap"><label class="form-label" for="br-expected">Expected birth date</label><input id="br-expected" type="date" class="form-control"></div>
                 <div class="mb-3" id="br-outcome-wrap"><label class="form-label" for="br-outcome">Outcome</label>
                     <select id="br-outcome" class="form-select"><option value="PREGNANT">Pregnant</option><option value="ABORTED">Aborted</option><option value="STILLBORN">Stillborn</option><option value="COMPLICATION">Complication</option><option value="OTHER">Other</option></select>
