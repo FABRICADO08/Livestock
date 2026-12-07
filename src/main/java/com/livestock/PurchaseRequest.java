@@ -2,6 +2,8 @@ package com.livestock;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Date;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -10,6 +12,8 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * A buyer's request to buy an animal. Requests start PENDING and are approved
  * or declined by the seller (record owner) or an admin.
  */
+@Getter
+@Setter
 @Document(collection = "purchase_requests")
 public class PurchaseRequest {
 
@@ -63,115 +67,5 @@ public class PurchaseRequest {
     @Field("resolved_by")
     private String resolvedBy;
 
-    public String getId() {
-        return id;
-    }
 
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getLivestockId() {
-        return livestockId;
-    }
-
-    public void setLivestockId(String livestockId) {
-        this.livestockId = livestockId;
-    }
-
-    public String getAnimalSummary() {
-        return animalSummary;
-    }
-
-    public void setAnimalSummary(String animalSummary) {
-        this.animalSummary = animalSummary;
-    }
-
-    public String getSpecies() {
-        return species;
-    }
-
-    public void setSpecies(String species) {
-        this.species = species;
-    }
-
-    public String getBreed() {
-        return breed;
-    }
-
-    public void setBreed(String breed) {
-        this.breed = breed;
-    }
-
-    public String getSellerEmail() {
-        return sellerEmail;
-    }
-
-    public void setSellerEmail(String sellerEmail) {
-        this.sellerEmail = sellerEmail;
-    }
-
-    public String getSellerName() {
-        return sellerName;
-    }
-
-    public void setSellerName(String sellerName) {
-        this.sellerName = sellerName;
-    }
-
-    public String getBuyerEmail() {
-        return buyerEmail;
-    }
-
-    public void setBuyerEmail(String buyerEmail) {
-        this.buyerEmail = buyerEmail;
-    }
-
-    public String getBuyerName() {
-        return buyerName;
-    }
-
-    public void setBuyerName(String buyerName) {
-        this.buyerName = buyerName;
-    }
-
-    public Double getPrice() {
-        return price;
-    }
-
-    public void setPrice(Double price) {
-        this.price = price;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Date getResolvedAt() {
-        return resolvedAt;
-    }
-
-    public void setResolvedAt(Date resolvedAt) {
-        this.resolvedAt = resolvedAt;
-    }
-
-    public String getResolvedBy() {
-        return resolvedBy;
-    }
-
-    public void setResolvedBy(String resolvedBy) {
-        this.resolvedBy = resolvedBy;
-    }
 }
