@@ -6,6 +6,8 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.DELETE
 import retrofit2.http.PUT
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 
 interface LivestockApi {
     @POST("api/auth/google")
@@ -34,6 +36,13 @@ interface LivestockApi {
 
     @DELETE("api/livestock/{id}")
     suspend fun deleteLivestock(@Path("id") id: String): Map<String, Any?>
+
+    @Multipart
+    @POST("api/livestock/{id}/photos")
+    suspend fun uploadPhoto(@Path("id") id: String, @Part file: okhttp3.MultipartBody.Part): Map<String, Any?>
+
+    @retrofit2.http.DELETE("api/livestock/{id}/photos/{photoId}")
+    suspend fun deletePhoto(@Path("id") id: String, @Path("photoId") photoId: String): Map<String, Any?>
 
     @GET("api/livestock/{id}/health-records/")
     suspend fun healthRecords(@Path("id") id: String): List<HealthRecordItem>
