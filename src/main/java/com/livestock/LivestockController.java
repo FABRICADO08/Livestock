@@ -192,7 +192,7 @@ public class LivestockController {
         return mongoTemplate.find(query, Livestock.class).stream()
                 .filter(this::isActive)
                 .map(animal -> {
-                    Map<String, Object> json = toJson(animal);
+                    Map<String, Object> json = toMarketplaceJson(animal);
                     // Surface pending purchase requests so the buyer who made
                     // one sees "waiting for approval" and everyone else sees
                     // that a purchase is already in progress.
@@ -219,7 +219,8 @@ public class LivestockController {
                 && !(isActive(animal) && (animal.getForSale() == null || Boolean.TRUE.equals(animal.getForSale())))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access this private animal record");
         }
-        return toJson(animal);
+        return "ADMIN".equalsIgnoreCase(role) || isOwnedBy(animal, auth.requireEmail(session))
+                ? toJson(animal) : toMarketplaceJson(animal);
     }
 
     // Vaccination records due within 30 days (or overdue) for the animals the
@@ -608,6 +609,16 @@ public class LivestockController {
 
     private Map<String, Object> success(String message, int status) {
         return ApiResponseSupport.success(message, status);
+    }
+
+    private Map<String, Object> toMarketplaceJson(Livestock animal) {
+        Map<String, Object> json = toJson(animal);
+        json.remove("ownership_history");
+        json.remove("created_by_email");
+        json.remove("updated_by_email");
+        json.remove("updated_by");
+        json.remove("notes");
+        return json;
     }
 
     private Map<String, Object> toJson(Livestock a) {
