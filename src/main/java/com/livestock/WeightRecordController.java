@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,13 +33,16 @@ public class WeightRecordController {
     private final WeightRecordRepository weightRecordRepository;
     private final LivestockRepository livestockRepository;
     private final AuthSupport auth;
+    private final MongoTemplate mongoTemplate;
 
     public WeightRecordController(WeightRecordRepository weightRecordRepository,
                                   LivestockRepository livestockRepository,
-                                  AuthSupport auth) {
+                                  AuthSupport auth,
+                                  MongoTemplate mongoTemplate) {
         this.weightRecordRepository = weightRecordRepository;
         this.livestockRepository = livestockRepository;
         this.auth = auth;
+        this.mongoTemplate = mongoTemplate;
     }
 
     @GetMapping({"", "/"})
@@ -97,9 +101,13 @@ public class WeightRecordController {
         change.put("previous_weight", record.getWeight());
         change.put("previous_unit", record.getUnit());
         change.put("previous_measured_at", record.getMeasuredAt());
+        change.put("previous_notes", record.getNotes());
+        change.put("previous_source", record.getSource());
         change.put("new_weight", input.getWeight());
         change.put("new_unit", normalizeUnit(input.getUnit()));
         change.put("new_measured_at", input.getMeasuredAt().trim());
+        change.put("new_notes", blankToNull(input.getNotes()));
+        change.put("new_source", blankToNull(input.getSource()));
         if (record.getChangeHistory() == null) record.setChangeHistory(new ArrayList<>());
         record.getChangeHistory().add(change);
 
@@ -196,7 +204,9 @@ public class WeightRecordController {
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Animal not found"));
         String role = auth.currentUserRole(session);
-        String ownerEmail = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
+        String ownerEmail = animal.getCreatedByEmail() != null
+                ? animal.getCreatedByEmail()
+                : UserDisplayNameSupport.resolve(mongoTemplate, animal.getCreatedBy());
         if (!"ADMIN".equalsIgnoreCase(role) && (ownerEmail == null || !ownerEmail.equalsIgnoreCase(email))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "You can only manage weight records for your own animals");
