@@ -419,7 +419,7 @@ fun BreedingRecordsDialog(
                     val payload = SaveBreedingRecordRequest(
                         event_type = normalizedType,
                         event_date = eventDate.trim(),
-                        expected_birth_date = expectedDate.trim().ifBlank { null },
+                        expected_birth_date = if (normalizedType == "PREGNANCY_CONFIRMATION") expectedDate.trim().ifBlank { null } else null,
                         sire_id = sireId.trim().ifBlank { null },
                         outcome = if (normalizedType == "PREGNANCY_OUTCOME") outcome.trim().uppercase() else null,
                         offspring_ids = if (normalizedType == "BIRTH") offspringIds.split(',').map { it.trim() }.filter { it.isNotBlank() } else emptyList(),
