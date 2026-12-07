@@ -118,6 +118,7 @@ public class BreedingRecordController {
         if (record.getSireId() != null && !record.getSireId().isBlank()) {
             Livestock sire = requireRelatedAnimal(record.getSireId(), dam, "Male", session, email, "sire");
             if (sire.getId().equals(dam.getId())) throw bad("Dam and sire must be different animals");
+            requireParentBornBefore(sire, eventDate, "sire");
             record.setSireId(sire.getId());
         } else {
             record.setSireId(null);
@@ -178,6 +179,13 @@ public class BreedingRecordController {
     }
 
     private void linkOffspring(BreedingRecord record, Livestock dam, HttpSession session, String email) {
+        LocalDate birthDate = LocalDate.parse(record.getEventDate());
+        requireParentBornBefore(dam, birthDate, "dam");
+        if (record.getSireId() != null) {
+            Livestock sire = livestock.findById(record.getSireId())
+                    .orElseThrow(() -> bad("Selected sire was not found"));
+            requireParentBornBefore(sire, birthDate, "sire");
+        }
         for (String offspringId : record.getOffspringIds()) {
             Livestock child = requireRelatedAnimal(offspringId, dam, null, session, email, "offspring");
             if (child.getId().equals(dam.getId()) || child.getId().equals(record.getSireId())) {
@@ -199,6 +207,14 @@ public class BreedingRecordController {
             child.setUpdatedByEmail(email);
             child.setUpdatedAt(new Date());
             livestock.save(child);
+        }
+    }
+
+    private void requireParentBornBefore(Livestock parent, LocalDate eventDate, String relation) {
+        if (parent.getDateOfBirth() == null || parent.getDateOfBirth().isBlank()) return;
+        LocalDate parentBirth = parseDate(parent.getDateOfBirth(), "The selected " + relation + " has an invalid date of birth");
+        if (!parentBirth.isBefore(eventDate)) {
+            throw bad("The " + relation + " must be born before the recorded " + (relation.equals("dam") || relation.equals("sire") ? "event" : "event"));
         }
     }
 
