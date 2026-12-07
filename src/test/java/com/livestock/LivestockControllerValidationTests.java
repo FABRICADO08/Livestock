@@ -405,11 +405,13 @@ class LivestockControllerValidationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Animal archived successfully")));
         org.assertj.core.api.Assertions.assertThat(existing.isArchived()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(existing.getArchivedAt()).isNotNull();
 
         mockMvc.perform(put("/api/livestock/abc123/restore").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message", is("Animal restored successfully")));
         org.assertj.core.api.Assertions.assertThat(existing.isArchived()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(existing.getRestoredAt()).isNotNull();
     }
 
     @Test
