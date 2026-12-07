@@ -96,15 +96,71 @@ def normalize(value: Any) -> Any:
         return value.hex()
     return value
 
-def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> bool:
+def map_document(source_name: str, doc: dict[str, Any]) -> dict[str, Any]:
+    table, mapping, _ = COLLECTIONS[source_name]
+    row = {target: normalize(doc.get(source_field)) for target, source_field in mapping.items()}
+    if not row.get("id"):
+        raise ValueError(f"{source_name}: encountered a record without _id")
+    if source_name == "livestock":
+        row["ownership_history"] = row.get("ownership_history") or []
+        row["photo_urls"] = row.get("photo_urls") or []
+        row["id_tag_normalized"] = row.get("id_tag_normalized") or normalize_tag(row.get("id_tag"))
+        row["rfid_tag_normalized"] = row.get("rfid_tag_normalized") or normalize_tag(row.get("rfid_tag"))
+    elif source_name == "weight_records":
+        row["change_history"] = row.get("change_history") or []
+        if row["deleted"] is None:
+            row["deleted"] = False
+    elif source_name == "breeding_records":
+        row["offspring_ids"] = row.get("offspring_ids") or []
+    elif source_name == "notifications" and row["read_flag"] is None:
+        row["read_flag"] = False
+    return row
+
+
+def normalize_tag(value: Any) -> str | None:
+    if value is None:
+        return None
+    normalized = str(value).strip().upper()
+    return normalized or None
+
+
+def photo_id_from_url(url: Any) -> str | None:
+    if not isinstance(url, str) or not url.strip():
+        return None
+    candidate = url.rstrip("/").split("/")[-1]
+    return candidate or None
+
+
+def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> str:
     columns = list(row)
     values = [Jsonb(row[c]) if c in json_columns and row[c] is not None else row[c] for c in columns]
+    existing = conn.execute(f'SELECT 1 FROM "{table}" WHERE id = %s', (row["id"],)).fetchone()
+    if existing:
+        predicates = " AND ".join(f'"{column}" IS NOT DISTINCT FROM %s' for column in columns if column != "id")
+        compare_values = [Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
+                          for column in columns if column != "id"]
+        matches = conn.execute(
+            f'SELECT 1 FROM "{table}" WHERE id = %s AND {predicates}',
+            [row["id"], *compare_values],
+        ).fetchone()
+        return "existing" if matches else "conflict"
     if not apply:
-        return conn.execute(f'SELECT 1 FROM "{table}" WHERE id = %s', (row["id"],)).fetchone() is None
-    quoted = ", ".join(f'"{c}"' for c in columns)
+        return "inserted"
+    quoted = ", ".join(f'"{column}"' for column in columns)
     placeholders = ", ".join(["%s"] * len(columns))
     sql = f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders}) ON CONFLICT (id) DO NOTHING'
-    return conn.execute(sql, values).rowcount == 1
+    inserted = conn.execute(sql, values).rowcount == 1
+    if inserted:
+        return "inserted"
+    # A concurrent importer may have inserted this ID between the preflight and insert.
+    predicates = " AND ".join(f'"{column}" IS NOT DISTINCT FROM %s' for column in columns if column != "id")
+    compare_values = [Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
+                      for column in columns if column != "id"]
+    matches = conn.execute(
+        f'SELECT 1 FROM "{table}" WHERE id = %s AND {predicates}',
+        [row["id"], *compare_values],
+    ).fetchone()
+    return "existing" if matches else "conflict"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -127,35 +183,33 @@ def main() -> int:
     with psycopg.connect(pg_dsn, sslmode="require") as conn:
         with conn.transaction():
             for source_name, (table, mapping, json_columns) in COLLECTIONS.items():
-                read = inserted = existing = 0
+                read = inserted = existing = conflicts = 0
                 for doc in source[source_name].find({}).batch_size(args.batch_size):
                     read += 1
-                    row = {target: normalize(doc.get(source_field)) for target, source_field in mapping.items()}
-                    if not row.get("id"):
-                        raise RuntimeError(f"{source_name}: encountered a record without _id")
-                    # Match PostgreSQL defaults while preserving explicit source values.
-                    if source_name == "livestock":
-                        row["ownership_history"] = row.get("ownership_history") or []
-                        row["photo_urls"] = row.get("photo_urls") or []
-                    if source_name == "weight_records":
-                        row["change_history"] = row.get("change_history") or []
-                    if source_name == "breeding_records":
-                        row["offspring_ids"] = row.get("offspring_ids") or []
-                    if insert_row(conn, table, row, json_columns, args.apply):
+                    row = map_document(source_name, doc)
+                    state = insert_row(conn, table, row, json_columns, args.apply)
+                    if state == "inserted":
                         inserted += 1
-                    else:
+                    elif state == "existing":
                         existing += 1
-                counts[source_name] = {"source": read, "inserted": inserted, "already_present": existing, "reconciled": inserted + existing == read}
+                    else:
+                        conflicts += 1
+                counts[source_name] = {
+                    "source": read, "inserted": inserted, "already_present": existing,
+                    "conflicting_existing_ids": conflicts,
+                    "reconciled": inserted + existing == read and conflicts == 0
+                }
 
             livestock_photo_refs: dict[str, str] = {}
             for animal in source["livestock"].find({}, {"_id": 1, "photo_urls": 1}):
                 animal_id = str(animal["_id"])
                 for url in animal.get("photo_urls") or []:
-                    photo_id = str(url).rstrip("/").split("/")[-1]
-                    livestock_photo_refs[photo_id] = animal_id
+                    photo_id = photo_id_from_url(url)
+                    if photo_id:
+                        livestock_photo_refs[photo_id] = animal_id
 
             fs = GridFS(source)
-            photo_read = photo_imported = photo_existing = photo_orphaned = 0
+            photo_read = photo_imported = photo_existing = photo_orphaned = photo_conflicts = 0
             for file_doc in source["fs.files"].find({}).batch_size(args.batch_size):
                 photo_read += 1
                 photo_id = str(file_doc["_id"])
@@ -166,7 +220,8 @@ def main() -> int:
                 grid_file = fs.get(file_doc["_id"])
                 data = grid_file.read()
                 metadata = file_doc.get("metadata") or {}
-                content_type = file_doc.get("contentType") or metadata.get("contentType") or metadata.get("content_type")
+                content_type = (file_doc.get("contentType") or metadata.get("contentType")
+                                or metadata.get("content_type") or metadata.get("_contentType"))
                 if not content_type:
                     raise RuntimeError(f"GridFS photo {photo_id} has no stored content type; resolve before import")
                 if args.apply:
@@ -183,15 +238,28 @@ def main() -> int:
                     else:
                         photo_existing += 1
                 else:
-                    already_there = conn.execute("SELECT 1 FROM animal_photos WHERE id = %s", (photo_id,)).fetchone()
+                    already_there = conn.execute(
+                        "SELECT 1 FROM animal_photos WHERE id = %s AND livestock_id = %s AND content_type = %s AND file_name = %s AND image_data = %s",
+                        (photo_id, animal_id, content_type, file_doc.get("filename") or "livestock-photo", data),
+                    ).fetchone()
                     if already_there:
                         photo_existing += 1
                     else:
-                        photo_imported += 1
-            counts["gridfs_photos"] = {"source": photo_read, "inserted_or_missing": photo_imported, "already_present": photo_existing, "orphaned": photo_orphaned, "reconciled": photo_imported + photo_existing + photo_orphaned == photo_read}
+                        other = conn.execute("SELECT 1 FROM animal_photos WHERE id = %s", (photo_id,)).fetchone()
+                        if other:
+                            photo_conflicts += 1
+                        else:
+                            photo_imported += 1
+            counts["gridfs_photos"] = {
+                "source": photo_read, "inserted_or_missing": photo_imported,
+                "already_present": photo_existing, "conflicting_existing_ids": photo_conflicts,
+                "orphaned": photo_orphaned,
+                "reconciled": photo_imported + photo_existing == photo_read and photo_conflicts == 0 and photo_orphaned == 0
+            }
     mongo.close()
     print(json.dumps({"mode": "APPLY" if args.apply else "DRY_RUN", "collections": counts}, indent=2))
-    if any(v.get("orphaned", 0) for v in counts.values()):
+    if any(v.get("orphaned", 0) or v.get("conflicting_existing_ids", 0)
+           for v in counts.values()):
         return 2
     return 0
 
