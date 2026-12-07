@@ -80,7 +80,7 @@ function displayLivestock(animals) {
         const isActive = animalStatus(animal) === 'ACTIVE';
 
         row.innerHTML = `
-            <td data-label="ID Tag">${animal.id_tag || animal.id}</td>
+            <td data-label="ID Tag">${animal.id_tag || animal.id}${animal.rfid_tag ? `<small class="d-block text-muted">RFID: ${animal.rfid_tag}</small>` : ''}</td>
             <td data-label="Species"><strong>${animal.species}</strong></td>
             <td data-label="Breed">${animal.breed}</td>
             <td data-label="Age">${displayAge !== null ? displayAge : (animal.age ?? 'N/A')}</td>
@@ -286,6 +286,7 @@ async function viewDetails(id) {
                 <p><strong>Production Type:</strong> ${animal.production_type || 'N/A'}</p>
                 <p><strong>Location:</strong> ${animal.location || 'N/A'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${escapeProfileText(animal.rfid_tag || 'N/A')}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
             </div>
