@@ -24,14 +24,16 @@ import java.util.Map;
 public class WeightRecord {
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
     @JsonProperty("livestock_id")
-    @Column(name = "livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
 
     private Double weight;
 
+    @Column(name = "unit", length = 12)
     private String unit = "kg";
 
     @JsonProperty("weight_kg")
@@ -39,15 +41,17 @@ public class WeightRecord {
     private Double weightKg;
 
     @JsonProperty("measured_at")
-    @Column(name = "measured_at")
+    @Column(name = "measured_at", length = 32)
     private String measuredAt;
 
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
 
+    @Column(name = "source", length = 120)
     private String source;
 
     @JsonProperty("created_by_email")
-    @Column(name = "created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
 
     @JsonProperty("created_at")
@@ -56,7 +60,7 @@ public class WeightRecord {
     private Date createdAt = new Date();
 
     @JsonProperty("updated_by_email")
-    @Column(name = "updated_by_email")
+    @Column(name = "updated_by_email", length = 320)
     private String updatedByEmail;
 
     @JsonProperty("updated_at")
@@ -64,10 +68,11 @@ public class WeightRecord {
     @Column(name = "updated_at")
     private Date updatedAt;
 
+    @Column(name = "deleted", nullable = false)
     private Boolean deleted = false;
 
     @JsonProperty("deleted_by_email")
-    @Column(name = "deleted_by_email")
+    @Column(name = "deleted_by_email", length = 320)
     private String deletedByEmail;
 
     @JsonProperty("deleted_at")
