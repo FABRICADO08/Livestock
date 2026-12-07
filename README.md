@@ -65,14 +65,7 @@ spring.data.mongodb.uri=${MONGO_URI}
 
 Do not commit local configuration files. The application reads secrets from environment variables only. Keep `local.properties`, `.env` files and credential exports out of Git; if a credential was ever committed, rotate it because removing the file does not remove it from Git history.
 
-The MongoDB connection itself is configured in `src/main/resources/application.yml`:
-
-```yaml
-spring:
-  data:
-    mongodb:
-      uri: ${MONGO_URI:mongodb://localhost:27017/livestock}
-```
+The MongoDB connection is configured in `src/main/resources/application.yml` and requires `MONGO_URI`. There is deliberately no localhost fallback in the hosted application: set a local MongoDB URI in your shell for local development, and set the managed database URI in Render. See [Render deployment configuration](docs/deployment/render.md).
 
 ## Google OAuth Setup
 
