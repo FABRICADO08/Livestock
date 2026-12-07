@@ -1,8 +1,9 @@
 package com.livestock;
 
 import com.mongodb.client.gridfs.model.GridFSFile;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -67,15 +68,15 @@ public class PhotoController {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please choose an image file to upload");
         }
-        String contentType = file.getContentType() == null
-                ? "" : file.getContentType().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_TYPES.containsKey(contentType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Only JPEG, PNG, WebP or GIF images can be uploaded");
-        }
         if (file.getSize() > MAX_PHOTO_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Photos must be 5 MB or smaller");
+        }
+        byte[] imageBytes = file.getBytes();
+        String contentType = detectImageType(imageBytes);
+        if (contentType == null || !ALLOWED_TYPES.containsKey(contentType)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The uploaded file is not a supported JPEG, PNG, WebP or GIF image");
         }
         List<String> photos = photoUrls(animal);
         if (photos.size() >= MAX_PHOTOS_PER_ANIMAL) {
@@ -84,8 +85,9 @@ public class PhotoController {
         }
 
         Object photoId;
-        try (InputStream data = file.getInputStream()) {
-            photoId = gridFsTemplate.store(data, file.getOriginalFilename(), contentType);
+        try (ByteArrayInputStream data = new ByteArrayInputStream(imageBytes)) {
+            // Never trust a user-supplied filename or MIME type when storing uploads.
+            photoId = gridFsTemplate.store(data, "livestock-photo", contentType);
         }
         photos.add("/api/livestock/photos/" + photoId.toString());
         animal.setPhotoUrls(photos);
@@ -114,6 +116,8 @@ public class PhotoController {
                 MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Disposition", "inline")
                 .contentLength(resource.contentLength())
                 .body(resource.getInputStream().readAllBytes());
     }
@@ -137,6 +141,44 @@ public class PhotoController {
             gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
         }
         return Map.of("status", "success", "photo_urls", photos, "message", "Photo removed");
+    }
+
+
+    private String detectImageType(byte[] bytes) {
+        if (bytes == null) {
+            return null;
+        }
+        if (bytes.length >= 3
+                && (bytes[0] & 0xff) == 0xff
+                && (bytes[1] & 0xff) == 0xd8
+                && (bytes[2] & 0xff) == 0xff) {
+            return "image/jpeg";
+        }
+        byte[] png = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+        if (bytes.length >= png.length) {
+            boolean matches = true;
+            for (int i = 0; i < png.length; i++) {
+                if (bytes[i] != png[i]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches) {
+                return "image/png";
+            }
+        }
+        if (bytes.length >= 6) {
+            String signature = new String(bytes, 0, 6, StandardCharsets.US_ASCII);
+            if ("GIF87a".equals(signature) || "GIF89a".equals(signature)) {
+                return "image/gif";
+            }
+        }
+        if (bytes.length >= 12
+                && "RIFF".equals(new String(bytes, 0, 4, StandardCharsets.US_ASCII))
+                && "WEBP".equals(new String(bytes, 8, 4, StandardCharsets.US_ASCII))) {
+            return "image/webp";
+        }
+        return null;
     }
 
     private List<String> photoUrls(Livestock animal) {
