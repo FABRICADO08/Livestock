@@ -1,0 +1,148 @@
+package com.livestock;
+
+import static org.hamcrest.Matchers.is;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(BreedingRecordController.class)
+class BreedingRecordControllerTests {
+    @Autowired private MockMvc mockMvc;
+    @MockitoBean private BreedingRecordRepository records;
+    @MockitoBean private LivestockRepository livestock;
+    @MockitoBean private AuthSupport auth;
+
+    private MockHttpSession session(String email, String role) {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn(email);
+        when(auth.currentUserRole(session)).thenReturn(role);
+        return session;
+    }
+
+    private Livestock animal(String id, String email, String gender) {
+        Livestock animal = new Livestock();
+        animal.setId(id);
+        animal.setSpecies("Cattle");
+        animal.setGender(gender);
+        animal.setCreatedByEmail(email);
+        return animal;
+    }
+
+    @Test
+    void createsHeatObservationForOwnedDam() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of());
+        when(records.save(any(BreedingRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"heat\",\"event_date\":\"" + LocalDate.now().minusDays(2) + "\",\"notes\":\"Observed standing heat\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.record.event_type", is("HEAT")))
+                .andExpect(jsonPath("$.record.livestock_id", is("dam-1")));
+    }
+
+    @Test
+    void rejectsMatingBeforeLatestHeat() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        BreedingRecord heat = new BreedingRecord();
+        heat.setEventType(BreedingRecord.HEAT);
+        heat.setEventDate(LocalDate.now().minusDays(1).toString());
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of(heat));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"MATING\",\"event_date\":\"" + LocalDate.now().minusDays(3) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Mating date cannot be before the recorded heat observation")));
+    }
+
+    @Test
+    void rejectsPregnancyConfirmationWithoutMating() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of());
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"PREGNANCY_CONFIRMATION\",\"event_date\":\"" + LocalDate.now().minusDays(1) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Record a mating event before confirming or completing a pregnancy")));
+    }
+
+    @Test
+    void deniesAccessToAnotherFarmersDam() throws Exception {
+        MockHttpSession session = session("intruder@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "owner@example.com", "Female")));
+
+        mockMvc.perform(get("/api/livestock/dam-1/breeding-records").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsBuyerAccess() throws Exception {
+        MockHttpSession session = session("buyer@example.com", "BUYER");
+        mockMvc.perform(get("/api/livestock/dam-1/breeding-records").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void birthLinksOffspringToDamAndSire() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        Livestock dam = animal("dam-1", "farmer@example.com", "Female");
+        Livestock sire = animal("sire-1", "farmer@example.com", "Male");
+        Livestock calf = animal("calf-1", "farmer@example.com", "Female");
+        calf.setDateOfBirth(LocalDate.now().minusDays(1).toString());
+        BreedingRecord mating = new BreedingRecord();
+        mating.setEventType(BreedingRecord.MATING);
+        mating.setEventDate(LocalDate.now().minusDays(30).toString());
+        BreedingRecord confirmation = new BreedingRecord();
+        confirmation.setEventType(BreedingRecord.PREGNANCY_CONFIRMATION);
+        confirmation.setEventDate(LocalDate.now().minusDays(20).toString());
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(dam));
+        when(livestock.findById("sire-1")).thenReturn(Optional.of(sire));
+        when(livestock.findById("calf-1")).thenReturn(Optional.of(calf));
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of(mating, confirmation));
+        when(records.save(any(BreedingRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"BIRTH\",\"event_date\":\"" + calf.getDateOfBirth()
+                                + "\",\"sire_id\":\"sire-1\",\"offspring_ids\":[\"calf-1\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.record.offspring_ids[0]", is("calf-1")));
+
+        org.assertj.core.api.Assertions.assertThat(calf.getDamId()).isEqualTo("dam-1");
+        org.assertj.core.api.Assertions.assertThat(calf.getSireId()).isEqualTo("sire-1");
+        verify(livestock).save(calf);
+    }
+
+    @Test
+    void rejectsFutureEventDate() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"HEAT\",\"event_date\":\"" + LocalDate.now().plusDays(1) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Event date cannot be in the future")));
+    }
+}
