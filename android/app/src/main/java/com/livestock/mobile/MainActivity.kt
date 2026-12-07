@@ -336,13 +336,17 @@ private fun LivestockApp() {
                                                 animal.dam_id?.let { Text("Dam: $it") }
                                                 animal.sire_id?.let { Text("Sire: $it") }
                                                 if (animal.offspring_ids.isNotEmpty()) Text("Offspring: ${animal.offspring_ids.joinToString()}")
-                                                if (tab == 1 && animal.ownership_history.isNotEmpty()) {
+                                                if (tab == 1) {
                                                     Text("Ownership history", style = MaterialTheme.typography.titleSmall)
-                                                    animal.ownership_history.forEach { event ->
-                                                        val fromOwner = event["from_owner"]?.toString() ?: "Initial registration"
-                                                        val toOwner = event["to_owner"]?.toString() ?: "Unknown owner"
-                                                        val changedAt = event["changed_at"]?.toString() ?: "Date unavailable"
-                                                        Text("$changedAt · $fromOwner → $toOwner", style = MaterialTheme.typography.bodySmall)
+                                                    if (animal.ownership_history.isEmpty()) {
+                                                        Text("No ownership history available.", style = MaterialTheme.typography.bodySmall)
+                                                    } else {
+                                                        animal.ownership_history.forEach { event ->
+                                                            val fromOwner = event["from_owner"]?.toString() ?: "Initial registration"
+                                                            val toOwner = event["to_owner"]?.toString() ?: "Unknown owner"
+                                                            val changedAt = event["changed_at"]?.toString() ?: "Date unavailable"
+                                                            Text("$changedAt · $fromOwner → $toOwner", style = MaterialTheme.typography.bodySmall)
+                                                        }
                                                     }
                                                 }
                                                 if (tab == 1) {
