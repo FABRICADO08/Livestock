@@ -70,6 +70,7 @@ private fun LivestockApp() {
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var weightAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var breedingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
@@ -373,6 +374,9 @@ private fun LivestockApp() {
                                                         }) { Text("Archive") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
                                                         Button(onClick = { weightAnimal = animal }) { Text("Weight history") }
+                                                        if (animal.gender.equals("Female", ignoreCase = true)) {
+                                                            Button(onClick = { breedingAnimal = animal }) { Text("Breeding history") }
+                                                        }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         Button(onClick = {
                                                             scope.launch {
@@ -582,6 +586,21 @@ private fun LivestockApp() {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
                     }.onFailure { error = it.message ?: "Could not refresh livestock weights." }
+                }
+            },
+            onError = { error = it }
+        )
+    }
+    breedingAnimal?.let { selected ->
+        BreedingRecordsDialog(
+            animal = selected,
+            onDismiss = {
+                breedingAnimal = null
+                scope.launch {
+                    runCatching {
+                        animals = ApiClient.api.livestock()
+                        allAnimals = ApiClient.api.livestockByStatus("ALL")
+                    }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
             onError = { error = it }
