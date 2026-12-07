@@ -1,5 +1,12 @@
 package com.livestock.mobile
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -192,6 +199,78 @@ fun HealthRecordsDialog(
                     }
                 }
             ) { Text("Add record") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+    )
+}
+
+
+@Composable
+fun PhotoManagerDialog(
+    animal: LivestockItem,
+    onDismiss: () -> Unit,
+    onError: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var photos by remember(animal.id) { mutableStateOf(animal.photo_urls) }
+    var busy by remember { mutableStateOf(false) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                busy = true
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Could not read selected image")
+                    require(bytes.size <= 5 * 1024 * 1024) { "Images must be 5 MB or smaller." }
+                    val body = bytes.toRequestBody("application/octet-stream".toMediaTypeOrNull())
+                    val part = MultipartBody.Part.createFormData("file", "animal-photo", body)
+                    ApiClient.api.uploadPhoto(animal.id, part)
+                    ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                }.onSuccess { photos = it }
+                    .onFailure { onError(it.message ?: "Photo upload failed") }
+                busy = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Animal photos · ${animal.id_tag ?: animal.id}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${photos.size} of 5 photos")
+                photos.forEach { url ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(url.substringAfterLast("/"), style = MaterialTheme.typography.bodySmall)
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                val photoId = url.substringAfterLast("/")
+                                scope.launch {
+                                    busy = true
+                                    runCatching {
+                                        ApiClient.api.deletePhoto(animal.id, photoId)
+                                        ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                                    }.onSuccess { photos = it }
+                                        .onFailure { onError(it.message ?: "Could not remove photo") }
+                                    busy = false
+                                }
+                            }
+                        ) { Text("Remove") }
+                    }
+                }
+                Text("JPEG, PNG, WebP and GIF · maximum 5 MB each")
+            }
+        },
+        confirmButton = {
+            Button(enabled = !busy && photos.size < 5, onClick = { picker.launch("image/*") }) {
+                Text(if (busy) "Working…" else "Choose photo")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
