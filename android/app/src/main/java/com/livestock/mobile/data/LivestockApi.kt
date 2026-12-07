@@ -11,11 +11,20 @@ interface LivestockApi {
     @GET("api/auth/session")
     suspend fun session(): UserSession
 
+    @POST("api/auth/logout")
+    suspend fun logout(): Map<String, String>
+
+    @GET("api/livestock/stats")
+    suspend fun stats(): Map<String, Any?>
+
     @GET("api/livestock/")
     suspend fun livestock(): List<LivestockItem>
 
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
+
+    @POST("api/purchases")
+    suspend fun requestPurchase(@Body body: CreatePurchaseRequest): Map<String, Any?>
 
     @GET("api/purchases/mine")
     suspend fun myPurchases(): List<Map<String, Any?>>
