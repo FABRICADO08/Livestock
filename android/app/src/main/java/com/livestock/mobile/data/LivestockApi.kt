@@ -72,6 +72,25 @@ interface LivestockApi {
     @DELETE("api/livestock/{id}/health-records/{recordId}")
     suspend fun deleteHealthRecord(@Path("id") id: String, @Path("recordId") recordId: String): Map<String, Any?>
 
+    @GET("api/livestock/{id}/weights")
+    suspend fun weightHistory(@Path("id") id: String): List<WeightRecordItem>
+
+    @POST("api/livestock/{id}/weights")
+    suspend fun createWeightRecord(@Path("id") id: String, @Body body: SaveWeightRecordRequest): Map<String, Any?>
+
+    @PUT("api/livestock/{id}/weights/{recordId}")
+    suspend fun updateWeightRecord(
+        @Path("id") id: String,
+        @Path("recordId") recordId: String,
+        @Body body: SaveWeightRecordRequest
+    ): Map<String, Any?>
+
+    @DELETE("api/livestock/{id}/weights/{recordId}")
+    suspend fun deleteWeightRecord(
+        @Path("id") id: String,
+        @Path("recordId") recordId: String
+    ): Map<String, Any?>
+
     @POST("api/purchases")
     suspend fun requestPurchase(@Body body: CreatePurchaseRequest): Map<String, Any?>
 
