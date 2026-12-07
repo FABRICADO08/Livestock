@@ -470,13 +470,12 @@ public class LivestockController {
         Livestock parent = livestockRepository.findById(parentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Selected " + relationship + " was not found"));
-        if (animal.getSpecies() != null && parent.getSpecies() != null
-                && !animal.getSpecies().equalsIgnoreCase(parent.getSpecies())) {
+        if (animal.getSpecies() == null || parent.getSpecies() == null
+                || !animal.getSpecies().equalsIgnoreCase(parent.getSpecies())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The " + relationship + " must be the same species");
         }
-        if (parent.getGender() != null && !parent.getGender().isBlank()
-                && !requiredGender.equalsIgnoreCase(parent.getGender())) {
+        if (parent.getGender() == null || !requiredGender.equalsIgnoreCase(parent.getGender())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "The selected " + relationship + " must be " + requiredGender.toLowerCase());
         }
