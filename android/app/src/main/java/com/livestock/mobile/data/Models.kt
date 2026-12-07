@@ -14,6 +14,10 @@ data class LivestockItem(
     val id: String,
     val species: String? = null,
     val breed: String? = null,
+    val classification: String? = null,
+    val acquisition_date: String? = null,
+    val production_type: String? = null,
+    val vaccination_status: String? = null,
     val gender: String? = null,
     val status: String? = null,
     val archived: Boolean = false,
@@ -29,6 +33,8 @@ data class LivestockItem(
     val date_of_birth: String? = null,
     val weight: Double? = null,
     val health_status: String? = null,
+    val notes: String? = null,
+    val for_sale: Boolean = false,
     val photo_urls: List<String> = emptyList()
 )
 
@@ -40,6 +46,10 @@ data class SaveLivestockRequest(
     val gender: String? = null,
     val classification: String? = null,
     val date_of_birth: String,
+    val acquisition_date: String? = null,
+    val production_type: String? = null,
+    val vaccination_status: String? = null,
+    val status: String? = "ACTIVE",
     val location: String? = null,
     val id_tag: String? = null,
     val rfid_tag: String? = null,
