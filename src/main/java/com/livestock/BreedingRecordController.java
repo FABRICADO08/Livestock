@@ -128,23 +128,18 @@ public class BreedingRecordController {
             throw bad("Select a sire animal when recording a mating event");
         }
 
-        LocalDate latestMating = latestDate(previous, BreedingRecord.MATING);
-        LocalDate latestConfirmation = latestDate(previous, BreedingRecord.PREGNANCY_CONFIRMATION);
-        if ((BreedingRecord.PREGNANCY_CONFIRMATION.equals(type) || BreedingRecord.BIRTH.equals(type)
-                || BreedingRecord.PREGNANCY_OUTCOME.equals(type))
-                && latestMating == null) {
+        LocalDate latestMating = latestDateOnOrBefore(previous, BreedingRecord.MATING, eventDate);
+        LocalDate latestConfirmation = latestDateOnOrBefore(previous, BreedingRecord.PREGNANCY_CONFIRMATION, eventDate);
+        if (BreedingRecord.PREGNANCY_CONFIRMATION.equals(type) && latestMating == null) {
             throw bad("Record a mating event before confirming or completing a pregnancy");
         }
-        if (BreedingRecord.PREGNANCY_CONFIRMATION.equals(type) && eventDate.isBefore(latestMating)) {
-            throw bad("Pregnancy confirmation cannot be before the mating date");
+        if ((BreedingRecord.BIRTH.equals(type) || BreedingRecord.PREGNANCY_OUTCOME.equals(type))
+                && (latestMating == null || latestConfirmation == null)) {
+            throw bad("Record a mating event and pregnancy confirmation before recording its outcome or birth");
         }
         if ((BreedingRecord.BIRTH.equals(type) || BreedingRecord.PREGNANCY_OUTCOME.equals(type))
-                && latestConfirmation == null) {
-            throw bad("Record pregnancy confirmation before recording its outcome or birth");
-        }
-        if ((BreedingRecord.BIRTH.equals(type) || BreedingRecord.PREGNANCY_OUTCOME.equals(type))
-                && eventDate.isBefore(latestConfirmation)) {
-            throw bad("Pregnancy outcome or birth date cannot be before pregnancy confirmation");
+                && latestMating.isAfter(latestConfirmation)) {
+            throw bad("Record pregnancy confirmation after the latest mating event before recording its outcome or birth");
         }
 
         if (record.getExpectedBirthDate() != null && !record.getExpectedBirthDate().isBlank()) {
@@ -251,10 +246,11 @@ public class BreedingRecordController {
         }
     }
 
-    private LocalDate latestDate(List<BreedingRecord> events, String type) {
+    private LocalDate latestDateOnOrBefore(List<BreedingRecord> events, String type, LocalDate cutoff) {
         return events.stream().filter(e -> type.equals(e.getEventType()))
-                .map(BreedingRecord::getEventDate).filter(Objects::nonNull)
+                .map(BreedingRecord::getEventDate).filter(value -> value != null && !value.isBlank())
                 .map(value -> parseDate(value, "Existing breeding record has an invalid date"))
+                .filter(date -> !date.isAfter(cutoff))
                 .max(Comparator.naturalOrder()).orElse(null);
     }
 
