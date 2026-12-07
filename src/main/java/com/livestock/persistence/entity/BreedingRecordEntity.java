@@ -32,7 +32,11 @@ public class BreedingRecordEntity {
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "offspring_ids", columnDefinition = "jsonb", nullable = false)
     private List<String> offspringIds = new ArrayList<>();
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at") private Date createdAt;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "updated_at") private Date updatedAt;
     @PrePersist
     void assignIdWhenMissing() {
