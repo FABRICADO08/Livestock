@@ -21,6 +21,7 @@ Mongo-specific access also exists outside repository interfaces:
 - `NotificationSupport` uses `MongoTemplate.exists` for duplicate unread vaccination and breeding reminder checks.
 - `WeightRecordController`, `PurchaseController`, `LivestockController`, and `UserDisplayNameSupport` use MongoTemplate queries or helper methods.
 - Existing models use Mongo `@Document`, `@Field`, `@Indexed`, and `@Id` annotations.
+- `PhotoController` and `LivestockController` also depend on Mongo GridFS for image binaries. The PostgreSQL schema introduces `animal_photos` (`bytea`) as the initial self-contained replacement; existing GridFS files need a separate verified import and their IDs/URLs must remain resolvable.
 
 ## Neon runtime configuration
 
@@ -37,7 +38,7 @@ The deployed Neon connection string may be supplied as a single `DATABASE_URL` i
 
 1. Inventory every Mongo model, repository, `MongoTemplate` query, and Mongo index.
 2. Define relational tables and stable primary keys. Preserve externally visible string IDs so mobile/web clients do not need to change.
-3. Use JSONB only for genuinely variable nested structures such as livestock ownership history and weight change history; keep searchable/relational attributes as typed columns.
+3. Use JSONB only for genuinely variable nested structures such as livestock ownership history, photo URL lists, and weight change history; keep searchable/relational attributes as typed columns. Store photo binary content in `animal_photos` unless a separately approved object-storage target is introduced.
 4. Create versioned Flyway migrations with explicit constraints and indexes. Do not rely on Hibernate schema generation in production.
 5. Convert models/repositories and all MongoTemplate call sites together. Keep API JSON field names unchanged.
 6. Add PostgreSQL integration tests for uniqueness, filtering, ownership scoping, notification deduplication, transactions, and all existing API behavior.
