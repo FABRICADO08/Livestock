@@ -512,7 +512,7 @@ class LivestockControllerValidationTests {
         animal.setForSale(true);
         animal.setDamId("private-parent");
         animal.setSireId("private-sire");
-        when(mongoTemplate.find(any(org.springframework.data.mongodb.core.query.Query.class), eq(Livestock.class)))
+        when(mongoTemplate.find(any(org.springframework.data.mongodb.core.query.Query.class), org.mockito.ArgumentMatchers.eq(Livestock.class)))
                 .thenReturn(java.util.List.of(animal));
         when(purchaseRepository.findByLivestockIdAndStatus("market123", PurchaseRequest.STATUS_PENDING))
                 .thenReturn(java.util.List.of());
