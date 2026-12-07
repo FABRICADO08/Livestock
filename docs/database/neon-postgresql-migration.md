@@ -53,3 +53,35 @@ The deployed Neon connection string may be supplied as a single `DATABASE_URL` i
 - Do not drop or mutate the Mongo source during import.
 - Do not use `ddl-auto=create` or `create-drop` in production.
 - A failed migration must leave the source database untouched and provide a clear report of records that were not imported.
+
+## Import utility (implemented; validation still required)
+
+A repeatable Python importer now lives in `tools/migration/mongo_to_neon.py`. It covers all seven collections and GridFS photo bytes, preserves source string IDs, converts BSON dates/IDs, and uses `ON CONFLICT DO NOTHING` so reruns do not overwrite rows already present in PostgreSQL. GridFS photos are associated with animals by matching the photo ID in each animal's existing `photo_urls` entry. Unreferenced GridFS files are reported as orphans and cause a non-zero exit.
+
+Install the pinned dependencies:
+
+```bash
+python -m pip install -r tools/migration/requirements.txt
+```
+
+Set these variables in a secure shell or CI secret store (never commit them):
+
+- `MONGO_MIGRATION_URI`: source MongoDB connection string
+- `MONGO_MIGRATION_DATABASE`: source database name
+- `NEON_DATABASE_URL`: Neon PostgreSQL connection string
+
+The Neon schema must exist before running the importer. First run a dry-run (the default):
+
+```bash
+python tools/migration/mongo_to_neon.py
+```
+
+Review every collection's source, inserted/missing, and already-present counts, plus GridFS orphan counts. Only after a verified MongoDB backup and review of the dry-run report, run:
+
+```bash
+python tools/migration/mongo_to_neon.py --apply
+```
+
+The importer never deletes from MongoDB. It does not perform production cutover. Keep the source database and GridFS intact until the application has been switched, smoke-tested, and the rollback window has passed.
+
+**Known gate:** the importer has been added but has not yet been executed against the user's MongoDB and Neon instances. A clean dry-run, apply report, and post-import reconciliation are still required; do not treat the import acceptance criterion as complete yet.
