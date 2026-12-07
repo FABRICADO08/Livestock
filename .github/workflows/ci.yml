@@ -27,3 +27,6 @@ jobs:
 
       - name: Build and test
         run: mvn --batch-mode clean verify
+
+      - name: Build production container
+        run: docker build --file DockerFile --tag livestock:ci .
