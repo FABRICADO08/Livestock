@@ -424,4 +424,46 @@ class LivestockControllerValidationTests {
                 .andExpect(status().isForbidden());
     }
 
+
+    @Test
+    void getByIdReturnsLinkedOffspringIds() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock animal = new Livestock();
+        animal.setId("abc123");
+        Livestock offspring = new Livestock();
+        offspring.setId("child123");
+        offspring.setDamId("abc123");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(animal));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(animal, offspring));
+
+        mockMvc.perform(get("/api/livestock/abc123").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offspring_ids[0]", is("child123")));
+    }
+
+    @Test
+    void createRejectsParentOfDifferentSpecies() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        String damId = "507f1f77bcf86cd799439011";
+        Livestock dam = new Livestock();
+        dam.setId(damId);
+        dam.setSpecies("Sheep");
+        dam.setGender("Female");
+        when(livestockRepository.findById(damId)).thenReturn(Optional.of(dam));
+
+        String body = "{"
+                + "\"species\":\"Cattle\","
+                + "\"gender\":\"Female\","
+                + "\"date_of_birth\":\"2022-02-01\","
+                + "\"dam_id\":\"" + damId + "\""
+                + "}";
+
+        mockMvc.perform(post("/api/livestock/")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Dam and offspring must be the same species.")));
+    }
+
 }
