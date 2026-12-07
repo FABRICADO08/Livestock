@@ -95,6 +95,22 @@ public class LivestockController {
         }
     }
 
+    private void ensureRfidTagAvailable(String rfidTag, String excludeId) {
+        if (rfidTag == null || rfidTag.isBlank()) return;
+        String normalized = rfidTag.trim();
+        if (normalized.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "RFID tag must be 100 characters or fewer.");
+        }
+        boolean taken = livestockRepository.findAll().stream()
+                .anyMatch(a -> a.getRfidTag() != null
+                        && a.getRfidTag().trim().equalsIgnoreCase(normalized)
+                        && (excludeId == null || !excludeId.equals(a.getId())));
+        if (taken) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "An animal with RFID tag '" + normalized + "' already exists. RFID tags must be unique.");
+        }
+    }
+
     private void requireNonBuyer(HttpSession session) {
         String role = auth.currentUserRole(session);
         if ("BUYER".equalsIgnoreCase(role)) {
@@ -123,6 +139,7 @@ public class LivestockController {
                     Criteria.where("species").regex(pattern),
                     Criteria.where("breed").regex(pattern),
                     Criteria.where("id_tag").regex(pattern),
+                    Criteria.where("rfid_tag").regex(pattern),
                     Criteria.where("gender").regex(pattern),
                     Criteria.where("classification").regex(pattern),
                     Criteria.where("color_markings").regex(pattern)));
@@ -290,6 +307,7 @@ public class LivestockController {
                     "Date of birth is required in YYYY-MM-DD format and cannot be in the future");
         }
         ensureIdTagAvailable(animal.getIdTag(), null);
+        ensureRfidTagAvailable(animal.getRfidTag(), null);
 
         // An admin must assign the animal to a seller (a USER account); everyone
         // else owns the records they create.
@@ -346,6 +364,8 @@ public class LivestockController {
         existing.setProductionType(animal.getProductionType());
         existing.setVaccinationStatus(animal.getVaccinationStatus());
         existing.setLocation(animal.getLocation());
+        existing.setRfidTag(animal.getRfidTag());
+        ensureRfidTagAvailable(existing.getRfidTag(), id);
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
@@ -449,6 +469,12 @@ public class LivestockController {
         try {
             livestockRepository.save(animal);
         } catch (org.springframework.dao.DuplicateKeyException e) {
+            String detail = e.getMostSpecificCause() == null ? "" : e.getMostSpecificCause().getMessage();
+            if (detail != null && detail.contains("rfid_tag_normalized_unique_idx")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "An animal with RFID tag '" + (animal.getRfidTag() == null ? "" : animal.getRfidTag().trim())
+                                + "' already exists. RFID tags must be unique.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "An animal with ID tag '" + (animal.getIdTag() == null ? "" : animal.getIdTag().trim())
                             + "' already exists. ID tags must be unique.");
@@ -568,6 +594,7 @@ public class LivestockController {
         json.put("vaccination_status", a.getVaccinationStatus());
         json.put("location", a.getLocation());
         json.put("id_tag", a.getIdTag());
+        json.put("rfid_tag", a.getRfidTag());
         json.put("notes", a.getNotes());
         json.put("color_markings", a.getColorMarkings());
         json.put("dam_id", a.getDamId());
