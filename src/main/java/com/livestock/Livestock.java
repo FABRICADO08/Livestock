@@ -45,6 +45,13 @@ public class Livestock {
 
     private String location;
 
+    @JsonProperty("rfid_tag")
+    @Field("rfid_tag")
+    private String rfidTag;
+
+    @Field("rfid_tag_normalized")
+    private String rfidTagNormalized;
+
     @JsonProperty("id_tag")
     @Field("id_tag")
     private String idTag;
@@ -226,6 +233,20 @@ public class Livestock {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public String getRfidTag() { return rfidTag; }
+
+    public void setRfidTag(String rfidTag) {
+        this.rfidTag = rfidTag == null || rfidTag.isBlank() ? null : rfidTag.trim();
+        this.rfidTagNormalized = normalizeRfidTag(rfidTag);
+    }
+
+    String getRfidTagNormalized() { return rfidTagNormalized; }
+    void setRfidTagNormalized(String value) { this.rfidTagNormalized = value; }
+
+    public static String normalizeRfidTag(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     public String getIdTag() {
