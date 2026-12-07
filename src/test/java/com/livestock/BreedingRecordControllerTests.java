@@ -158,4 +158,31 @@ class BreedingRecordControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("The selected sire must be born before the recorded event")));
     }
+
+    @Test
+    void requiresNewPregnancyConfirmationAfterANewMatingCycle() throws Exception {
+        MockHttpSession session = session("farmer@example.com", "USER");
+        when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(livestock.findById("sire-2")).thenReturn(Optional.of(animal("sire-2", "farmer@example.com", "Male")));
+        BreedingRecord oldMating = new BreedingRecord();
+        oldMating.setEventType(BreedingRecord.MATING);
+        oldMating.setEventDate(LocalDate.now().minusDays(30).toString());
+        oldMating.setSireId("sire-1");
+        BreedingRecord confirmation = new BreedingRecord();
+        confirmation.setEventType(BreedingRecord.PREGNANCY_CONFIRMATION);
+        confirmation.setEventDate(LocalDate.now().minusDays(20).toString());
+        confirmation.setSireId("sire-1");
+        BreedingRecord newMating = new BreedingRecord();
+        newMating.setEventType(BreedingRecord.MATING);
+        newMating.setEventDate(LocalDate.now().minusDays(5).toString());
+        newMating.setSireId("sire-2");
+        when(records.findByLivestockId("dam-1")).thenReturn(List.of(oldMating, confirmation, newMating));
+
+        mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"event_type\":\"BIRTH\",\"event_date\":\"" + LocalDate.now().minusDays(1)
+                                + "\",\"sire_id\":\"sire-2\",\"offspring_ids\":[\"calf-1\"]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Record pregnancy confirmation after the latest mating event before recording its outcome or birth")));
+    }
 }
