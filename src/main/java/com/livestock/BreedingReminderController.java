@@ -60,18 +60,23 @@ public class BreedingReminderController {
             catch (RuntimeException ignored) { continue; }
             long days = ChronoUnit.DAYS.between(today, expected);
             if (days > REMINDER_WINDOW_DAYS) continue;
-            boolean pregnancyEnded = all.stream().anyMatch(event ->
-                    Objects.equals(event.getLivestockId(), confirmation.getLivestockId())
-                            && (BreedingRecord.BIRTH.equals(event.getEventType())
-                                || BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType()))
-                            && event.getEventDate() != null
-                            && !event.getEventDate().isBlank()
-                            && !LocalDate.parse(event.getEventDate()).isBefore(LocalDate.parse(confirmation.getEventDate())));
+            LocalDate confirmationDate;
+            try { confirmationDate = LocalDate.parse(confirmation.getEventDate()); }
+            catch (RuntimeException ignored) { continue; }
+            boolean pregnancyEnded = all.stream().anyMatch(event -> {
+                if (!Objects.equals(event.getLivestockId(), confirmation.getLivestockId())
+                        || !(BreedingRecord.BIRTH.equals(event.getEventType())
+                            || BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType()))
+                        || event.getEventDate() == null || event.getEventDate().isBlank()) return false;
+                try { return !LocalDate.parse(event.getEventDate()).isBefore(confirmationDate); }
+                catch (RuntimeException ignored) { return false; }
+            });
             if (pregnancyEnded) continue;
             String label = (dam.getSpecies() == null ? "Animal" : dam.getSpecies())
                     + " · " + (dam.getIdTag() == null ? dam.getId() : dam.getIdTag());
             String link = "livestockId=" + dam.getId() + "&expected=" + expected;
-            notifications.notifyBreedingDue(email, label, expected.toString(), "animals?" + link);
+            String ownerEmail = dam.getCreatedByEmail() != null ? dam.getCreatedByEmail() : dam.getCreatedBy();
+            notifications.notifyBreedingDue(ownerEmail, label, expected.toString(), "animals?" + link);
             Map<String, Object> item = new HashMap<>();
             item.put("livestock_id", dam.getId());
             item.put("animal", label);
