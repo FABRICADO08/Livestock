@@ -413,6 +413,7 @@ fun BreedingRecordsDialog(
                 enabled = !saving && normalizedType in listOf("HEAT", "MATING", "PREGNANCY_CONFIRMATION", "PREGNANCY_OUTCOME", "BIRTH")
                     && eventDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
                     && (normalizedType != "PREGNANCY_CONFIRMATION" || expectedDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))
+                    && (normalizedType != "MATING" || sireId.isNotBlank())
                     && (normalizedType != "BIRTH" || offspringIds.split(',').any { it.isNotBlank() }),
                 onClick = {
                     val payload = SaveBreedingRecordRequest(
