@@ -1,12 +1,8 @@
 package com.livestock;
 
 import java.util.Date;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,11 +16,9 @@ public class NotificationSupport {
     private static final Logger log = LoggerFactory.getLogger(NotificationSupport.class);
 
     private final NotificationRepository notificationRepository;
-    private final MongoTemplate mongoTemplate;
 
-    public NotificationSupport(NotificationRepository notificationRepository, MongoTemplate mongoTemplate) {
+    public NotificationSupport(NotificationRepository notificationRepository) {
         this.notificationRepository = notificationRepository;
-        this.mongoTemplate = mongoTemplate;
     }
 
     /** Stores a notification for a single recipient; no-op on blank email. */
@@ -55,13 +49,8 @@ public class NotificationSupport {
             return;
         }
         try {
-            Pattern exactLink = Pattern.compile("^" + Pattern.quote(link == null ? "" : link) + "$");
-            boolean exists = mongoTemplate.exists(
-                    new Query(Criteria.where("recipient_email").is(recipientEmail.trim().toLowerCase())
-                            .and("type").is(Notification.TYPE_VACCINATION_DUE)
-                            .and("read_flag").is(false)
-                            .and("link").regex(exactLink)),
-                    Notification.class);
+            boolean exists = notificationRepository.existsByRecipientEmailIgnoreCaseAndTypeAndReadFalseAndLink(
+                    recipientEmail.trim(), Notification.TYPE_VACCINATION_DUE, link);
             if (exists) {
                 return;
             }
@@ -78,13 +67,8 @@ public class NotificationSupport {
     public void notifyBreedingDue(String recipientEmail, String animalSummary, String expectedDate, String link) {
         if (recipientEmail == null || recipientEmail.isBlank()) return;
         try {
-            Pattern exactLink = Pattern.compile("^" + Pattern.quote(link == null ? "" : link) + "$");
-            boolean exists = mongoTemplate.exists(
-                    new Query(Criteria.where("recipient_email").is(recipientEmail.trim().toLowerCase())
-                            .and("type").is(Notification.TYPE_BREEDING_DUE)
-                            .and("read_flag").is(false)
-                            .and("link").regex(exactLink)),
-                    Notification.class);
+            boolean exists = notificationRepository.existsByRecipientEmailIgnoreCaseAndTypeAndReadFalseAndLink(
+                    recipientEmail.trim(), Notification.TYPE_BREEDING_DUE, link);
             if (!exists) {
                 notify(recipientEmail, Notification.TYPE_BREEDING_DUE,
                         "Expected birth approaching: " + animalSummary,
