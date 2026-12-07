@@ -22,6 +22,7 @@ function renderDashboard() {
     renderHealthChart(healthy, sick, total);
     renderTrendChart(animals);
     renderVaccinationReminders();
+    loadBreedingReminders();
 }
 
 /* ---------------- Vaccination reminders ---------------- */
@@ -189,3 +190,58 @@ function renderTrendChart(animals) {
 
 /* ---------------- Animals (list) ---------------- */
 
+
+
+/* ---------------- Expected birth reminders ---------------- */
+
+let cachedBreedingDue = [];
+
+async function loadBreedingReminders() {
+    if (!currentUser || currentUser.role === 'BUYER') return;
+    try {
+        const response = await fetch('/api/livestock/breeding-due');
+        if (!response.ok) return;
+        cachedBreedingDue = await response.json();
+        renderBreedingReminders();
+    } catch (error) {
+        console.error('Error loading expected birth reminders:', error);
+    }
+}
+
+function renderBreedingReminders() {
+    const card = document.getElementById('breeding-due-card');
+    const list = document.getElementById('breeding-due-list');
+    if (!card || !list) return;
+    list.innerHTML = '';
+    if (!cachedBreedingDue.length) {
+        card.style.display = 'none';
+        return;
+    }
+    card.style.display = 'block';
+    cachedBreedingDue.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'd-flex justify-content-between align-items-center border rounded p-2 mb-2';
+        const overdue = Number(item.days_until_due) < 0;
+        const info = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'fw-semibold';
+        title.textContent = item.animal || 'Animal';
+        const sub = document.createElement('div');
+        sub.className = 'small text-muted';
+        const days = Math.abs(Number(item.days_until_due));
+        sub.textContent = `Expected birth: ${item.expected_birth_date} · ${overdue ? days + ' day(s) overdue' : 'in ' + days + ' day(s)'}`;
+        info.append(title, sub);
+        const action = document.createElement('div');
+        action.className = 'd-flex align-items-center gap-2';
+        const badge = document.createElement('span');
+        badge.className = overdue ? 'badge bg-danger' : 'badge bg-warning text-dark';
+        badge.textContent = overdue ? 'Overdue' : 'Due soon';
+        const view = document.createElement('button');
+        view.className = 'btn btn-sm btn-outline-primary';
+        view.textContent = 'View';
+        view.addEventListener('click', () => viewDetails(item.livestock_id));
+        action.append(badge, view);
+        row.append(info, action);
+        list.appendChild(row);
+    });
+}
