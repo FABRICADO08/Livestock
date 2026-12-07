@@ -20,6 +20,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -314,7 +315,7 @@ public class LivestockController {
     }
 
     @PostMapping({"", "/"})
-    public Map<String, Object> create(@RequestBody Livestock animal, HttpSession session) {
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Livestock animal, HttpSession session) {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
 
@@ -355,7 +356,7 @@ public class LivestockController {
 
         Map<String, Object> response = success("Record saved successfully", HttpStatus.CREATED.value());
         response.put("id", animal.getId());
-        return response;
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PutMapping("/{id}")
