@@ -3,8 +3,11 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import lombok.Getter;
@@ -35,5 +38,11 @@ public class WeightRecordEntity {
     @Column(name = "deleted_by_email", length = 320) private String deletedByEmail;
     @Column(name = "deleted_at") private Date deletedAt;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "change_history", columnDefinition = "jsonb", nullable = false)
-    private List<Map<String, Object>> changeHistory;
+    private List<Map<String, Object>> changeHistory = new ArrayList<>();
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
