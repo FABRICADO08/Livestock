@@ -1,12 +1,12 @@
 # Neon PostgreSQL migration plan
 
-## Current persistence baseline
+## Current implementation status
 
-The application is currently MongoDB-backed. The repository still uses Spring Data MongoDB repositories and Mongo-annotated domain models. Direct `MongoTemplate` controller/support queries have been replaced with repository calls, but `IndexInitializer` remains the final direct MongoTemplate runtime component. Changing the database provider to Neon does not automatically change the application's persistence engine.
+The Neon migration branch now contains a JPA-only Spring Boot persistence runtime. The seven application domain models are JPA entities and the seven primary repositories extend Spring Data JPA. Flyway owns the schema; Hibernate validates it. The Java application no longer contains Spring Data MongoDB, MongoTemplate, MongoRepository, Mongo annotations, GridFS, BSON ObjectId, or Mongo-specific startup code.
 
-Mongo-backed aggregates identified in the application:
+The production/default branch has not been switched or deployed yet. This branch must not be merged into production until the actual Neon environment is verified and existing data has been imported/reconciled.
 
-| Aggregate | Current model | Current repository | PostgreSQL target |
+| Aggregate | JPA model | Repository | PostgreSQL table |
 |---|---|---|---|
 | Users | `User` | `UserRepository` | `users` |
 | Livestock | `Livestock` | `LivestockRepository` | `livestock` |
@@ -15,49 +15,38 @@ Mongo-backed aggregates identified in the application:
 | Purchase requests | `PurchaseRequest` | `PurchaseRequestRepository` | `purchase_requests` |
 | Notifications | `Notification` | `NotificationRepository` | `notifications` |
 | Breeding records | `BreedingRecord` | `BreedingRecordRepository` | `breeding_records` |
+| Animal photos | `AnimalPhotoEntity` | `AnimalPhotoJpaRepository` | `animal_photos` |
 
-Mongo-specific access also exists outside repository interfaces:
-- `IndexInitializer` still normalizes existing livestock records and creates Mongo indexes with `MongoTemplate`; it is disabled under the `neon` profile.
-- Notification reminder deduplication, user display-name lookup, weight ownership checks, purchase lookups, livestock list filtering, and marketplace reads now use repository contracts rather than direct `MongoTemplate` queries.
-- Existing domain models and their primary repository interfaces are still Mongo-mapped and must be converted to JPA before the application can run on Neon.
-- Animal photo API controllers now depend on `AnimalPhotoStorage`, not GridFS. `MongoGridFsAnimalPhotoStorage` is the legacy adapter; `JpaAnimalPhotoStorage` is the PostgreSQL adapter selected under the `neon` profile. Existing GridFS files still require verified import and ID/URL reconciliation.
+The photo API uses PostgreSQL `bytea` storage. Domain IDs remain strings to preserve imported Mongo ObjectId text values. JSONB is limited to variable nested structures; date audit fields use a UTC converter to PostgreSQL `timestamptz`.
 
 ## Neon runtime configuration
 
-The application must receive a PostgreSQL JDBC URL and credentials from the deployment environment. Keep secrets out of source control.
+The application requires a PostgreSQL JDBC URL and credentials from the deployment environment. Keep secrets out of source control.
 
 Expected environment variables:
-- `NEON_JDBC_URL`: application JDBC URL in the form `jdbc:postgresql://<host>/<database>?sslmode=require`.
+- `NEON_JDBC_URL`: JDBC URL in the form `jdbc:postgresql://<host>/<database>?sslmode=require`.
 - `NEON_DATABASE_USERNAME`
 - `NEON_DATABASE_PASSWORD`
-- `NEON_DB_POOL_MAX_SIZE`, `NEON_DB_POOL_MIN_IDLE`, and `NEON_DB_CONNECTION_TIMEOUT_MS` (optional Hikari pool tuning)
-- `NEON_FLYWAY_ENABLED` (keep disabled until the runtime JPA cutover is ready)
+- `NEON_DB_POOL_MAX_SIZE`, `NEON_DB_POOL_MIN_IDLE`, and `NEON_DB_CONNECTION_TIMEOUT_MS` (optional Hikari tuning)
+- `NEON_FLYWAY_ENABLED` (defaults to true)
 
-The deployed Neon connection string may be supplied as a single `DATABASE_URL` if the hosting platform provides it, but the application configuration must normalize it to a JDBC URL and never log credentials. Prefer Neon's pooled connection endpoint for normal application traffic and its direct endpoint for schema administration/migration operations.
+Use Neon's pooled endpoint for application traffic and the direct endpoint for migration/administration where appropriate. The application does not silently fall back to a local database. A real Neon connection and deployed health check still need verification using the user's secret store.
 
-## Migration sequencing
+## Migration and verification completed in code
 
-1. Inventory every Mongo model, repository, `MongoTemplate` query, and Mongo index.
-2. Define relational tables and stable primary keys. Preserve externally visible string IDs so mobile/web clients do not need to change.
-3. Use JSONB only for genuinely variable nested structures such as livestock ownership history, photo URL lists, and weight change history; keep searchable/relational attributes as typed columns. Store photo binary content in `animal_photos` unless a separately approved object-storage target is introduced.
-4. Create versioned Flyway migrations with explicit constraints and indexes. Do not rely on Hibernate schema generation in production.
-5. Convert models/repositories and all MongoTemplate call sites together. Keep API JSON field names unchanged.
-6. Add PostgreSQL integration tests for uniqueness, filtering, ownership scoping, notification deduplication, transactions, and all existing API behavior.
-7. Build a separate Mongo-to-PostgreSQL import tool. It must be dry-run capable, idempotent, preserve IDs and timestamps, report per-table source/import/rejected counts, and stop on unexpected loss or key collisions.
-8. Back up MongoDB, import into Neon, reconcile counts and critical relationships, run smoke tests, then switch deployment environment variables.
-9. Retain the Mongo backup and documented rollback path until production verification is complete.
+1. Inventory of all seven original Mongo collections, query sites, and GridFS photo behavior.
+2. PostgreSQL schema and indexes defined in `src/main/resources/db/migration/V1__initial_postgresql_schema.sql`.
+3. JPA entities/repositories, repository-backed controller queries, JSONB mappings, timestamp conversion, and PostgreSQL photo storage implemented.
+4. Spring Data MongoDB runtime dependency, Mongo annotations, MongoTemplate/GridFS application classes, Mongo configuration, and Mongo startup index initializer removed.
+5. Flyway enabled with Hibernate `ddl-auto: validate`.
+6. PostgreSQL Testcontainers integration test verifies clean-schema Flyway migration, all seven aggregates, JSONB values, photo bytes, repository lookups, authenticated livestock HTTP access, and unauthenticated rejection.
+7. Maven tests, PostgreSQL integration tests, production container build, migration-tool tests, and CodeQL passed on the latest verified code revision.
 
-## Safety requirements
+## Mongo-to-PostgreSQL data importer
 
-- Never commit Neon URLs containing credentials, usernames, passwords, or API keys.
-- Never point production at an empty Neon database before the import is reconciled.
-- Do not drop or mutate the Mongo source during import.
-- Do not use `ddl-auto=create` or `create-drop` in production.
-- A failed migration must leave the source database untouched and provide a clear report of records that were not imported.
+A repeatable Python importer lives in `tools/migration/mongo_to_neon.py`. It is the only part of the repository that still uses PyMongo, BSON ObjectId and GridFS, because it reads the legacy source database. These dependencies are not part of the Spring Boot runtime.
 
-## Import utility (implemented; validation still required)
-
-A repeatable Python importer now lives in `tools/migration/mongo_to_neon.py`. It covers all seven collections and GridFS photo bytes, preserves source string IDs, converts BSON dates/IDs, recomputes normalized livestock tags, applies stable defaults for legacy rows, and uses non-destructive conflict handling. Existing target rows are compared field-by-field; a matching ID with different content is reported as a conflict rather than overwritten. It preflights duplicate normalized tags and missing livestock references. GridFS photos are associated with animals by matching the photo ID in each animal's existing `photo_urls` entry. Existing photo IDs are compared by metadata and bytes; unreferenced GridFS files are reported as orphans.
+The importer covers all seven collections and GridFS photo bytes. It preserves string IDs, converts BSON dates/IDs, recomputes normalized livestock tags, applies deterministic defaults for legacy rows, checks source relationships, preflights duplicate normalized tags against source and target, and compares existing records and photo bytes/metadata without overwriting conflicts. It is dry-run by default.
 
 Install the pinned dependencies:
 
@@ -65,24 +54,34 @@ Install the pinned dependencies:
 python -m pip install -r tools/migration/requirements.txt
 ```
 
-Set these variables in a secure shell or CI secret store (never commit them):
+Set these variables in a secure shell or secret store (never commit them):
 
 - `MONGO_MIGRATION_URI`: source MongoDB connection string
 - `MONGO_MIGRATION_DATABASE`: source database name
-- `NEON_DATABASE_URL`: PostgreSQL/libpq connection string for psycopg, for example `postgresql://user:password@host/db?sslmode=require` (do not prefix it with `jdbc:`)
+- `NEON_DATABASE_URL`: PostgreSQL/libpq connection string for psycopg, for example `postgresql://user:password@host/db?sslmode=require` (not a JDBC URL)
 
-The Neon schema must exist before running the importer. First run a dry-run (the default):
+The Flyway schema must exist before import. First run a dry-run:
 
 ```bash
 python tools/migration/mongo_to_neon.py
 ```
 
-Review every collection's source, inserted, already-present, conflicting-existing-ID, and reconciliation counts, plus GridFS orphan/conflict counts. Only after a verified MongoDB backup and review of the dry-run report, run:
+Review source, inserted, already-present, conflicting-ID, reconciliation, orphan-photo and photo-conflict counts. Only after a verified MongoDB backup and dry-run review, run:
 
 ```bash
 python tools/migration/mongo_to_neon.py --apply
 ```
 
-The importer never deletes from MongoDB. It does not perform production cutover. Keep the source database and GridFS intact until the application has been switched, smoke-tested, and the rollback window has passed.
+The importer never deletes from MongoDB. It does not perform production cutover.
 
-**Known gate:** the importer has been added but has not yet been executed against the user's MongoDB and Neon instances. A clean dry-run, apply report, and post-import reconciliation are still required; do not treat the import acceptance criterion as complete yet.
+## Remaining production gates
+
+- Confirm whether the Neon database is empty or whether data was migrated separately.
+- Add Neon connection values to the deployment secret store; do not paste credentials into source or chat.
+- Take and verify a MongoDB backup.
+- Run the importer dry-run, resolve duplicate tags/orphan photos/conflicting rows, apply the import, and reconcile every collection and photo.
+- Deploy the JPA branch to a non-production slot with the Neon secrets and verify connection/health, photo URLs, authorization, and core workflows.
+- Exercise rollback while the source backup is retained.
+- Only then merge/deploy to production and retire the Mongo source.
+
+No actual MongoDB or Neon instance has been contacted by this migration work. No source or target data has been modified.
