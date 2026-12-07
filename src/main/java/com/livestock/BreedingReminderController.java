@@ -66,7 +66,8 @@ public class BreedingReminderController {
             boolean pregnancyEnded = all.stream().anyMatch(event -> {
                 if (!Objects.equals(event.getLivestockId(), confirmation.getLivestockId())
                         || !(BreedingRecord.BIRTH.equals(event.getEventType())
-                            || BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType()))
+                            || (BreedingRecord.PREGNANCY_OUTCOME.equals(event.getEventType())
+                                && !"PREGNANT".equalsIgnoreCase(event.getOutcome())))
                         || event.getEventDate() == null || event.getEventDate().isBlank()) return false;
                 try { return !LocalDate.parse(event.getEventDate()).isBefore(confirmationDate); }
                 catch (RuntimeException ignored) { return false; }
