@@ -9,6 +9,7 @@ from tools.migration.mongo_to_neon import (
     normalize_email,
     stable_created_at,
     photo_id_from_url,
+    collect_photo_references,
 )
 
 
@@ -102,3 +103,22 @@ def test_email_normalization_matches_case_insensitive_unique_index():
     assert normalize_email("  Farmer@Example.com ") == "farmer@example.com"
     assert normalize_email("   ") is None
     assert normalize_email(None) is None
+
+
+
+def test_photo_references_detect_missing_gridfs_ids_and_multiple_animal_owners():
+    owners, ambiguous = collect_photo_references([
+        {"_id": "animal-1", "photo_urls": ["/api/photos/photo-1", "/api/photos/missing"]},
+        {"_id": "animal-2", "photo_urls": ["/api/photos/photo-1"]},
+        {"_id": "animal-3", "photo_urls": ["/api/photos/photo-3"]},
+    ])
+    assert owners == {"photo-1": "animal-1", "missing": "animal-1", "photo-3": "animal-3"}
+    assert ambiguous == {"photo-1"}
+
+
+def test_photo_reference_collection_ignores_empty_and_invalid_urls():
+    owners, ambiguous = collect_photo_references([
+        {"_id": "animal-1", "photo_urls": [None, "", "///"]},
+    ])
+    assert owners == {}
+    assert ambiguous == set()
