@@ -309,7 +309,10 @@ class LivestockControllerValidationTests {
 
         mockMvc.perform(get("/api/livestock/listing-1").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id", is("listing-1")));
+                .andExpect(jsonPath("$.id", is("listing-1")))
+                .andExpect(jsonPath("$.created_by_email").doesNotExist())
+                .andExpect(jsonPath("$.ownership_history").doesNotExist())
+                .andExpect(jsonPath("$.notes").doesNotExist());
     }
 
     @Test
