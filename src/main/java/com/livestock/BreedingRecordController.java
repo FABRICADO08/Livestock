@@ -214,7 +214,7 @@ public class BreedingRecordController {
         if (parent.getDateOfBirth() == null || parent.getDateOfBirth().isBlank()) return;
         LocalDate parentBirth = parseDate(parent.getDateOfBirth(), "The selected " + relation + " has an invalid date of birth");
         if (!parentBirth.isBefore(eventDate)) {
-            throw bad("The " + relation + " must be born before the recorded " + (relation.equals("dam") || relation.equals("sire") ? "event" : "event"));
+            throw bad("The selected " + relation + " must be born before the recorded event");
         }
     }
 
