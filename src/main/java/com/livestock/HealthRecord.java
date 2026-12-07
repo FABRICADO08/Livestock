@@ -27,32 +27,36 @@ public class HealthRecord {
     public static final String TYPE_CHECKUP = "Checkup";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
         @JsonProperty("livestock_id")
-    @Column(name = "livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
 
     // Vaccination, Treatment or Checkup
+    @Column(name = "type", length = 80)
     private String type;
 
     // Date the event happened, YYYY-MM-DD
     @JsonProperty("record_date")
-    @Column(name = "record_date")
+    @Column(name = "record_date", length = 32)
     private String recordDate;
 
     @JsonAlias("vet")
+    @Column(name = "vet", length = 255)
     private String vet;
 
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
 
     // Optional follow-up date (YYYY-MM-DD) used for vaccination reminders
     @JsonProperty("next_due_date")
-    @Column(name = "next_due_date")
+    @Column(name = "next_due_date", length = 32)
     private String nextDueDate;
 
     @JsonAlias("created_by_email")
-    @Column(name = "created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
 
     @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
