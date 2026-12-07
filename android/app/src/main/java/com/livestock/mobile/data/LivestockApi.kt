@@ -8,6 +8,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.PUT
 import retrofit2.http.Multipart
 import retrofit2.http.Part
+import retrofit2.http.Query
 
 interface LivestockApi {
     @POST("api/auth/google")
@@ -32,7 +33,7 @@ interface LivestockApi {
     suspend fun vaccinationsDue(): List<Map<String, Any?>>
 
     @GET("api/livestock/")
-    suspend fun livestock(): List<LivestockItem>
+    suspend fun livestock(@Query("status") status: String? = null): List<LivestockItem>
 
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
