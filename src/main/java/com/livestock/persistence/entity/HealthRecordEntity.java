@@ -10,6 +10,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "health_records")
@@ -25,6 +27,8 @@ public class HealthRecordEntity {
     @Column(name = "notes", columnDefinition = "text") private String notes;
     @Column(name = "next_due_date", length = 32) private String nextDueDate;
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at") private Date createdAt = new Date();
     @PrePersist
     void assignIdWhenMissing() {
