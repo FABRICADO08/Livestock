@@ -45,6 +45,11 @@ function setupEventListeners() {
         healthFilter.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
     }
 
+    ['species-filter', 'gender-filter', 'record-status-filter'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.addEventListener('change', () => { currentPage = 0; loadLivestock(); });
+    });
+
     const marketplaceSearch = document.getElementById('marketplace-search');
     const marketplaceSpecies = document.getElementById('marketplace-species');
     const marketplaceGender = document.getElementById('marketplace-gender');

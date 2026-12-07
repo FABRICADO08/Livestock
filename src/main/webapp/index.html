@@ -257,8 +257,11 @@
                         <div class="row g-2 mb-3">
                             <div class="col-12 col-md-8">
                                 <input type="text" id="search-input" class="form-control" placeholder="Search by species, breed, or ID tag...">
+                                <select id="species-filter" class="form-select mt-2"><option value="">All Species</option><option value="Cattle">Cattle</option><option value="Sheep">Sheep</option><option value="Goat">Goat</option><option value="Pig">Pig</option><option value="Poultry">Poultry</option></select>
+                                <select id="gender-filter" class="form-select mt-2"><option value="">All Genders</option><option value="Male">Male</option><option value="Female">Female</option></select>
                             </div>
                             <div class="col-12 col-md-4">
+                                <select id="record-status-filter" class="form-select mt-2"><option value="">Active herd</option><option value="ARCHIVED">Archived records</option></select>
                                 <select id="health-filter" class="form-select">
                                     <option value="">All Status</option>
                                     <option value="healthy">Healthy Only</option>
@@ -731,6 +734,7 @@
                     <button type="button" class="btn btn-dark" id="view-dead-btn" style="display:none">
                         <i class="bi bi-heartbreak"></i> Mark as Dead
                     </button>
+                    <button type="button" class="btn btn-outline-secondary" id="view-archive-btn" style="display:none"><i class="bi bi-archive"></i> Archive</button>
                     <button type="button" class="btn btn-warning" id="view-edit-btn">
                         <i class="bi bi-pencil"></i> Edit
                     </button>

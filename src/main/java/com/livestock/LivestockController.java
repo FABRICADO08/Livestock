@@ -65,7 +65,7 @@ public class LivestockController {
             return "ACTIVE";
         }
         String normalized = status.trim().toUpperCase();
-        if ("SOLD".equals(normalized) || "DEAD".equals(normalized)) {
+        if ("SOLD".equals(normalized) || "DEAD".equals(normalized) || "ARCHIVED".equals(normalized)) {
             return normalized;
         }
         return "ACTIVE";
@@ -107,10 +107,14 @@ public class LivestockController {
                                           @RequestParam(name = "filter", required = false) String filter,
                                           @RequestParam(name = "sort", required = false) String sort,
                                           @RequestParam(name = "status", required = false) String status,
+                                          @RequestParam(name = "species", required = false) String species,
+                                          @RequestParam(name = "breed", required = false) String breed,
+                                          @RequestParam(name = "gender", required = false) String gender,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
+        String role = auth.currentUserRole(session);
 
         Query query = new Query();
         if (q != null && !q.trim().isEmpty()) {
@@ -118,7 +122,10 @@ public class LivestockController {
             query.addCriteria(new Criteria().orOperator(
                     Criteria.where("species").regex(pattern),
                     Criteria.where("breed").regex(pattern),
-                    Criteria.where("id_tag").regex(pattern)));
+                    Criteria.where("id_tag").regex(pattern),
+                    Criteria.where("gender").regex(pattern),
+                    Criteria.where("classification").regex(pattern),
+                    Criteria.where("color_markings").regex(pattern)));
         }
         if ("healthy".equalsIgnoreCase(filter)) {
             query.addCriteria(Criteria.where("health_status").is("Healthy"));
@@ -129,7 +136,7 @@ public class LivestockController {
         // By default the list only shows live (ACTIVE) animals; Sold/Dead are
         // separated out and only returned when explicitly requested.
         String statusFilter = status == null ? "" : status.trim().toUpperCase();
-        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter)) {
+        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter) || "ARCHIVED".equals(statusFilter)) {
             query.addCriteria(Criteria.where("status").is(statusFilter));
         } else if (!"ALL".equals(statusFilter)) {
             query.addCriteria(new Criteria().orOperator(
@@ -139,7 +146,14 @@ public class LivestockController {
                     Criteria.where("status").is("")));
         }
 
+        if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
+        if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
+        if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+            String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+            all.removeIf(animal -> !ownedBy(animal, email, displayName));
+        }
         Comparator<Livestock> comparator = comparatorFor(sort);
         if (comparator != null) {
             all.sort(comparator);
@@ -169,6 +183,9 @@ public class LivestockController {
                     boolean pendingRequest = !pending.isEmpty();
                     boolean ownRequest = email != null && pending.stream().anyMatch(r ->
                             r.getBuyerEmail() != null && r.getBuyerEmail().equalsIgnoreCase(email));
+                    json.remove("ownership_history");
+                    json.remove("dam_id");
+                    json.remove("sire_id");
                     json.put("pending_request", pendingRequest);
                     json.put("pending_request_mine", ownRequest);
                     json.put("pending_buyer", pendingRequest ? pending.get(0).getBuyerName() : null);
@@ -179,9 +196,14 @@ public class LivestockController {
 
     @GetMapping("/{id}")
     public Map<String, Object> getById(@PathVariable("id") String id, HttpSession session) {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
+        String role = auth.currentUserRole(session);
+        String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        if (!"ADMIN".equalsIgnoreCase(role) && !ownedBy(animal, email, displayName)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only view your own livestock records");
+        }
         return toJson(animal);
     }
 
@@ -287,6 +309,8 @@ public class LivestockController {
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
+        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(creatorEmail)));
+        validateProfileFields(animal, creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
         animal.setCreatedAt(now);
@@ -325,6 +349,9 @@ public class LivestockController {
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
+        existing.setColorMarkings(animal.getColorMarkings());
+        existing.setDamId(blankToNull(animal.getDamId()));
+        existing.setSireId(blankToNull(animal.getSireId()));
         if (animal.getForSale() != null) {
             existing.setForSale(animal.getForSale());
         }
@@ -344,8 +371,13 @@ public class LivestockController {
             existing.setCreatedByEmail(seller.getEmail());
             existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
                     ? seller.getName() : seller.getEmail());
+            if (existing.getOwnershipHistory() == null) existing.setOwnershipHistory(new java.util.ArrayList<>());
+            if (existing.getOwnershipHistory().isEmpty() || !existing.getOwnershipHistory().get(existing.getOwnershipHistory().size() - 1).equalsIgnoreCase(seller.getEmail())) {
+                existing.getOwnershipHistory().add(seller.getEmail());
+            }
         }
 
+        validateProfileFields(existing, existing.getCreatedByEmail());
         existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
@@ -366,9 +398,9 @@ public class LivestockController {
         String normalized = requested == null ? "" : requested.trim().toUpperCase();
         // Only allow marking a live animal as dead or undoing that (back to
         // active); SOLD stays managed by the purchase flow.
-        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized)) {
+        if (!"DEAD".equals(normalized) && !"ACTIVE".equals(normalized) && !"ARCHIVED".equals(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Status must be DEAD or ACTIVE");
+                    "Status must be ACTIVE, DEAD or ARCHIVED");
         }
         if ("SOLD".equals(statusOrDefault(existing))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -450,12 +482,18 @@ public class LivestockController {
         }
         Livestock existing = found.get();
         String role = auth.currentUserRole(session);
-        String ownerEmail = existing.getCreatedByEmail() != null ? existing.getCreatedByEmail() : existing.getCreatedBy();
-        if (!"ADMIN".equalsIgnoreCase(role)
-                && (ownerEmail == null || !email.equalsIgnoreCase(ownerEmail))) {
+        String displayName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        if (!"ADMIN".equalsIgnoreCase(role) && !ownedBy(existing, email, displayName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only modify your own records");
         }
         return existing;
+    }
+
+    private boolean ownedBy(Livestock animal, String email, String displayName) {
+        if (animal.getCreatedByEmail() != null && animal.getCreatedByEmail().equalsIgnoreCase(email)) return true;
+        String createdBy = animal.getCreatedBy();
+        return createdBy != null && (createdBy.equalsIgnoreCase(email)
+                || (displayName != null && createdBy.equalsIgnoreCase(displayName)));
     }
 
     private Comparator<Livestock> comparatorFor(String sort) {
@@ -488,6 +526,27 @@ public class LivestockController {
         return Math.round(value * 100.0) / 100.0;
     }
 
+    private String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+
+    private void validateProfileFields(Livestock animal, String ownerEmail) {
+        if (animal.getColorMarkings() != null && animal.getColorMarkings().length() > 160) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Colour/markings must be 160 characters or fewer");
+        }
+        for (String parentId : List.of(animal.getDamId() == null ? "" : animal.getDamId(), animal.getSireId() == null ? "" : animal.getSireId())) {
+            if (parentId.isBlank()) continue;
+            if (parentId.equals(animal.getId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own parent");
+            Livestock parent = livestockRepository.findById(parentId).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "A linked parent animal was not found"));
+            String parentOwner = parent.getCreatedByEmail() != null ? parent.getCreatedByEmail() : parent.getCreatedBy();
+            if (ownerEmail != null && (parentOwner == null || !ownerEmail.equalsIgnoreCase(parentOwner))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Linked parents must belong to the same owner");
+            }
+        }
+        if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and sire must be different animals");
+        }
+    }
+
     private Map<String, Object> success(String message, int status) {
         return ApiResponseSupport.success(message, status);
     }
@@ -510,6 +569,10 @@ public class LivestockController {
         json.put("location", a.getLocation());
         json.put("id_tag", a.getIdTag());
         json.put("notes", a.getNotes());
+        json.put("color_markings", a.getColorMarkings());
+        json.put("dam_id", a.getDamId());
+        json.put("sire_id", a.getSireId());
+        json.put("ownership_history", a.getOwnershipHistory() == null ? List.of() : a.getOwnershipHistory());
         json.put("created_by", a.getCreatedBy());
         json.put("updated_by", a.getUpdatedBy());
         json.put("created_by_email", a.getCreatedByEmail());

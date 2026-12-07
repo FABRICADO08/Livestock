@@ -187,6 +187,7 @@ class LivestockControllerValidationTests {
         existing.setId("abc123");
         existing.setSpecies("Cattle");
         existing.setBreed("Angus");
+        existing.setCreatedByEmail("user@example.com");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
@@ -194,6 +195,34 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.id", is("abc123")))
                 .andExpect(jsonPath("$.species", is("Cattle")))
                 .andExpect(jsonPath("$.breed", is("Angus")));
+    }
+
+    @Test
+    void getByIdRejectsAnotherOwnersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("other-animal");
+        existing.setCreatedByEmail("different@example.com");
+        when(livestockRepository.findById("other-animal")).thenReturn(Optional.of(existing));
+
+        mockMvc.perform(get("/api/livestock/other-animal").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", is("You can only view your own livestock records")));
+    }
+
+    @Test
+    void createRejectsParentOwnedByAnotherUser() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock parent = new Livestock();
+        parent.setId("parent-animal");
+        parent.setCreatedByEmail("different@example.com");
+        when(livestockRepository.findById("parent-animal")).thenReturn(Optional.of(parent));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2022-01-01\",\"dam_id\":\"parent-animal\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error", is("Linked parents must belong to the same owner")));
     }
 
     @Test
@@ -288,6 +317,7 @@ class LivestockControllerValidationTests {
         existing.setId("abc123");
         existing.setSpecies("Cattle");
         existing.setStatus("SOLD");
+        existing.setCreatedByEmail("user@example.com");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
