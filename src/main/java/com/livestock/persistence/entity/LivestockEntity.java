@@ -3,9 +3,12 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import lombok.Getter;
@@ -37,7 +40,7 @@ public class LivestockEntity {
     @Column(name = "dam_id", length = 64) private String damId;
     @Column(name = "sire_id", length = 64) private String sireId;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "ownership_history", columnDefinition = "jsonb", nullable = false)
-    private List<Map<String, Object>> ownershipHistory;
+    private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
     @Column(name = "rfid_tag", length = 100) private String rfidTag;
     @Column(name = "rfid_tag_normalized", length = 100) private String rfidTagNormalized;
     @Column(name = "id_tag", length = 120) private String idTag;
@@ -54,5 +57,11 @@ public class LivestockEntity {
     @Column(name = "price", precision = 14, scale = 2) private BigDecimal price;
     @Column(name = "status", nullable = false, length = 32) private String status = "ACTIVE";
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "photo_urls", columnDefinition = "jsonb", nullable = false)
-    private List<String> photoUrls;
+    private List<String> photoUrls = new ArrayList<>();
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
