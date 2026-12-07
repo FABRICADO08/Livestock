@@ -95,6 +95,43 @@ public class LivestockController {
         }
     }
 
+    private void ensureRfidTagAvailable(String rfidTag, String excludeId) {
+        if (rfidTag == null || rfidTag.isBlank()) return;
+        String normalized = rfidTag.trim();
+        boolean taken = livestockRepository.findAll().stream()
+                .anyMatch(a -> a.getRfidTag() != null
+                        && a.getRfidTag().trim().equalsIgnoreCase(normalized)
+                        && (excludeId == null || !excludeId.equals(a.getId())));
+        if (taken) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "An animal with RFID tag '" + normalized + "' already exists.");
+    }
+
+    private void validateAnimalRelationships(Livestock animal, String currentId) {
+        if (animal.getDamId() != null && !animal.getDamId().isBlank()) {
+            if (animal.getDamId().equals(currentId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own dam.");
+            }
+            Livestock dam = livestockRepository.findById(animal.getDamId()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected dam was not found."));
+            if (dam.getGender() != null && !"Female".equalsIgnoreCase(dam.getGender())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The selected dam must be female.");
+            }
+        }
+        if (animal.getSireId() != null && !animal.getSireId().isBlank()) {
+            if (animal.getSireId().equals(currentId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own sire.");
+            }
+            Livestock sire = livestockRepository.findById(animal.getSireId()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected sire was not found."));
+            if (sire.getGender() != null && !"Male".equalsIgnoreCase(sire.getGender())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The selected sire must be male.");
+            }
+        }
+        if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and sire must be different animals.");
+        }
+    }
+
     private void requireNonBuyer(HttpSession session) {
         String role = auth.currentUserRole(session);
         if ("BUYER".equalsIgnoreCase(role)) {
@@ -107,6 +144,9 @@ public class LivestockController {
                                           @RequestParam(name = "filter", required = false) String filter,
                                           @RequestParam(name = "sort", required = false) String sort,
                                           @RequestParam(name = "status", required = false) String status,
+                                          @RequestParam(name = "species", required = false) String species,
+                                          @RequestParam(name = "breed", required = false) String breed,
+                                          @RequestParam(name = "gender", required = false) String gender,
                                           @RequestParam(name = "page", defaultValue = "0") int page,
                                           @RequestParam(name = "limit", defaultValue = "50") int limit,
                                           HttpSession session) {
@@ -118,8 +158,15 @@ public class LivestockController {
             query.addCriteria(new Criteria().orOperator(
                     Criteria.where("species").regex(pattern),
                     Criteria.where("breed").regex(pattern),
-                    Criteria.where("id_tag").regex(pattern)));
+                    Criteria.where("id_tag").regex(pattern),
+                    Criteria.where("rfid_tag").regex(pattern),
+                    Criteria.where("colour").regex(pattern),
+                    Criteria.where("markings").regex(pattern)));
         }
+        if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
+        if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
+        if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
+
         if ("healthy".equalsIgnoreCase(filter)) {
             query.addCriteria(Criteria.where("health_status").is("Healthy"));
         } else if ("sick".equalsIgnoreCase(filter)) {
@@ -268,6 +315,8 @@ public class LivestockController {
                     "Date of birth is required in YYYY-MM-DD format and cannot be in the future");
         }
         ensureIdTagAvailable(animal.getIdTag(), null);
+        ensureRfidTagAvailable(animal.getRfidTag(), null);
+        validateAnimalRelationships(animal, null);
 
         // An admin must assign the animal to a seller (a USER account); everyone
         // else owns the records they create.
@@ -289,6 +338,12 @@ public class LivestockController {
         animal.setCreatedByEmail(creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
+        Map<String, Object> initialOwner = new LinkedHashMap<>();
+        initialOwner.put("owner_name", creatorName);
+        initialOwner.put("owner_email", creatorEmail);
+        initialOwner.put("started_at", now);
+        initialOwner.put("reason", "Animal registered");
+        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(initialOwner)));
         animal.setCreatedAt(now);
         animal.setUpdatedAt(now);
         saveHandlingDuplicateIdTag(animal);
@@ -312,6 +367,13 @@ public class LivestockController {
 
         existing.setSpecies(animal.getSpecies());
         existing.setBreed(animal.getBreed());
+        existing.setRfidTag(animal.getRfidTag());
+        existing.setColour(animal.getColour());
+        existing.setMarkings(animal.getMarkings());
+        existing.setDamId(animal.getDamId());
+        existing.setSireId(animal.getSireId());
+        ensureRfidTagAvailable(animal.getRfidTag(), id);
+        validateAnimalRelationships(animal, id);
         existing.setAge(computedAge);
         existing.setWeight(animal.getWeight());
         existing.setHealthStatus(animal.getHealthStatus());
@@ -341,9 +403,23 @@ public class LivestockController {
         if ("ADMIN".equalsIgnoreCase(auth.currentUserRole(session))
                 && animal.getOwnerEmail() != null && !animal.getOwnerEmail().isBlank()) {
             User seller = requireSeller(animal.getOwnerEmail());
-            existing.setCreatedByEmail(seller.getEmail());
-            existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
-                    ? seller.getName() : seller.getEmail());
+            String previousEmail = existing.getCreatedByEmail();
+            String previousName = existing.getCreatedBy();
+            if (previousEmail == null || !previousEmail.equalsIgnoreCase(seller.getEmail())) {
+                Map<String, Object> transfer = new LinkedHashMap<>();
+                transfer.put("owner_name", seller.getName() != null && !seller.getName().isBlank() ? seller.getName() : seller.getEmail());
+                transfer.put("owner_email", seller.getEmail());
+                transfer.put("previous_owner_name", previousName);
+                transfer.put("previous_owner_email", previousEmail);
+                transfer.put("started_at", new Date());
+                transfer.put("reason", "Ownership reassigned by administrator");
+                List<Map<String, Object>> history = new java.util.ArrayList<>(existing.getOwnershipHistory());
+                history.add(transfer);
+                existing.setOwnershipHistory(history);
+                existing.setCreatedByEmail(seller.getEmail());
+                existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
+                        ? seller.getName() : seller.getEmail());
+            }
         }
 
         existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
@@ -497,6 +573,12 @@ public class LivestockController {
         json.put("id", a.getId());
         json.put("species", a.getSpecies());
         json.put("breed", a.getBreed());
+        json.put("rfid_tag", a.getRfidTag());
+        json.put("colour", a.getColour());
+        json.put("markings", a.getMarkings());
+        json.put("dam_id", a.getDamId());
+        json.put("sire_id", a.getSireId());
+        json.put("ownership_history", a.getOwnershipHistory() == null ? List.of() : a.getOwnershipHistory());
         json.put("age", a.getAge());
         json.put("weight", a.getWeight());
         json.put("health_status", a.getHealthStatus());
