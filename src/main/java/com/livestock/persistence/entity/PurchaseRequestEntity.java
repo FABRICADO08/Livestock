@@ -11,6 +11,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "purchase_requests")
@@ -29,7 +31,11 @@ public class PurchaseRequestEntity {
     @Column(name = "buyer_name") private String buyerName;
     @Column(name = "price", precision = 14, scale = 2) private BigDecimal price;
     @Column(name = "status", nullable = false, length = 32) private String status = "PENDING";
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at") private Date createdAt;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "resolved_at") private Date resolvedAt;
     @Column(name = "resolved_by") private String resolvedBy;
     @PrePersist
