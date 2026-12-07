@@ -54,6 +54,7 @@ class NeonPostgresPersistenceIntegrationTests {
         registry.add("NEON_DATABASE_PASSWORD", POSTGRES::getPassword);
         registry.add("NEON_FLYWAY_ENABLED", () -> "true");
         registry.add("spring.flyway.enabled", () -> "true");
+        registry.add("management.endpoint.health.show-details", () -> "always");
     }
 
     @Autowired MockMvc mockMvc;
