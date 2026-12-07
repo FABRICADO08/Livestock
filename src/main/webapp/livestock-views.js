@@ -506,3 +506,20 @@ async function deleteHealthRecord(livestockId, recordId) {
 
 /* ---------------- In-app notifications ---------------- */
 
+
+async function loadArchivedAnimals() {
+    const body = document.getElementById('archived-table-body');
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading archived animals…</td></tr>';
+    try {
+        const response = await fetch('/api/livestock/?status=ARCHIVED&page=0&limit=100');
+        if (!response.ok) throw new Error('Could not load archived animals');
+        const animals = await response.json();
+        renderStatusList('archived-table-body',
+            currentUser && currentUser.role === 'ADMIN' ? animals : animals.filter(isOwnAnimal),
+            false);
+    } catch (error) {
+        body.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Could not load archived animals.</td></tr>';
+        showAlert(error.message, 'danger');
+    }
+}
