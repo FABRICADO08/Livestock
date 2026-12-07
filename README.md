@@ -63,14 +63,7 @@ On Render, set `MONGO_URI` and reference it in your properties so Spring uses it
 spring.data.mongodb.uri=${MONGO_URI}
 ```
 
-Optional local fallback file at repository root (`local.properties`):
-
-```properties
-spring.data.mongodb.uri=${MONGO_URI}
-MONGO_URI=mongodb://localhost:27017/livestock
-GOOGLE_CLIENT_ID=your_google_oauth_client_id
-ADMIN_EMAILS=admin1@gmail.com,admin2@gmail.com
-```
+Do not commit local configuration files. The application reads secrets from environment variables only. Keep `local.properties`, `.env` files and credential exports out of Git; if a credential was ever committed, rotate it because removing the file does not remove it from Git history.
 
 The MongoDB connection itself is configured in `src/main/resources/application.yml`:
 
@@ -155,3 +148,37 @@ Set these environment variables in the Render dashboard:
 - `GET /actuator/health` – liveness/readiness probe (no authentication required)
 
 Record IDs are MongoDB ObjectId strings.
+
+
+## Android application
+
+A native Android client is maintained under `android/` and uses the same Spring Boot API and MongoDB-backed data as the web application.
+
+### Build the Android app
+
+- Android Studio with Android SDK 36, or Gradle 8.13+
+- JDK 17 for the Android build
+- Configure the Gradle project property `GOOGLE_WEB_CLIENT_ID` with the same Google OAuth **Web application client ID** configured as the backend's `GOOGLE_CLIENT_ID`.
+- Configure an Android OAuth client in Google Cloud for package `com.livestock.mobile` and the signing certificate SHA-1 used by your build.
+
+From the repository root:
+
+```bash
+gradle -p android :app:assembleDebug
+```
+
+For local development, place the Google web client ID in your user-level Gradle properties or pass it as `-PGOOGLE_WEB_CLIENT_ID=...`; do not commit it. The Android CI workflow builds the APK on changes under `android/`.
+
+The Android client authenticates with Google Credential Manager and uses the existing API session cookie. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment.
+
+### Production security configuration
+
+Configure these values in the deployment secret/environment settings:
+
+- `MONGO_URI` – rotated MongoDB connection string; use a database user with least-privilege access
+- `GOOGLE_CLIENT_ID` – Google OAuth web client ID
+- `ADMIN_EMAILS` – comma-separated administrator allowlist
+- `CORS_ALLOWED_ORIGINS` – exact comma-separated HTTPS origins permitted to make credentialed browser API requests
+- `SESSION_COOKIE_SECURE=true` – keep secure cookies enabled behind HTTPS; set false only for local HTTP development
+
+The app no longer reads secrets from a repository-root `local.properties` file.
