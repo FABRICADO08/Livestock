@@ -153,6 +153,10 @@ public class LivestockController {
             if (dam.getGender() != null && !"Female".equalsIgnoreCase(dam.getGender())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The selected dam must be female.");
             }
+            if (animal.getSpecies() != null && dam.getSpecies() != null
+                    && !animal.getSpecies().equalsIgnoreCase(dam.getSpecies())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam and offspring must be the same species.");
+            }
         }
         if (animal.getSireId() != null && !animal.getSireId().isBlank()) {
             if (animal.getSireId().equals(currentId)) {
@@ -163,6 +167,10 @@ public class LivestockController {
                     new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected sire was not found."));
             if (sire.getGender() != null && !"Male".equalsIgnoreCase(sire.getGender())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The selected sire must be male.");
+            }
+            if (animal.getSpecies() != null && sire.getSpecies() != null
+                    && !animal.getSpecies().equalsIgnoreCase(sire.getSpecies())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sire and offspring must be the same species.");
             }
         }
         if (animal.getDamId() != null && animal.getDamId().equals(animal.getSireId())) {
@@ -270,7 +278,13 @@ public class LivestockController {
         auth.requireEmail(session);
         Livestock animal = livestockRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Record not found"));
-        return toJson(animal);
+        Map<String, Object> json = toJson(animal);
+        json.put("offspring_ids", livestockRepository.findAll().stream()
+                .filter(child -> child.getId() != null && !child.getId().equals(animal.getId()))
+                .filter(child -> id.equals(child.getDamId()) || id.equals(child.getSireId()))
+                .map(Livestock::getId)
+                .toList());
+        return json;
     }
 
     // Vaccination records due within 30 days (or overdue) for the animals the
