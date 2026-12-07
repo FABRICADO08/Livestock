@@ -83,7 +83,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")))
                 .andExpect(jsonPath("$.message", is("Record saved successfully")))
                 .andExpect(jsonPath("$.id", is("abc123")));
@@ -176,7 +176,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")));
     }
 
@@ -481,7 +481,7 @@ class LivestockControllerValidationTests {
         String validBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"RFID-002\"}";
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(validBody))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code", is(201)));
         ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
         verify(livestockRepository).save(captor.capture());
