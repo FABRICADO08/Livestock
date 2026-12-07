@@ -34,6 +34,15 @@ interface LivestockApi {
     @GET("api/livestock/")
     suspend fun livestock(): List<LivestockItem>
 
+    @GET("api/livestock/?status=ALL&include_archived=true&page=0&limit=1000")
+    suspend fun allLivestockIncludingArchived(): List<LivestockItem>
+
+    @PUT("api/livestock/{id}/archive")
+    suspend fun archiveLivestock(@Path("id") id: String): Map<String, Any?>
+
+    @PUT("api/livestock/{id}/restore")
+    suspend fun restoreLivestock(@Path("id") id: String): Map<String, Any?>
+
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
 
