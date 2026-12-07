@@ -575,7 +575,15 @@ private fun LivestockApp() {
     weightAnimal?.let { selected ->
         WeightHistoryDialog(
             animal = selected,
-            onDismiss = { weightAnimal = null },
+            onDismiss = {
+                weightAnimal = null
+                scope.launch {
+                    runCatching {
+                        animals = ApiClient.api.livestock()
+                        allAnimals = ApiClient.api.livestockByStatus("ALL")
+                    }.onFailure { error = it.message ?: "Could not refresh livestock weights." }
+                }
+            },
             onError = { error = it }
         )
     }
