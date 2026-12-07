@@ -104,7 +104,7 @@ fun AnimalEditorDialog(
                 OutlinedTextField(markings, { markings = it }, label = { Text("Distinctive markings") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(damId, { damId = it }, label = { Text("Dam (mother) record ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire (father) record ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Text("Parent links are optional. Enter the existing animal record ID; the server validates sex and relationship.", style = MaterialTheme.typography.bodySmall)
+                Text("Parent links are optional. Use the Record ID shown on the animal card; the server validates sex and species.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
