@@ -222,6 +222,38 @@ private fun LivestockApp() {
                                         }
                                     }
                                 }
+                                if (tab == 1 && user?.role != "BUYER") {
+                                    TextField(
+                                        value = livestockQuery,
+                                        onValueChange = { livestockQuery = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        label = { Text("Search tag, RFID, species, breed or markings") },
+                                        singleLine = true
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Cattle", "Sheep").forEach { species ->
+                                            OutlinedButton(onClick = { livestockSpecies = species }) {
+                                                Text(if (livestockSpecies == species) "✓ $species" else species)
+                                            }
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("All", "Male", "Female").forEach { gender ->
+                                            OutlinedButton(onClick = { livestockGender = gender }) {
+                                                Text(if (livestockGender == gender) "✓ $gender" else gender)
+                                            }
+                                        }
+                                    }
+                                    if (!showArchived) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            listOf("ACTIVE", "SOLD", "DEAD", "ALL").forEach { status ->
+                                                OutlinedButton(onClick = { livestockStatus = status }) {
+                                                    Text(if (livestockStatus == status) "✓ $status" else status)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 val visibleAnimals = if (tab == 2) {
                                     animals.filter { animal ->
                                         val query = marketplaceQuery.trim()
@@ -237,38 +269,16 @@ private fun LivestockApp() {
                                             else -> filtered
                                         }
                                     }
+                                } else if (tab == 1) {
+                                    animals.filter { animal ->
+                                        val query = livestockQuery.trim()
+                                        val matchesQuery = query.isBlank() || listOfNotNull(animal.species, animal.breed, animal.id_tag, animal.rfid_tag, animal.colour, animal.markings, animal.location)
+                                            .any { it.contains(query, ignoreCase = true) }
+                                        val matchesSpecies = livestockSpecies == "All" || animal.species.equals(livestockSpecies, ignoreCase = true)
+                                        val matchesGender = livestockGender == "All" || animal.gender.equals(livestockGender, ignoreCase = true)
+                                        matchesQuery && matchesSpecies && matchesGender
+                                    }
                                 } else animals
-                                if (tab == 2) {
-                                    TextField(
-                                        value = marketplaceQuery,
-                                        onValueChange = { marketplaceQuery = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Search species, breed, tag or location") },
-                                        singleLine = true
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf("All", "Male", "Female").forEach { gender ->
-                                            OutlinedButton(onClick = { marketplaceGender = gender }) {
-                                                Text(if (marketplaceGender == gender) "✓ $gender" else gender)
-                                            }
-                                        }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        listOf(
-                                            listOf("Newest", "Oldest"),
-                                            listOf("Price: low to high", "Price: high to low")
-                                        ).forEach { sortRow ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                sortRow.forEach { sort ->
-                                                    OutlinedButton(onClick = { marketplaceSort = sort }) {
-                                                        Text(if (marketplaceSort == sort) "• $sort" else sort)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Text("${visibleAnimals.size} matching animals", style = MaterialTheme.typography.bodySmall)
-                                }
                                 if (visibleAnimals.isEmpty()) {
                                     Text(if (tab == 2) "No animals match these filters." else "No livestock records yet.")
                                 }
