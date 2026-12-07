@@ -59,6 +59,7 @@ private fun LivestockApp() {
     var showAnimalEditor by remember { mutableStateOf(false) }
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
 
     suspend fun loadTab() {
         when (tab) {
@@ -183,6 +184,7 @@ private fun LivestockApp() {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
+                                                        Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         Button(onClick = {
                                                             scope.launch {
                                                                 runCatching { ApiClient.api.deleteLivestock(animal.id) }
@@ -329,6 +331,13 @@ private fun LivestockApp() {
         HealthRecordsDialog(
             animal = selected,
             onDismiss = { healthAnimal = null },
+            onError = { error = it }
+        )
+    }
+    photoAnimal?.let { selected ->
+        PhotoManagerDialog(
+            animal = selected,
+            onDismiss = { photoAnimal = null },
             onError = { error = it }
         )
     }
