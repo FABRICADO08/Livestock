@@ -6,7 +6,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
@@ -15,7 +14,6 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * change history; normal list responses exclude soft-deleted measurements.
  */
 @Document(collection = "weight_records")
-@CompoundIndex(name = "weight_livestock_measured_idx", def = "{'livestock_id': 1, 'measured_at': 1}")
 public class WeightRecord {
 
     @Id
