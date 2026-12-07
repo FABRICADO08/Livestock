@@ -3,8 +3,10 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.util.Date;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -22,5 +24,11 @@ public class NotificationEntity {
     @Column(name = "message", columnDefinition = "text") private String message;
     @Column(name = "link", columnDefinition = "text") private String link;
     @Column(name = "read_flag", nullable = false) private boolean read;
-    @Column(name = "created_at", nullable = false) private Date createdAt;
+    @Column(name = "created_at", nullable = false) private Date createdAt = new Date();
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
