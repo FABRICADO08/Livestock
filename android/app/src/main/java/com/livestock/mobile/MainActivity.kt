@@ -56,6 +56,9 @@ private fun LivestockApp() {
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showAnimalEditor by remember { mutableStateOf(false) }
+    var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
 
     suspend fun loadTab() {
         when (tab) {
@@ -164,6 +167,9 @@ private fun LivestockApp() {
                             1, 2 -> {
                                 Text(if (tab == 1) "My livestock" else "Marketplace", style = MaterialTheme.typography.titleLarge)
                                 if (loading) CircularProgressIndicator()
+                                if (tab == 1 && user?.role != "BUYER") {
+                                    Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
+                                }
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(animals) { animal ->
                                         Card(Modifier.fillMaxWidth()) {
@@ -173,6 +179,19 @@ private fun LivestockApp() {
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text(it) }
+                                                if (tab == 1 && user?.role != "BUYER") {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
+                                                        Button(onClick = { healthAnimal = animal }) { Text("Health records") }
+                                                        Button(onClick = {
+                                                            scope.launch {
+                                                                runCatching { ApiClient.api.deleteLivestock(animal.id) }
+                                                                    .onSuccess { animals = ApiClient.api.livestock(); error = "Animal deleted." }
+                                                                    .onFailure { error = it.message ?: "Could not delete animal." }
+                                                            }
+                                                        }) { Text("Delete") }
+                                                    }
+                                                }
                                                 if (tab == 2 && user?.role == "BUYER") {
                                                     Spacer(Modifier.height(8.dp))
                                                     Button(onClick = {
@@ -288,5 +307,29 @@ private fun LivestockApp() {
                 }
             }
         }
+    }
+
+    if (showAnimalEditor) {
+        AnimalEditorDialog(
+            animal = editingAnimal,
+            onDismiss = { showAnimalEditor = false; editingAnimal = null },
+            onSaved = {
+                showAnimalEditor = false
+                editingAnimal = null
+                scope.launch {
+                    runCatching { animals = ApiClient.api.livestock(); stats = ApiClient.api.stats() }
+                        .onFailure { error = it.message ?: "Saved, but refresh failed." }
+                }
+                error = "Animal saved successfully."
+            },
+            onError = { error = it }
+        )
+    }
+    healthAnimal?.let { selected ->
+        HealthRecordsDialog(
+            animal = selected,
+            onDismiss = { healthAnimal = null },
+            onError = { error = it }
+        )
     }
 }
