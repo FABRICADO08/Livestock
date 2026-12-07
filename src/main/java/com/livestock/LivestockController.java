@@ -150,9 +150,7 @@ public class LivestockController {
         if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
         if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
         if (!"ADMIN".equalsIgnoreCase(role)) {
-            query.addCriteria(new Criteria().orOperator(
-                    Criteria.where("created_by_email").is(email),
-                    Criteria.where("created_by").is(email)));
+            query.addCriteria(Criteria.where("created_by_email").is(email));
         }
 
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
