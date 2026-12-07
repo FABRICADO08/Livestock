@@ -1,8 +1,6 @@
 package com.livestock;
 
-import java.io.FileInputStream;
 import java.util.Optional;
-import java.util.Properties;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -10,9 +8,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Shared helpers for session-based authentication and configuration lookup.
- * Configuration values are resolved from environment variables first, then
- * from the optional local.properties file at the application root.
+ * Shared helpers for session-based authentication and environment configuration.
+ * Secrets must be supplied by the deployment environment or secret manager.
  */
 @Component
 public class AuthSupport {
@@ -25,22 +22,7 @@ public class AuthSupport {
 
     public String getConfigValue(String key) {
         String value = System.getenv(key);
-        if (value != null && !value.isBlank()) {
-            return value;
-        }
-
-        Properties props = new Properties();
-        try (FileInputStream fis = new FileInputStream("local.properties")) {
-            props.load(fis);
-            value = props.getProperty(key);
-            if (value != null && !value.trim().isEmpty()) {
-                return value.trim();
-            }
-        } catch (Exception e) {
-            // Ignore: local.properties is optional
-        }
-
-        return null;
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public String currentUserEmail(HttpSession session) {
@@ -66,9 +48,6 @@ public class AuthSupport {
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
-        // Resolve the role from the database rather than trusting the session
-        // attribute, so role changes (or a stale session) do not lock admins
-        // out of the sellers list.
         String role = resolveRole(email, currentUserRole(session));
         session.setAttribute("userRole", role);
         if (!"ADMIN".equalsIgnoreCase(role)) {
