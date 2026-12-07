@@ -112,6 +112,10 @@ fun AnimalEditorDialog(
                 OutlinedTextField(location, { location = it }, label = { Text("Location") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (offspringIds.isNotEmpty()) {
+                    Text("Offspring record IDs", style = MaterialTheme.typography.titleMedium)
+                    offspringIds.forEach { Text(it) }
+                }
                 if (animal != null && animal.ownership_history.isNotEmpty()) {
                     Text("Ownership history", style = MaterialTheme.typography.titleMedium)
                     animal.ownership_history.forEach { event ->
