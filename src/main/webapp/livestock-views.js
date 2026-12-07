@@ -79,6 +79,7 @@ function displayLivestock(animals) {
 
         row.innerHTML = `
             <td data-label="ID Tag">${animal.id_tag || animal.id}</td>
+            <td data-label="RFID">${animal.rfid_tag || '—'}</td>
             <td data-label="Species"><strong>${animal.species}</strong></td>
             <td data-label="Breed">${animal.breed}</td>
             <td data-label="Age">${displayAge !== null ? displayAge : (animal.age ?? 'N/A')}</td>
@@ -285,6 +286,7 @@ async function viewDetails(id) {
                 <p><strong>Sire (Father) ID:</strong> ${animal.sire_id || 'N/A'}</p>
                 <p><strong>Offspring IDs:</strong> ${(animal.offspring_ids || []).join(', ') || 'None linked'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${escapeProfileText(animal.rfid_tag || 'N/A')}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
             </div>
