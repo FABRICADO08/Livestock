@@ -531,6 +531,7 @@ public class LivestockController {
         requireNonBuyer(session);
         Livestock existing = requireOwnedRecord(id, session, email);
         existing.setArchived(true);
+        existing.setArchivedAt(new Date());
         existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
@@ -544,6 +545,7 @@ public class LivestockController {
         requireNonBuyer(session);
         Livestock existing = requireOwnedRecord(id, session, email);
         existing.setArchived(false);
+        existing.setRestoredAt(new Date());
         existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
@@ -697,6 +699,8 @@ public class LivestockController {
         json.put("price", a.getPrice());
         json.put("status", statusOrDefault(a));
         json.put("archived", a.isArchived());
+        json.put("archived_at", a.getArchivedAt());
+        json.put("restored_at", a.getRestoredAt());
         json.put("photo_urls", a.getPhotoUrls() == null ? List.of() : a.getPhotoUrls());
         return json;
     }
