@@ -393,7 +393,7 @@ fun BreedingRecordsDialog(
                 OutlinedTextField(eventType, { eventType = it.uppercase() }, label = { Text("Type: HEAT, MATING, PREGNANCY_CONFIRMATION, PREGNANCY_OUTCOME, BIRTH") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(eventDate, { eventDate = it }, label = { Text("Event date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (normalizedType in listOf("MATING", "PREGNANCY_CONFIRMATION", "BIRTH")) {
-                    OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire animal ID (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire animal ID *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
                 if (normalizedType == "PREGNANCY_CONFIRMATION") {
                     OutlinedTextField(expectedDate, { expectedDate = it }, label = { Text("Expected birth date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
