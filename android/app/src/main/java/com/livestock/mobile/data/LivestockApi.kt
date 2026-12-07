@@ -3,6 +3,8 @@ package com.livestock.mobile.data
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.DELETE
 import retrofit2.http.PUT
 
 interface LivestockApi {
@@ -23,6 +25,24 @@ interface LivestockApi {
 
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
+
+    @POST("api/livestock/")
+    suspend fun createLivestock(@Body body: SaveLivestockRequest): Map<String, Any?>
+
+    @PUT("api/livestock/{id}")
+    suspend fun updateLivestock(@Path("id") id: String, @Body body: SaveLivestockRequest): Map<String, Any?>
+
+    @DELETE("api/livestock/{id}")
+    suspend fun deleteLivestock(@Path("id") id: String): Map<String, Any?>
+
+    @GET("api/livestock/{id}/health-records/")
+    suspend fun healthRecords(@Path("id") id: String): List<HealthRecordItem>
+
+    @POST("api/livestock/{id}/health-records/")
+    suspend fun createHealthRecord(@Path("id") id: String, @Body body: SaveHealthRecordRequest): Map<String, Any?>
+
+    @DELETE("api/livestock/{id}/health-records/{recordId}")
+    suspend fun deleteHealthRecord(@Path("id") id: String, @Path("recordId") recordId: String): Map<String, Any?>
 
     @POST("api/purchases")
     suspend fun requestPurchase(@Body body: CreatePurchaseRequest): Map<String, Any?>
