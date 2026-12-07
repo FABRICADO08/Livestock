@@ -1,4 +1,14 @@
 spring:
+  # Temporary migration guard: the current runtime still depends on MongoDB.
+  # Remove these exclusions only in the cutover PR after MongoTemplate/GridFS paths are gone.
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+  data:
+    jpa:
+      repositories:
+        enabled: false
   data:
     mongodb:
       # Production must receive an explicit managed MongoDB URI from the hosting environment.
