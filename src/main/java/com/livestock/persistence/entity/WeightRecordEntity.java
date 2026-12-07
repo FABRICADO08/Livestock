@@ -31,11 +31,17 @@ public class WeightRecordEntity {
     @Column(name = "notes", columnDefinition = "text") private String notes;
     @Column(name = "source", length = 120) private String source;
     @Column(name = "created_by_email", length = 320) private String createdByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "created_at") private Date createdAt;
     @Column(name = "updated_by_email", length = 320) private String updatedByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "updated_at") private Date updatedAt;
     @Column(name = "deleted", nullable = false) private Boolean deleted = false;
     @Column(name = "deleted_by_email", length = 320) private String deletedByEmail;
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
     @Column(name = "deleted_at") private Date deletedAt;
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "change_history", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, Object>> changeHistory = new ArrayList<>();
