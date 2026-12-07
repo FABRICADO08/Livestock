@@ -209,6 +209,7 @@ private fun WeightTrendChart(records: List<WeightRecordItem>) {
         if (points.isEmpty()) {
             Text("A chart will appear after the first measurement.", style = MaterialTheme.typography.bodySmall)
         } else {
+            val chartColor = MaterialTheme.colorScheme.primary
             Canvas(Modifier.fillMaxWidth().height(140.dp)) {
                 val min = points.minOrNull() ?: 0.0
                 val max = points.maxOrNull() ?: 1.0
@@ -228,9 +229,9 @@ private fun WeightTrendChart(records: List<WeightRecordItem>) {
                         moveTo(coords.first().x, coords.first().y)
                         coords.drop(1).forEach { lineTo(it.x, it.y) }
                     }
-                    drawPath(path, color = MaterialTheme.colorScheme.primary, style = Stroke(width = 4f))
+                    drawPath(path, color = chartColor, style = Stroke(width = 4f))
                 }
-                coords.forEach { drawCircle(MaterialTheme.colorScheme.primary, radius = 5f, center = it) }
+                coords.forEach { drawCircle(chartColor, radius = 5f, center = it) }
             }
             Text(
                 "Range: ${"%.1f".format(points.minOrNull())}–${"%.1f".format(points.maxOrNull())} kg",
