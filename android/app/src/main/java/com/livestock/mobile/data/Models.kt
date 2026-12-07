@@ -56,6 +56,7 @@ data class SaveLivestockRequest(
     val color_markings: String? = null,
     val dam_id: String? = null,
     val sire_id: String? = null,
+    val owner_email: String? = null,
     val notes: String? = null,
     val for_sale: Boolean = false,
     val price: Double? = null
