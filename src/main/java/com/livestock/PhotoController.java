@@ -101,9 +101,22 @@ public class PhotoController {
     @GetMapping("/photos/{photoId}")
     public ResponseEntity<byte[]> download(@PathVariable("photoId") String photoId, HttpSession session)
             throws IOException {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
         if (!ObjectId.isValid(photoId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
+        }
+        String photoUrl = "/api/livestock/photos/" + photoId;
+        Livestock animal = livestockRepository.findByPhotoUrlsContaining(photoUrl).stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
+        String role = auth.currentUserRole(session);
+        String ownerEmail = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
+        boolean owner = ownerEmail != null && ownerEmail.equalsIgnoreCase(email);
+        boolean activeMarketplaceListing = (animal.getStatus() == null || animal.getStatus().isBlank()
+                || "ACTIVE".equalsIgnoreCase(animal.getStatus()))
+                && (animal.getForSale() == null || animal.getForSale());
+        if (!"ADMIN".equalsIgnoreCase(role) && !owner
+                && !("BUYER".equalsIgnoreCase(role) && activeMarketplaceListing)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot view this animal photo");
         }
         GridFSFile file = gridFsTemplate.findOne(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
         if (file == null) {
