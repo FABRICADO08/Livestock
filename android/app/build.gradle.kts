@@ -5,7 +5,11 @@ plugins {
 
 android {
     namespace = "com.livestock.mobile"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     val apiBaseUrl = (project.findProperty("API_BASE_URL") as String?) ?: "https://livestock-m7q4.onrender.com/"
     val googleWebClientId = (project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?) ?: ""
