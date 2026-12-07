@@ -330,14 +330,14 @@ class LivestockControllerValidationTests {
         });
 
         String body = "{"
-                + "\\"species\\":\\"Cattle\\","
-                + "\\"gender\\":\\"Female\\","
-                + "\\"date_of_birth\\":\\"2022-02-01\\","
-                + "\\"rfid_tag\\":\\"rfid-001\\","
-                + "\\"colour\\":\\"Red and white\\","
-                + "\\"markings\\":\\"White forehead\\","
-                + "\\"dam_id\\":null,"
-                + "\\"sire_id\\":null"
+                + "\"species\":\"Cattle\","
+                + "\"gender\":\"Female\","
+                + "\"date_of_birth\":\"2022-02-01\","
+                + "\"rfid_tag\":\"rfid-001\","
+                + "\"colour\":\"Red and white\","
+                + "\"markings\":\"White forehead\","
+                + "\"dam_id\":null,"
+                + "\"sire_id\":null"
                 + "}";
 
         mockMvc.perform(post("/api/livestock/")
@@ -366,8 +366,8 @@ class LivestockControllerValidationTests {
         existing.setRfidTag("RFID-001");
         when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
 
-        String body = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2022-02-01\\","
-                + "\\"rfid_tag\\":\\"rfid-001\\"}";
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2022-02-01\","
+                + "\"rfid_tag\":\"rfid-001\"}";
 
         mockMvc.perform(post("/api/livestock/")
                         .session(session)
@@ -380,8 +380,8 @@ class LivestockControllerValidationTests {
     @Test
     void createRejectsInvalidProfileFieldLength() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
-        String body = "{\\"species\\":\\"Cattle\\",\\"date_of_birth\\":\\"2022-02-01\\","
-                + "\\"colour\\":\\"" + "x".repeat(81) + "\\"}";
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2022-02-01\","
+                + "\"colour\":\"" + "x".repeat(81) + "\"}";
 
         mockMvc.perform(post("/api/livestock/")
                         .session(session)
