@@ -8,4 +8,7 @@ public interface NotificationRepository extends MongoRepository<Notification, St
     List<Notification> findByRecipientEmailIgnoreCaseOrderByCreatedAtDesc(String recipientEmail);
 
     long countByRecipientEmailIgnoreCaseAndReadFalse(String recipientEmail);
+
+    boolean existsByRecipientEmailIgnoreCaseAndTypeAndReadFalseAndLink(
+            String recipientEmail, String type, String link);
 }
