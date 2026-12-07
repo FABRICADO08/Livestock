@@ -54,6 +54,9 @@ fun AnimalEditorDialog(
     var weight by remember(animal) { mutableStateOf(animal?.weight?.toString().orEmpty()) }
     var health by remember(animal) { mutableStateOf(animal?.health_status ?: "Healthy") }
     var location by remember(animal) { mutableStateOf(animal?.location.orEmpty()) }
+    var colorMarkings by remember(animal) { mutableStateOf(animal?.color_markings.orEmpty()) }
+    var damId by remember(animal) { mutableStateOf(animal?.dam_id.orEmpty()) }
+    var sireId by remember(animal) { mutableStateOf(animal?.sire_id.orEmpty()) }
     var notes by remember(animal) { mutableStateOf("") }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
@@ -73,7 +76,24 @@ fun AnimalEditorDialog(
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(health, { health = it }, label = { Text("Health status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(location, { location = it }, label = { Text("Location") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(location, { location = it }, label = { Text("Location / camp") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(colorMarkings, { colorMarkings = it }, label = { Text("Colour / markings") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(damId, { damId = it }, label = { Text("Dam ID (female parent)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire ID (male parent)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (animal != null) {
+                    Text("Offspring: " + animal.offspring_ids.joinToString().ifBlank { "None linked" }, style = MaterialTheme.typography.bodySmall)
+                    Text("Ownership history", style = MaterialTheme.typography.titleSmall)
+                    if (animal.ownership_history.isEmpty()) {
+                        Text("No ownership changes recorded.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        animal.ownership_history.asReversed().forEach { event ->
+                            Text(
+                                "${event["changed_at"] ?: "Date unavailable"} · ${event["from_owner"] ?: "Initial registration"} → ${event["to_owner"] ?: "Unknown owner"}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Text("Required fields are marked with *.", style = MaterialTheme.typography.bodySmall)
@@ -92,6 +112,9 @@ fun AnimalEditorDialog(
                         date_of_birth = dateOfBirth.trim(),
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
+                        color_markings = colorMarkings.trim().ifBlank { null },
+                        dam_id = damId.trim().ifBlank { null },
+                        sire_id = sireId.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
                         for_sale = price.toDoubleOrNull() != null,
                         price = price.toDoubleOrNull()
