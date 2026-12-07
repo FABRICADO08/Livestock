@@ -74,10 +74,17 @@ python tools/migration/mongo_to_neon.py --apply
 
 The importer never deletes from MongoDB. It does not perform production cutover.
 
+## Neon schema setup workflow
+
+Before running the data importer, use the manually triggered `.github/workflows/neon-schema-migration.yml` workflow. It runs `NeonSchemaMigrationTest`, which applies the checked-in Flyway migrations to the configured Neon database and verifies the active connection is TLS-encrypted and the expected tables exist. This is an explicit schema operation; it does not deploy the application or import records. Review the target database/branch before triggering it.
+
+The separate `.github/workflows/neon-connection-smoke.yml` workflow is read-only and checks TLS/schema after migration.
+
 ## Remaining production gates
 
 - Confirm whether the Neon database is empty or whether data was migrated separately.
-- Add Neon connection values to the deployment secret store; do not paste credentials into source or chat.
+- Add Neon connection values to the GitHub Actions and Render secret stores; do not paste credentials into source or chat.
+- Run the Neon Schema Migration workflow against the intended Neon database and confirm the Flyway migration succeeds.
 - Take and verify a MongoDB backup.
 - Run the importer dry-run, resolve duplicate tags/orphan photos/conflicting rows, apply the import, and reconcile every collection and photo.
 - Deploy the JPA branch to a non-production slot with the Neon secrets and verify connection/health, photo URLs, authorization, and core workflows.
