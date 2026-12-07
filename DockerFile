@@ -3,6 +3,7 @@ FROM maven:3-eclipse-temurin-27 AS build
 RUN groupadd --system --gid 10001 builder \
  && useradd --system --uid 10001 --gid builder --create-home --home-dir /home/builder builder
 WORKDIR /app
+RUN chown builder:builder /app
 COPY --chown=builder:builder . /app
 USER 10001:10001
 RUN mvn clean package -DskipTests
