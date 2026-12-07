@@ -1,6 +1,8 @@
 package com.livestock.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.livestock.BreedingRecord;
 import com.livestock.BreedingRecordRepository;
@@ -24,6 +26,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -31,7 +36,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
 class NeonPostgresPersistenceIntegrationTests {
 
     @Container
@@ -49,6 +55,7 @@ class NeonPostgresPersistenceIntegrationTests {
         registry.add("spring.flyway.enabled", () -> "true");
     }
 
+    @Autowired MockMvc mockMvc;
     @Autowired UserRepository users;
     @Autowired LivestockRepository livestock;
     @Autowired HealthRecordRepository healthRecords;
@@ -133,5 +140,17 @@ class NeonPostgresPersistenceIntegrationTests {
                 user.getEmail(), Notification.TYPE_VACCINATION_DUE, notification.getLink())).isTrue();
         assertThat(breedingRecords.findByLivestockId(animal.getId())).hasSize(1);
         assertThat(photos.findByIdAndLivestockId(photo.getId(), animal.getId())).isPresent();
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("userEmail", user.getEmail());
+        session.setAttribute("userRole", user.getRole());
+        mockMvc.perform(get("/api/livestock/").param("status", "ALL").session(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void livestockApiRejectsRequestsWithoutAnAuthenticatedSession() throws Exception {
+        mockMvc.perform(get("/api/livestock/").param("status", "ALL"))
+                .andExpect(status().isUnauthorized());
     }
 }
