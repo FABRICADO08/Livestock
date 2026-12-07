@@ -2,7 +2,7 @@ package com.livestock.mobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LivestockApp() {
-    val activity = LocalActivity.current ?: return
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf<UserSession?>(null) }
     var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
@@ -77,7 +77,7 @@ private fun LivestockApp() {
                                 error = null
                                 try {
                                     // Credential Manager sign-in is initiated by the host Activity.
-                                    val manager = CredentialManager.create(activity)
+                                    val manager = CredentialManager.create(context)
                                     val option = GetGoogleIdOption.Builder()
                                         .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
                                         .setFilterByAuthorizedAccounts(false)
@@ -86,7 +86,7 @@ private fun LivestockApp() {
                                     val request = GetCredentialRequest.Builder()
                                         .addCredentialOption(option)
                                         .build()
-                                    val result = manager.getCredential(activity, request)
+                                    val result = manager.getCredential(context, request)
                                     val credential = GoogleIdTokenCredential.createFrom(result.credential.data)
                                     user = ApiClient.api.signIn(GoogleSignInRequest(credential.idToken))
                                     animals = ApiClient.api.livestock()
