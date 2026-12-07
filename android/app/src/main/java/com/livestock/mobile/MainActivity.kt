@@ -69,6 +69,7 @@ private fun LivestockApp() {
     var showAnimalEditor by remember { mutableStateOf(false) }
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var weightAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
@@ -371,6 +372,7 @@ private fun LivestockApp() {
                                                             }
                                                         }) { Text("Archive") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
+                                                        Button(onClick = { weightAnimal = animal }) { Text("Weight history") }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         Button(onClick = {
                                                             scope.launch {
@@ -567,6 +569,21 @@ private fun LivestockApp() {
         PhotoManagerDialog(
             animal = selected,
             onDismiss = { photoAnimal = null },
+            onError = { error = it }
+        )
+    }
+    weightAnimal?.let { selected ->
+        WeightHistoryDialog(
+            animal = selected,
+            onDismiss = {
+                weightAnimal = null
+                scope.launch {
+                    runCatching {
+                        animals = ApiClient.api.livestock()
+                        allAnimals = ApiClient.api.livestockByStatus("ALL")
+                    }.onFailure { error = it.message ?: "Could not refresh livestock weights." }
+                }
+            },
             onError = { error = it }
         )
     }
