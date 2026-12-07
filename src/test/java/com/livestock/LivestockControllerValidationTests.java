@@ -187,6 +187,7 @@ class LivestockControllerValidationTests {
         existing.setId("abc123");
         existing.setSpecies("Cattle");
         existing.setBreed("Angus");
+        existing.setCreatedByEmail("user@example.com");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
@@ -258,6 +259,7 @@ class LivestockControllerValidationTests {
         Livestock existing = new Livestock();
         existing.setId("calf-1");
         existing.setSpecies("Cattle");
+        existing.setCreatedByEmail("user@example.com");
         existing.setColorMarkings("Black");
         existing.setDamId("dam-1");
         existing.setSireId("sire-1");
@@ -273,6 +275,40 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.dam_id", is("dam-1")))
                 .andExpect(jsonPath("$.sire_id", is("sire-1")))
                 .andExpect(jsonPath("$.ownership_history[0].to_owner", is("user@example.com")));
+    }
+
+
+    @Test
+    void getByIdRejectsAnotherUsersPrivateAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock privateAnimal = new Livestock();
+        privateAnimal.setId("private-1");
+        privateAnimal.setSpecies("Cattle");
+        privateAnimal.setCreatedByEmail("another@example.com");
+        privateAnimal.setForSale(false);
+        when(livestockRepository.findById("private-1")).thenReturn(Optional.of(privateAnimal));
+
+        mockMvc.perform(get("/api/livestock/private-1").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", is("You cannot access this private animal record")));
+    }
+
+    @Test
+    void getByIdAllowsAnotherUsersActiveMarketplaceListing() throws Exception {
+        MockHttpSession session = sessionAs("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock listing = new Livestock();
+        listing.setId("listing-1");
+        listing.setSpecies("Cattle");
+        listing.setCreatedByEmail("seller@example.com");
+        listing.setForSale(true);
+        listing.setStatus("ACTIVE");
+        when(livestockRepository.findById("listing-1")).thenReturn(Optional.of(listing));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(listing));
+
+        mockMvc.perform(get("/api/livestock/listing-1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("listing-1")));
     }
 
     @Test
@@ -366,6 +402,7 @@ class LivestockControllerValidationTests {
         Livestock existing = new Livestock();
         existing.setId("abc123");
         existing.setSpecies("Cattle");
+        existing.setCreatedByEmail("user@example.com");
         existing.setStatus("SOLD");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
