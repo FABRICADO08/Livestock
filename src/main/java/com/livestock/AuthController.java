@@ -7,6 +7,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
@@ -29,6 +30,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+
+    private static final HttpClient GOOGLE_HTTP_CLIENT = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
 
     private final UserRepository userRepository;
     private final AuthSupport auth;
@@ -193,21 +198,30 @@ public class AuthController {
             String encoded = URLEncoder.encode(idToken, StandardCharsets.UTF_8);
             URI uri = URI.create("https://oauth2.googleapis.com/tokeninfo?id_token=" + encoded);
 
-            HttpRequest request = HttpRequest.newBuilder().uri(uri).GET().build();
-            HttpResponse<String> response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .timeout(Duration.ofSeconds(8))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = GOOGLE_HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 return null;
             }
 
             JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
             String aud = obj.has("aud") ? obj.get("aud").getAsString() : null;
+            String issuer = obj.has("iss") ? obj.get("iss").getAsString() : null;
             String email = obj.has("email") ? obj.get("email").getAsString() : null;
             String verified = obj.has("email_verified") ? obj.get("email_verified").getAsString() : "false";
             String sub = obj.has("sub") ? obj.get("sub").getAsString() : null;
             String picture = obj.has("picture") ? obj.get("picture").getAsString() : null;
             String name = obj.has("name") ? obj.get("name").getAsString() : null;
 
-            if (!expectedAudience.equals(aud) || !"true".equalsIgnoreCase(verified)) {
+            if (!expectedAudience.equals(aud)
+                    || !("accounts.google.com".equals(issuer) || "https://accounts.google.com".equals(issuer))
+                    || sub == null || sub.isBlank()
+                    || email == null || email.isBlank()
+                    || !"true".equalsIgnoreCase(verified)) {
                 return null;
             }
 
