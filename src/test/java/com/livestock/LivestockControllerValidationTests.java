@@ -374,6 +374,29 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.status", is("SOLD")));
     }
 
+
+    @Test
+    void updateCanArchiveAnimalWithoutDeletingItsRecord() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setStatus("ACTIVE");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2020-01-15\",\"status\":\"ARCHIVED\"}";
+
+        mockMvc.perform(put("/api/livestock/abc123").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("success")));
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("ARCHIVED");
+    }
+
     @Test
     void updatePersistsStatusChange() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
