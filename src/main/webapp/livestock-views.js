@@ -247,6 +247,12 @@ async function markAnimalDead(id) {
     }
 }
 
+function escapeProfileText(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+}
+
 async function viewDetails(id) {
     const animal = cachedAnimals.find(a => String(a.id) === String(id))
         || cachedSoldAnimals.find(a => String(a.id) === String(id))
@@ -276,6 +282,11 @@ async function viewDetails(id) {
                 <p><strong>Production Type:</strong> ${animal.production_type || 'N/A'}</p>
                 <p><strong>Location:</strong> ${animal.location || 'N/A'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${escapeProfileText(animal.rfid_tag || 'N/A')}</p>
+                <p><strong>Colour:</strong> ${escapeProfileText(animal.colour || 'N/A')}</p>
+                <p><strong>Markings:</strong> ${escapeProfileText(animal.markings || 'N/A')}</p>
+                <p><strong>Dam record:</strong> ${escapeProfileText(animal.dam_id || 'Not recorded')}</p>
+                <p><strong>Sire record:</strong> ${escapeProfileText(animal.sire_id || 'Not recorded')}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
             </div>
@@ -287,6 +298,10 @@ async function viewDetails(id) {
         <p><strong>Notes:</strong> ${animal.notes || 'None'}</p>
         <p><strong>Created By:</strong> ${animal.created_by || 'N/A'}</p>
         <p><strong>Updated By:</strong> ${animal.updated_by || 'N/A'}</p>
+        <h6 class="mt-3">Ownership history</h6>
+        <div class="list-group list-group-flush mb-3">
+            ${(animal.ownership_history || []).map(event => '<div class="list-group-item px-0"><strong>' + escapeProfileText(event.owner_name || event.owner_email || 'Owner') + '</strong><div class="small text-muted">' + escapeProfileText(event.reason || 'Ownership recorded') + ' · ' + (event.started_at ? new Date(event.started_at).toLocaleDateString() : 'Date not recorded') + '</div></div>').join('') || '<div class="text-muted small">No ownership changes recorded.</div>'}
+        </div>
         <p><small class="text-muted">Created: ${animal.created_at ? new Date(animal.created_at).toLocaleString() : 'N/A'} | Updated: ${animal.updated_at ? new Date(animal.updated_at).toLocaleString() : 'N/A'}</small></p>
         <hr>
         <div class="d-flex justify-content-between align-items-center mb-2">
