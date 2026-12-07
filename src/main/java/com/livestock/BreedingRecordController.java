@@ -98,6 +98,10 @@ public class BreedingRecordController {
 
         record.setEventDate(eventDate.toString());
         List<BreedingRecord> previous = records.findByLivestockId(dam.getId());
+        if (BreedingRecord.PREGNANCY_CONFIRMATION.equals(type)
+                && (record.getExpectedBirthDate() == null || record.getExpectedBirthDate().isBlank())) {
+            throw bad("Expected birth date is required for pregnancy confirmation");
+        }
         if (record.getExpectedBirthDate() != null && !record.getExpectedBirthDate().isBlank()) {
             record.setExpectedBirthDate(parseDate(record.getExpectedBirthDate(),
                     "Expected birth date must be YYYY-MM-DD").toString());
