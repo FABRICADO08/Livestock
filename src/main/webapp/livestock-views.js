@@ -275,6 +275,10 @@ async function viewDetails(id) {
                 <p><strong>Vaccination:</strong> ${animal.vaccination_status || 'N/A'}</p>
                 <p><strong>Production Type:</strong> ${animal.production_type || 'N/A'}</p>
                 <p><strong>Location:</strong> ${animal.location || 'N/A'}</p>
+                <p><strong>Colour / Markings:</strong> ${animal.color_markings || 'N/A'}</p>
+                <p><strong>Dam (Mother) ID:</strong> ${animal.dam_id || 'N/A'}</p>
+                <p><strong>Sire (Father) ID:</strong> ${animal.sire_id || 'N/A'}</p>
+                <p><strong>Offspring IDs:</strong> ${(animal.offspring_ids || []).join(', ') || 'None linked'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
@@ -285,6 +289,10 @@ async function viewDetails(id) {
         <p><strong>Date of Birth:</strong> ${animal.date_of_birth || 'N/A'}</p>
         <p><strong>Acquisition Date:</strong> ${animal.acquisition_date || 'N/A'}</p>
         <p><strong>Notes:</strong> ${animal.notes || 'None'}</p>
+        <h6 class="mt-3">Ownership History</h6>
+        <div class="list-group list-group-flush mb-3">
+            ${(animal.ownership_history || []).slice().reverse().map(event => '<div class="list-group-item px-0"><small>' + (event.changed_at ? new Date(event.changed_at).toLocaleString() : 'Date unavailable') + ' · ' + (event.from_owner || 'Initial registration') + ' → ' + (event.to_owner || 'Unknown owner') + (event.reason ? ' · ' + event.reason : '') + '</small></div>').join('') || '<div class="text-muted small">No ownership history available.</div>'}
+        </div>
         <p><strong>Created By:</strong> ${animal.created_by || 'N/A'}</p>
         <p><strong>Updated By:</strong> ${animal.updated_by || 'N/A'}</p>
         <p><small class="text-muted">Created: ${animal.created_at ? new Date(animal.created_at).toLocaleString() : 'N/A'} | Updated: ${animal.updated_at ? new Date(animal.updated_at).toLocaleString() : 'N/A'}</small></p>
