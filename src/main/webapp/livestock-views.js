@@ -202,7 +202,7 @@ async function editAnimal(id) {
 }
 
 async function deleteAnimal(id) {
-    const animal = cachedAnimals.find(a => String(a.id) === String(id));
+    let animal = cachedAnimals.find(a => String(a.id) === String(id));
     if (!animal) {
         showAlert('Animal not found', 'danger');
         return;
@@ -340,6 +340,12 @@ async function viewDetails(id) {
     if (!animal) {
         showAlert('Animal not found', 'danger');
         return;
+    }
+    try {
+        const detailResponse = await fetch('/api/livestock/' + encodeURIComponent(id));
+        if (detailResponse.ok) animal = await detailResponse.json();
+    } catch (error) {
+        console.warn('Could not refresh animal detail:', error);
     }
     currentDetailAnimal = animal;
 
