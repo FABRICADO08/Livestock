@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -48,6 +49,12 @@ fun AnimalEditorDialog(
     val scope = rememberCoroutineScope()
     var species by remember(animal) { mutableStateOf(animal?.species.orEmpty()) }
     var breed by remember(animal) { mutableStateOf(animal?.breed.orEmpty()) }
+    var classification by remember(animal) { mutableStateOf(animal?.classification.orEmpty()) }
+    var acquisitionDate by remember(animal) { mutableStateOf(animal?.acquisition_date.orEmpty()) }
+    var productionType by remember(animal) { mutableStateOf(animal?.production_type.orEmpty()) }
+    var vaccinationStatus by remember(animal) { mutableStateOf(animal?.vaccination_status.orEmpty()) }
+    var status by remember(animal) { mutableStateOf(animal?.status ?: "ACTIVE") }
+    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: false) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
     var rfidTag by remember(animal) { mutableStateOf(animal?.rfid_tag.orEmpty()) }
     var colour by remember(animal) { mutableStateOf(animal?.colour.orEmpty()) }
@@ -59,7 +66,7 @@ fun AnimalEditorDialog(
     var weight by remember(animal) { mutableStateOf(animal?.weight?.toString().orEmpty()) }
     var health by remember(animal) { mutableStateOf(animal?.health_status ?: "Healthy") }
     var location by remember(animal) { mutableStateOf(animal?.location.orEmpty()) }
-    var notes by remember(animal) { mutableStateOf("") }
+    var notes by remember(animal) { mutableStateOf(animal?.notes.orEmpty()) }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
 
