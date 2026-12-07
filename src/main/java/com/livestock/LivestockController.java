@@ -213,7 +213,7 @@ public class LivestockController {
                     Criteria.where("markings").regex(pattern)));
         }
         if (species != null && !species.isBlank()) query.addCriteria(Criteria.where("species").is(species.trim()));
-        if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").is(breed.trim()));
+        if (breed != null && !breed.isBlank()) query.addCriteria(Criteria.where("breed").regex(Pattern.quote(breed.trim()), "i"));
         if (gender != null && !gender.isBlank()) query.addCriteria(Criteria.where("gender").is(gender.trim()));
 
         if ("healthy".equalsIgnoreCase(filter)) {
