@@ -61,6 +61,11 @@ public class IndexInitializer {
                     .sparse());
             mongoTemplate.indexOps(HealthRecord.class)
                     .ensureIndex(new Index().on("livestock_id", Sort.Direction.ASC));
+            mongoTemplate.indexOps(WeightRecord.class)
+                    .ensureIndex(new Index().on("livestock_id", Sort.Direction.ASC)
+                            .on("measured_at", Sort.Direction.ASC));
+            mongoTemplate.indexOps(WeightRecord.class)
+                    .ensureIndex(new Index().on("deleted", Sort.Direction.ASC));
             mongoTemplate.indexOps(Notification.class)
                     .ensureIndex(new Index().on("recipient_email", Sort.Direction.ASC)
                             .on("read_flag", Sort.Direction.ASC));
