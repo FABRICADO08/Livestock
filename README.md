@@ -169,7 +169,7 @@ gradle -p android :app:assembleDebug
 
 For local development, place the Google web client ID in your user-level Gradle properties or pass it as `-PGOOGLE_WEB_CLIENT_ID=...`; do not commit it. The Android CI workflow builds the APK on changes under `android/`.
 
-The Android client authenticates with Google Credential Manager and uses the existing API session cookie. It supports herd overview with vaccination reminders, livestock create/edit/delete, animal photos, health records, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
+The Android client authenticates with Google Credential Manager and uses the existing API session cookie. It supports herd overview with vaccination reminders, livestock create/edit/delete, animal photos, health records, marketplace search by species/breed/tag/location, gender filters and price/age sorting, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
 
 ### Production security configuration
 
