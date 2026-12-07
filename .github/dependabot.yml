@@ -13,6 +13,14 @@ updates:
           - "org.springframework.boot"
           - "org.springframework*"
 
+  # Android Gradle plugins and libraries
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    target-branch: "main"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
   # GitHub Actions used in workflows
   - package-ecosystem: "github-actions"
     directory: "/"
