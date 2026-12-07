@@ -227,6 +227,10 @@ def main() -> int:
                 for doc in source[source_name].find({}).batch_size(args.batch_size):
                     read += 1
                     row = map_document(source_name, doc)
+                    if source_name == "notifications" and not normalize_email(row.get("recipient_email")):
+                        raise RuntimeError(
+                            f"Notification record {row['id']!r} has no recipient_email; resolve before importing"
+                        )
                     if source_name == "users":
                         normalized_email = normalize_email(row.get("email"))
                         if not normalized_email:
@@ -295,15 +299,25 @@ def main() -> int:
                 }
 
             livestock_photo_refs: dict[str, str] = {}
+            ambiguous_photo_refs: set[str] = set()
             for animal in source["livestock"].find({}, {"_id": 1, "photo_urls": 1}):
                 animal_id = str(animal["_id"])
                 for url in animal.get("photo_urls") or []:
                     photo_id = photo_id_from_url(url)
                     if photo_id:
-                        livestock_photo_refs[photo_id] = animal_id
+                        previous_owner = livestock_photo_refs.get(photo_id)
+                        if previous_owner and previous_owner != animal_id:
+                            ambiguous_photo_refs.add(photo_id)
+                        else:
+                            livestock_photo_refs[photo_id] = animal_id
 
-            fs = GridFS(source)
+            # Detect broken photo URLs before importing: every referenced GridFS ID
+            # must exist, and one blob must not be assigned to multiple animals.
+            gridfs_ids = {str(item["_id"]) for item in source["fs.files"].find({}, {"_id": 1})}
+            missing_photo_refs = len(set(livestock_photo_refs) - gridfs_ids)
             photo_read = photo_imported = photo_existing = photo_orphaned = photo_conflicts = 0
+            photo_conflicts += len(ambiguous_photo_refs)
+            fs = GridFS(source)
             for file_doc in source["fs.files"].find({}).batch_size(args.batch_size):
                 photo_read += 1
                 photo_id = str(file_doc["_id"])
@@ -365,10 +379,16 @@ def main() -> int:
                 "source": photo_read, "inserted_or_missing": photo_imported,
                 "already_present": photo_existing, "conflicting_existing_ids": photo_conflicts,
                 "orphaned": photo_orphaned,
-                "reconciled": photo_imported + photo_existing == photo_read and photo_conflicts == 0 and photo_orphaned == 0
+                "missing_referenced_files": missing_photo_refs,
+                "ambiguous_multi_animal_references": len(ambiguous_photo_refs),
+                "reconciled": photo_imported + photo_existing == photo_read and photo_conflicts == 0
+                              and photo_orphaned == 0 and missing_photo_refs == 0
+                              and len(ambiguous_photo_refs) == 0
             }
             if args.apply and any(
                 value.get("orphaned", 0) or value.get("conflicting_existing_ids", 0)
+                or value.get("missing_referenced_files", 0)
+                or value.get("ambiguous_multi_animal_references", 0)
                 for value in counts.values()
             ):
                 raise ImportPreflightError({
@@ -379,6 +399,8 @@ def main() -> int:
     mongo.close()
     print(json.dumps({"mode": "APPLY" if args.apply else "DRY_RUN", "collections": counts}, indent=2))
     if any(v.get("orphaned", 0) or v.get("conflicting_existing_ids", 0)
+           or v.get("missing_referenced_files", 0)
+           or v.get("ambiguous_multi_animal_references", 0)
            for v in counts.values()):
         return 2
     return 0
