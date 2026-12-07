@@ -191,13 +191,13 @@ async function loadParentOptions(currentId) {
     const sireSelect = document.getElementById('sire-id');
     if (!damSelect || !sireSelect) return;
     try {
-        const response = await fetch('/api/livestock/?status=ALL&page=0&limit=100');
+        const response = await fetch('/api/livestock/?status=ALL&page=0&limit=1000');
         if (!response.ok) throw new Error('Could not load parent animal records');
         const animals = await response.json();
         const fill = (select, gender) => {
             select.innerHTML = '<option value="">Unknown / not recorded</option>';
             animals.filter(a => String(a.id) !== String(currentId || '')
-                && (!a.gender || a.gender.toLowerCase() === gender.toLowerCase()))
+                && (!a.gender || String(a.gender).toLowerCase() === gender.toLowerCase()))
                 .forEach(a => {
                     const option = document.createElement('option');
                     option.value = a.id;
