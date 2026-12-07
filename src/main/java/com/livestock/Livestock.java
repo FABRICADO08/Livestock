@@ -119,6 +119,9 @@ public class Livestock {
     @Field("status")
     private String status = "ACTIVE";
 
+    @Field("archived")
+    private boolean archived = false;
+
     // Photos uploaded for this animal; each entry is a URL served by
     // PhotoController (/api/livestock/photos/{id}).
     @JsonProperty("photo_urls")
@@ -358,6 +361,9 @@ public class Livestock {
     public void setPrice(Double price) {
         this.price = price;
     }
+
+    public boolean isArchived() { return archived; }
+    public void setArchived(boolean archived) { this.archived = archived; }
 
     public String getStatus() {
         return status;
