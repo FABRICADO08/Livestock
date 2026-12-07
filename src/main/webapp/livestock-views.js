@@ -50,7 +50,8 @@ function statusBadgeHtml(animal) {
     const status = animalStatus(animal);
     if (status === 'SOLD') return '<span class="badge bg-info text-dark">Sold</span>';
     if (status === 'DEAD') return '<span class="badge bg-dark">Dead</span>';
-    return '<span class="badge bg-secondary">Active</span>';
+    if (status === 'ARCHIVED') return '<span class="badge bg-secondary">Archived</span>';
+    return '<span class="badge bg-success">Active</span>';
 }
 
 function canModifyAnimal(animal) {
