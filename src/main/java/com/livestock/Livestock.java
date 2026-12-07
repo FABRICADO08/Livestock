@@ -46,15 +46,19 @@ public class Livestock {
 
     private String location;
 
+    @JsonProperty("color_markings")
     @Field("color_markings")
     private String colorMarkings;
 
+    @JsonProperty("dam_id")
     @Field("dam_id")
     private String damId;
 
+    @JsonProperty("sire_id")
     @Field("sire_id")
     private String sireId;
 
+    @JsonProperty("ownership_history")
     @Field("ownership_history")
     private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
 
