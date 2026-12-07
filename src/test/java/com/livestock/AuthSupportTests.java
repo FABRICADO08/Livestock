@@ -1,0 +1,55 @@
+package com.livestock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import jakarta.servlet.http.HttpSession;
+
+@ExtendWith(MockitoExtension.class)
+class AuthSupportTests {
+
+    @Mock
+    private ObjectProvider<UserRepository> userRepositoryProvider;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private HttpSession session;
+
+    @InjectMocks
+    private AuthSupport auth;
+
+    @Test
+    void deletedAccountCannotKeepAdministratorRoleInStaleSession() {
+        when(session.getAttribute("userEmail")).thenReturn("deleted@example.com");
+        when(session.getAttribute("userRole")).thenReturn("ADMIN");
+        when(userRepositoryProvider.getIfAvailable()).thenReturn(userRepository);
+        when(userRepository.findByEmailIgnoreCase("deleted@example.com")).thenReturn(Optional.empty());
+
+        assertEquals("USER", auth.currentUserRole(session));
+        verify(session).setAttribute("userRole", "USER");
+    }
+
+    @Test
+    void currentDatabaseRoleOverridesStaleSessionRole() {
+        User user = new User();
+        user.setEmail("member@example.com");
+        user.setRole("BUYER");
+        when(session.getAttribute("userEmail")).thenReturn("member@example.com");
+        when(session.getAttribute("userRole")).thenReturn("ADMIN");
+        when(userRepositoryProvider.getIfAvailable()).thenReturn(userRepository);
+        when(userRepository.findByEmailIgnoreCase("member@example.com")).thenReturn(Optional.of(user));
+
+        assertEquals("BUYER", auth.currentUserRole(session));
+        verify(session).setAttribute("userRole", "BUYER");
+    }
+}
