@@ -290,8 +290,19 @@ private fun LivestockApp() {
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         Button(onClick = {
                                                             scope.launch {
+                                                                runCatching {
+                                                                    if (showArchived) ApiClient.api.restoreLivestock(animal.id)
+                                                                    else ApiClient.api.archiveLivestock(animal.id)
+                                                                    loadTab()
+                                                                }.onSuccess {
+                                                                    error = if (showArchived) "Animal restored to the active herd." else "Animal archived. You can restore it from this view."
+                                                                }.onFailure { error = it.message ?: "Could not update archive status." }
+                                                            }
+                                                        }) { Text(if (showArchived) "Restore" else "Archive") }
+                                                        Button(onClick = {
+                                                            scope.launch {
                                                                 runCatching { ApiClient.api.deleteLivestock(animal.id) }
-                                                                    .onSuccess { animals = ApiClient.api.livestock(); error = "Animal deleted." }
+                                                                    .onSuccess { loadTab(); error = "Animal deleted." }
                                                                     .onFailure { error = it.message ?: "Could not delete animal." }
                                                             }
                                                         }) { Text("Delete") }
