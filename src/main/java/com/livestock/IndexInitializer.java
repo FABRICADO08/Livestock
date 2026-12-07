@@ -33,10 +33,17 @@ public class IndexInitializer {
             IndexOperations livestockOps = mongoTemplate.indexOps(Livestock.class);
             for (Livestock animal : mongoTemplate.findAll(Livestock.class)) {
                 String normalizedIdTag = Livestock.normalizeIdTag(animal.getIdTag());
+                String normalizedRfidTag = Livestock.normalizeRfidTag(animal.getRfidTag());
+                boolean changed = false;
                 if (!java.util.Objects.equals(animal.getIdTagNormalized(), normalizedIdTag)) {
                     animal.setIdTagNormalized(normalizedIdTag);
-                    mongoTemplate.save(animal);
+                    changed = true;
                 }
+                if (!java.util.Objects.equals(animal.getRfidTagNormalized(), normalizedRfidTag)) {
+                    animal.setRfidTagNormalized(normalizedRfidTag);
+                    changed = true;
+                }
+                if (changed) mongoTemplate.save(animal);
             }
             livestockOps.ensureIndex(new Index().on("status", Sort.Direction.ASC));
             livestockOps.ensureIndex(new Index().on("created_by_email", Sort.Direction.ASC));
@@ -46,6 +53,10 @@ public class IndexInitializer {
                     .sparse());
             livestockOps.ensureIndex(new Index().on("id_tag_normalized", Sort.Direction.ASC)
                     .named("id_tag_normalized_unique_idx")
+                    .unique()
+                    .sparse());
+            livestockOps.ensureIndex(new Index().on("rfid_tag_normalized", Sort.Direction.ASC)
+                    .named("rfid_tag_normalized_unique_idx")
                     .unique()
                     .sparse());
             mongoTemplate.indexOps(HealthRecord.class)
