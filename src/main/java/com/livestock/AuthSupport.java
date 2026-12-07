@@ -88,12 +88,11 @@ public class AuthSupport {
     private String resolveRole(String email, String fallbackRole) {
         UserRepository repo = userRepository.getIfAvailable();
         if (repo != null) {
-            Optional<User> user = repo.findAll().stream()
-                    .filter(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(email))
-                    .findFirst();
-            if (user.isPresent()) {
-                return normalizeRole(user.get().getRole());
-            }
+            // Fail closed when the account has been removed: a stale session
+            // must never retain the role it held before deletion.
+            return repo.findByEmailIgnoreCase(email)
+                    .map(user -> normalizeRole(user.getRole()))
+                    .orElse("USER");
         }
         return normalizeRole(fallbackRole);
     }
