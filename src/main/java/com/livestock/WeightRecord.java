@@ -1,6 +1,8 @@
 package com.livestock;
 
 import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
@@ -55,7 +57,7 @@ public class WeightRecord {
     private String createdByEmail;
 
     @JsonProperty("created_at")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "created_at")
     private Date createdAt = new Date();
 
@@ -64,7 +66,7 @@ public class WeightRecord {
     private String updatedByEmail;
 
     @JsonProperty("updated_at")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "updated_at")
     private Date updatedAt;
 
@@ -76,7 +78,7 @@ public class WeightRecord {
     private String deletedByEmail;
 
     @JsonProperty("deleted_at")
-    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+    @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "deleted_at")
     private Date deletedAt;
 
