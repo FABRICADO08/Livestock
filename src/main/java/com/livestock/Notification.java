@@ -1,19 +1,23 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * An in-app notification for a user (purchase request events, vaccination
  * reminders). Rendered in the dashboard notification bell so users stay
  * informed even when email delivery is unavailable.
  */
-@Document(collection = "notifications")
-@CompoundIndex(name = "recipient_read_idx", def = "{'recipient_email': 1, 'read_flag': 1}")
+@Entity
+@Table(name = "notifications")
 public class Notification {
 
     public static final String TYPE_PURCHASE_CREATED = "PURCHASE_CREATED";
@@ -27,8 +31,7 @@ public class Notification {
     @Id
     private String id;
 
-    @Indexed
-    @Field("recipient_email")
+        @Column(name = "recipient_email")
     private String recipientEmail;
 
     private String type;
@@ -37,13 +40,15 @@ public class Notification {
 
     private String message;
 
-    @Field("link")
+    @Column(name = "link")
     private String link;
 
-    @Field("read_flag")
+    @Column(name = "read_flag")
     private boolean read = false;
 
-    @Field("created_at")
+    @JdbcTypeCode(SqlTypes.TIMESTAMP_WITH_TIMEZONE)
+
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     public String getId() {
@@ -108,5 +113,11 @@ public class Notification {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
