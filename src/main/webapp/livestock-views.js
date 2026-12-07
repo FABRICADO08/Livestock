@@ -294,6 +294,7 @@ async function viewDetails(id) {
         <hr>
         <p><strong>Date of Birth:</strong> ${animal.date_of_birth || 'N/A'}</p>
         <p><strong>Acquisition Date:</strong> ${animal.acquisition_date || 'N/A'}</p>
+        <p><strong>Ownership history:</strong> ${(animal.ownership_history || []).join(' → ') || 'N/A'}</p>
         <p><strong>Notes:</strong> ${animal.notes || 'None'}</p>
         <p><strong>Created By:</strong> ${animal.created_by || 'N/A'}</p>
         <p><strong>Updated By:</strong> ${animal.updated_by || 'N/A'}</p>
