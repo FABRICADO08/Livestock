@@ -54,7 +54,7 @@ fun AnimalEditorDialog(
     var productionType by remember(animal) { mutableStateOf(animal?.production_type.orEmpty()) }
     var vaccinationStatus by remember(animal) { mutableStateOf(animal?.vaccination_status.orEmpty()) }
     var status by remember(animal) { mutableStateOf(animal?.status ?: "ACTIVE") }
-    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: false) }
+    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: true) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
     var rfidTag by remember(animal) { mutableStateOf(animal?.rfid_tag.orEmpty()) }
     var colour by remember(animal) { mutableStateOf(animal?.colour.orEmpty()) }
