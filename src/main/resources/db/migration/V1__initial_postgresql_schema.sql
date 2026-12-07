@@ -66,7 +66,7 @@ CREATE INDEX weight_records_deleted_idx ON weight_records (deleted);
 CREATE TABLE purchase_requests (
   id varchar(64) PRIMARY KEY, livestock_id varchar(64), animal_summary varchar(500),
   species varchar(120), breed varchar(160), seller_email varchar(320), seller_name varchar(255),
-  buyer_email varchar(320), buyer_name varchar(255), price numeric(14,2),
+  buyer_email varchar(320), buyer_name varchar(255), price double precision,
   status varchar(32) NOT NULL DEFAULT 'PENDING', created_at timestamptz, resolved_at timestamptz, resolved_by varchar(255)
 );
 CREATE INDEX purchase_requests_status_idx ON purchase_requests (status);
