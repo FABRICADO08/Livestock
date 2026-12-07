@@ -317,12 +317,14 @@ class LivestockControllerValidationTests {
         existing.setId("abc123");
         existing.setSpecies("Cattle");
         existing.setStatus("SOLD");
+        existing.setRfidTag("RFID-123");
         existing.setCreatedByEmail("user@example.com");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("SOLD")));
+                .andExpect(jsonPath("$.status", is("SOLD")))
+                .andExpect(jsonPath("$.rfid_tag", is("RFID-123")));
     }
 
     @Test
