@@ -62,7 +62,7 @@ fun AdminUsersPanel(onError: (String) -> Unit) {
         } else if (users.isEmpty()) {
             Text("No user accounts found.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(users, key = { it["email"]?.toString().orEmpty() }) { user ->
                     val email = user["email"]?.toString().orEmpty()
                     val name = user["name"]?.toString().takeUnless { it.isNullOrBlank() } ?: email
