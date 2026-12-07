@@ -37,8 +37,9 @@ The first set of controller paths has been moved away from direct MongoTemplate 
 
 - Convert the API domain models and mapping/service layer to the JPA entities.
 - Replace MongoTemplate queries in livestock, weight, purchase, notification and user display-name support.
-- Replace GridFS photo upload/download/delete with `AnimalPhotoEntity` and `AnimalPhotoJpaRepository`.
-- Remove `IndexInitializer` and rely on Flyway migrations after duplicate normalized tags have been preflighted.
+- Convert the current Mongo-backed domain repositories to JPA and activate the `neon` profile so `JpaAnimalPhotoStorage` is selected.
+- Remove the Mongo-backed repository and model annotations, then remove the MongoDB runtime dependency and configuration.
+- Rely on Flyway migrations after duplicate normalized tags have been preflighted; the legacy `IndexInitializer` is already disabled in the `neon` profile.
 - Replace Mongo-specific test doubles and add PostgreSQL integration tests.
 - Remove MongoDB dependencies and configuration only after all runtime references have been removed.
 - Verify data import/reconciliation and a rollback before production cutover.
