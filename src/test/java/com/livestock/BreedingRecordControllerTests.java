@@ -62,6 +62,7 @@ class BreedingRecordControllerTests {
     void rejectsMatingBeforeLatestHeat() throws Exception {
         MockHttpSession session = session("farmer@example.com", "USER");
         when(livestock.findById("dam-1")).thenReturn(Optional.of(animal("dam-1", "farmer@example.com", "Female")));
+        when(livestock.findById("sire-1")).thenReturn(Optional.of(animal("sire-1", "farmer@example.com", "Male")));
         BreedingRecord heat = new BreedingRecord();
         heat.setEventType(BreedingRecord.HEAT);
         heat.setEventDate(LocalDate.now().minusDays(1).toString());
@@ -69,7 +70,7 @@ class BreedingRecordControllerTests {
 
         mockMvc.perform(post("/api/livestock/dam-1/breeding-records").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"event_type\":\"MATING\",\"event_date\":\"" + LocalDate.now().minusDays(3) + "\"}"))
+                        .content("{\"event_type\":\"MATING\",\"event_date\":\"" + LocalDate.now().minusDays(3) + "\",\"sire_id\":\"sire-1\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error", is("Mating date cannot be before the recorded heat observation")));
     }
