@@ -3,6 +3,7 @@ package com.livestock.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.livestock.BreedingRecord;
 import com.livestock.BreedingRecordRepository;
@@ -146,6 +147,9 @@ class NeonPostgresPersistenceIntegrationTests {
         session.setAttribute("userRole", user.getRole());
         mockMvc.perform(get("/api/livestock/").param("status", "ALL").session(session))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
     }
 
     @Test
