@@ -443,6 +443,7 @@ private fun LivestockApp() {
     if (showAnimalEditor) {
         AnimalEditorDialog(
             animal = editingAnimal,
+            isAdmin = user?.role == "ADMIN",
             onDismiss = { showAnimalEditor = false; editingAnimal = null },
             onSaved = {
                 showAnimalEditor = false
