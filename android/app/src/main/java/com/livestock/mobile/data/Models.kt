@@ -27,7 +27,7 @@ data class LivestockItem(
     val dam_id: String? = null,
     val sire_id: String? = null,
     val ownership_history: List<String> = emptyList()
-
+)
 
 data class SaveLivestockRequest(
     val species: String,
