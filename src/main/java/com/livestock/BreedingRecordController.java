@@ -122,6 +122,9 @@ public class BreedingRecordController {
         } else {
             record.setSireId(null);
         }
+        if (BreedingRecord.MATING.equals(type) && record.getSireId() == null) {
+            throw bad("Select a sire animal when recording a mating event");
+        }
 
         LocalDate latestHeat = latestDate(previous, BreedingRecord.HEAT);
         LocalDate latestMating = latestDate(previous, BreedingRecord.MATING);
