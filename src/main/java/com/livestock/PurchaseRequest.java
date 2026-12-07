@@ -66,6 +66,4 @@ public class PurchaseRequest {
     @JsonProperty("resolved_by")
     @Field("resolved_by")
     private String resolvedBy;
-
-
 }
