@@ -234,10 +234,17 @@ private fun LivestockApp() {
                                             }
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf("Newest", "Price: low to high", "Price: high to low", "Oldest").forEach { sort ->
-                                            OutlinedButton(onClick = { marketplaceSort = sort }) {
-                                                Text(if (marketplaceSort == sort) "• $sort" else sort)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf(
+                                            listOf("Newest", "Oldest"),
+                                            listOf("Price: low to high", "Price: high to low")
+                                        ).forEach { sortRow ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                sortRow.forEach { sort ->
+                                                    OutlinedButton(onClick = { marketplaceSort = sort }) {
+                                                        Text(if (marketplaceSort == sort) "• $sort" else sort)
+                                                    }
+                                                }
                                             }
                                         }
                                     }
