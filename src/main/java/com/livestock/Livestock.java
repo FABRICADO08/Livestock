@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -45,15 +46,6 @@ public class Livestock {
 
     private String location;
 
-    @JsonProperty("id_tag")
-    @Field("id_tag")
-    private String idTag;
-
-    @Field("id_tag_normalized")
-    private String idTagNormalized;
-
-    private String notes;
-
     @JsonProperty("color_markings")
     @Field("color_markings")
     private String colorMarkings;
@@ -68,7 +60,23 @@ public class Livestock {
 
     @JsonProperty("ownership_history")
     @Field("ownership_history")
-    private List<String> ownershipHistory = new ArrayList<>();
+    private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
+
+    @JsonProperty("rfid_tag")
+    @Field("rfid_tag")
+    private String rfidTag;
+
+    @Field("rfid_tag_normalized")
+    private String rfidTagNormalized;
+
+    @JsonProperty("id_tag")
+    @Field("id_tag")
+    private String idTag;
+
+    @Field("id_tag_normalized")
+    private String idTagNormalized;
+
+    private String notes;
 
     @JsonProperty("registration_date")
     @Field("registration_date")
@@ -228,6 +236,39 @@ public class Livestock {
         this.location = location;
     }
 
+    public String getColorMarkings() { return colorMarkings; }
+    public void setColorMarkings(String colorMarkings) { this.colorMarkings = colorMarkings; }
+
+    public String getDamId() { return damId; }
+    public void setDamId(String damId) { this.damId = blankToNull(damId); }
+
+    public String getSireId() { return sireId; }
+    public void setSireId(String sireId) { this.sireId = blankToNull(sireId); }
+
+    public List<Map<String, Object>> getOwnershipHistory() { return ownershipHistory; }
+    public void setOwnershipHistory(List<Map<String, Object>> ownershipHistory) {
+        this.ownershipHistory = ownershipHistory == null ? new ArrayList<>() : ownershipHistory;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    public String getRfidTag() { return rfidTag; }
+
+    public void setRfidTag(String rfidTag) {
+        this.rfidTag = rfidTag;
+        this.rfidTagNormalized = normalizeRfidTag(rfidTag);
+    }
+
+    String getRfidTagNormalized() { return rfidTagNormalized; }
+
+    void setRfidTagNormalized(String value) { this.rfidTagNormalized = value; }
+
+    public static String normalizeRfidTag(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
     public String getIdTag() {
         return idTag;
     }
@@ -248,15 +289,6 @@ public class Livestock {
     public static String normalizeIdTag(String idTag) {
         return idTag == null || idTag.isBlank() ? null : idTag.trim().toUpperCase(java.util.Locale.ROOT);
     }
-
-    public String getColorMarkings() { return colorMarkings; }
-    public void setColorMarkings(String colorMarkings) { this.colorMarkings = colorMarkings; }
-    public String getDamId() { return damId; }
-    public void setDamId(String damId) { this.damId = damId; }
-    public String getSireId() { return sireId; }
-    public void setSireId(String sireId) { this.sireId = sireId; }
-    public List<String> getOwnershipHistory() { return ownershipHistory; }
-    public void setOwnershipHistory(List<String> ownershipHistory) { this.ownershipHistory = ownershipHistory == null ? new ArrayList<>() : ownershipHistory; }
 
     public String getNotes() {
         return notes;

@@ -112,6 +112,7 @@
                                 <option value="ACTIVE" selected>Active</option>
                                 <option value="SOLD">Sold</option>
                                 <option value="DEAD">Dead</option>
+                                <option value="ARCHIVED">Archived</option>
                             </select>
                         </div>
                         <div class="col-md-6 mb-3">
@@ -177,15 +178,42 @@
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="id-tag" class="form-label fw-bold">ID Tag/Ear Tag</label>
-                            <input type="text" class="form-control" id="id-tag" placeholder="e.g., EAR-001">
+                            <input type="text" class="form-control" id="id-tag" placeholder="e.g., EAR-001" required>
                             <div class="form-text" id="id-tag-hint" style="display:none">ID tag cannot be changed after the animal is created.</div>
                         </div>
                     </div>
 
                     <div class="row">
-                        <div class="col-md-4 mb-3"><label for="color-markings" class="form-label fw-bold">Colour / Markings</label><input type="text" class="form-control" id="color-markings" maxlength="160" placeholder="e.g., Black with white face"></div>
-                        <div class="col-md-4 mb-3"><label for="dam-id" class="form-label fw-bold">Dam (Parent animal ID)</label><input type="text" class="form-control" id="dam-id" placeholder="Optional linked animal ID"></div>
-                        <div class="col-md-4 mb-3"><label for="sire-id" class="form-label fw-bold">Sire (Parent animal ID)</label><input type="text" class="form-control" id="sire-id" placeholder="Optional linked animal ID"></div>
+                        <div class="col-md-6 mb-3">
+                            <label for="rfid-tag" class="form-label fw-bold">RFID Tag</label>
+                            <input type="text" class="form-control" id="rfid-tag" maxlength="100" placeholder="Optional RFID identifier">
+                            <div class="form-text">Must be unique across livestock records.</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="color-markings" class="form-label fw-bold">Colour / Markings</label>
+                            <input type="text" class="form-control" id="color-markings" maxlength="120" placeholder="e.g., Red with white face">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="dam-id" class="form-label fw-bold">Dam ID (Mother)</label>
+                            <input type="text" class="form-control" id="dam-id" placeholder="Parent animal record ID">
+                            <div class="form-text">Must be a female animal of the same species.</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="sire-id" class="form-label fw-bold">Sire ID (Father)</label>
+                            <input type="text" class="form-control" id="sire-id" placeholder="Parent animal record ID">
+                            <div class="form-text">Must be a male animal of the same species.</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="offspring-ids" class="form-label fw-bold">Offspring</label>
+                            <input type="text" class="form-control" id="offspring-ids" readonly placeholder="Linked offspring appear here">
+                            <div class="form-text">Automatically populated from linked offspring records.</div>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="ownership-history-section" hidden>
+                        <label class="form-label fw-bold">Ownership History</label>
+                        <div class="list-group" id="ownership-history"></div>
                     </div>
 
                     <div class="row">

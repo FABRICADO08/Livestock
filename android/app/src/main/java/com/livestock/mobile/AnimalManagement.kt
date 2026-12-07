@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AnimalEditorDialog(
     animal: LivestockItem?,
+    isAdmin: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -49,15 +51,23 @@ fun AnimalEditorDialog(
     var species by remember(animal) { mutableStateOf(animal?.species.orEmpty()) }
     var breed by remember(animal) { mutableStateOf(animal?.breed.orEmpty()) }
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
+    var rfidTag by remember(animal) { mutableStateOf(animal?.rfid_tag.orEmpty()) }
+    var ownerEmail by remember(animal) { mutableStateOf(animal?.created_by_email.orEmpty()) }
     var gender by remember(animal) { mutableStateOf(animal?.gender.orEmpty()) }
     var dateOfBirth by remember(animal) { mutableStateOf(animal?.date_of_birth.orEmpty()) }
+    var acquisitionDate by remember(animal) { mutableStateOf(animal?.acquisition_date.orEmpty()) }
+    var classification by remember(animal) { mutableStateOf(animal?.classification.orEmpty()) }
+    var productionType by remember(animal) { mutableStateOf(animal?.production_type.orEmpty()) }
+    var vaccinationStatus by remember(animal) { mutableStateOf(animal?.vaccination_status.orEmpty()) }
+    var status by remember(animal) { mutableStateOf(animal?.status ?: "ACTIVE") }
     var weight by remember(animal) { mutableStateOf(animal?.weight?.toString().orEmpty()) }
     var health by remember(animal) { mutableStateOf(animal?.health_status ?: "Healthy") }
     var location by remember(animal) { mutableStateOf(animal?.location.orEmpty()) }
-    var markings by remember(animal) { mutableStateOf(animal?.color_markings.orEmpty()) }
+    var colorMarkings by remember(animal) { mutableStateOf(animal?.color_markings.orEmpty()) }
     var damId by remember(animal) { mutableStateOf(animal?.dam_id.orEmpty()) }
     var sireId by remember(animal) { mutableStateOf(animal?.sire_id.orEmpty()) }
-    var notes by remember(animal) { mutableStateOf("") }
+    var notes by remember(animal) { mutableStateOf(animal?.notes.orEmpty()) }
+    var forSale by remember(animal) { mutableStateOf(animal?.for_sale ?: true) }
     var price by remember(animal) { mutableStateOf(animal?.price?.toString().orEmpty()) }
     var saving by remember { mutableStateOf(false) }
 
@@ -72,14 +82,42 @@ fun AnimalEditorDialog(
                 OutlinedTextField(species, { species = it }, label = { Text("Species *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(breed, { breed = it }, label = { Text("Breed") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
+                OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(rfidTag, { rfidTag = it }, label = { Text("RFID tag (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (isAdmin) {
+                    OutlinedTextField(ownerEmail, { ownerEmail = it }, label = { Text("Assign to seller email *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
                 OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(acquisitionDate, { acquisitionDate = it }, label = { Text("Acquisition date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(classification, { classification = it }, label = { Text("Classification") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(productionType, { productionType = it }, label = { Text("Production type") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(vaccinationStatus, { vaccinationStatus = it }, label = { Text("Vaccination status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Animal status: ACTIVE, SOLD, DEAD or ARCHIVED") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(health, { health = it }, label = { Text("Health status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(location, { location = it }, label = { Text("Farm / camp / location") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(markings, { markings = it }, label = { Text("Colour / markings") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(damId, { damId = it }, label = { Text("Dam parent animal ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire parent animal ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(location, { location = it }, label = { Text("Location / camp") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(colorMarkings, { colorMarkings = it }, label = { Text("Colour / markings") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(damId, { damId = it }, label = { Text("Dam ID (female parent)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(sireId, { sireId = it }, label = { Text("Sire ID (male parent)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (animal != null) {
+                    Text("Offspring: " + animal.offspring_ids.joinToString().ifBlank { "None linked" }, style = MaterialTheme.typography.bodySmall)
+                    Text("Ownership history", style = MaterialTheme.typography.titleSmall)
+                    if (animal.ownership_history.isEmpty()) {
+                        Text("No ownership changes recorded.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        animal.ownership_history.asReversed().forEach { event ->
+                            Text(
+                                "${event["changed_at"] ?: "Date unavailable"} · ${event["from_owner"] ?: "Initial registration"} → ${event["to_owner"] ?: "Unknown owner"}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Checkbox(checked = forSale, onCheckedChange = { forSale = it })
+                    Text("List this animal for sale")
+                }
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Text("Required fields are marked with *.", style = MaterialTheme.typography.bodySmall)
@@ -87,7 +125,10 @@ fun AnimalEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = !saving && species.isNotBlank() && tag.isNotBlank() && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}")),
+                enabled = !saving && species.isNotBlank() && breed.isNotBlank() && tag.isNotBlank()
+                    && gender.isNotBlank() && classification.isNotBlank()
+                    && dateOfBirth.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))
+                    && (!isAdmin || ownerEmail.isNotBlank()),
                 onClick = {
                     val payload = SaveLivestockRequest(
                         species = species.trim(),
@@ -96,14 +137,21 @@ fun AnimalEditorDialog(
                         health_status = health.trim().ifBlank { "Healthy" },
                         gender = gender.trim().ifBlank { null },
                         date_of_birth = dateOfBirth.trim(),
+                        acquisition_date = acquisitionDate.trim().ifBlank { null },
+                        classification = classification.trim().ifBlank { null },
+                        production_type = productionType.trim().ifBlank { null },
+                        vaccination_status = vaccinationStatus.trim().ifBlank { null },
+                        status = status.trim().ifBlank { "ACTIVE" },
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
-                        notes = notes.trim().ifBlank { null },
-                        for_sale = price.toDoubleOrNull() != null,
-                        price = price.toDoubleOrNull(),
-                        color_markings = markings.trim().ifBlank { null },
+                        rfid_tag = rfidTag.trim().ifBlank { null },
+                        color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
-                        sire_id = sireId.trim().ifBlank { null }
+                        sire_id = sireId.trim().ifBlank { null },
+                        owner_email = ownerEmail.trim().ifBlank { null },
+                        notes = notes.trim().ifBlank { null },
+                        for_sale = forSale,
+                        price = price.toDoubleOrNull()
                     )
                     scope.launch {
                         saving = true

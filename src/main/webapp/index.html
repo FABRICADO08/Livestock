@@ -49,6 +49,7 @@
                     <button class="nav-link-item" data-view="animals"><i class="bi bi-bucket"></i>Animals</button>
                     <button class="nav-link-item" data-view="sold"><i class="bi bi-check2-circle"></i>Sold</button>
                     <button class="nav-link-item" data-view="dead"><i class="bi bi-x-octagon"></i>Dead</button>
+                    <button class="nav-link-item" data-view="archived"><i class="bi bi-archive"></i>Archived</button>
                     <button class="nav-link-item" data-view="sales"><i class="bi bi-cart3"></i>Sales</button>
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
@@ -63,6 +64,7 @@
                     <button class="nav-link-item" data-view="animals"><i class="bi bi-bucket"></i>My Animals</button>
                     <button class="nav-link-item" data-view="sold"><i class="bi bi-check2-circle"></i>Sold</button>
                     <button class="nav-link-item" data-view="dead"><i class="bi bi-x-octagon"></i>Dead</button>
+                    <button class="nav-link-item" data-view="archived"><i class="bi bi-archive"></i>Archived</button>
                     <button class="nav-link-item" data-view="sales"><i class="bi bi-cart3"></i>Sales</button>
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
@@ -257,13 +259,39 @@
                         <div class="row g-2 mb-3">
                             <div class="col-12 col-md-8">
                                 <input type="text" id="search-input" class="form-control" placeholder="Search by species, breed, or ID tag...">
-                                <select id="species-filter" class="form-select mt-2"><option value="">All Species</option><option value="Cattle">Cattle</option><option value="Sheep">Sheep</option><option value="Goat">Goat</option><option value="Pig">Pig</option><option value="Poultry">Poultry</option></select>
-                                <select id="gender-filter" class="form-select mt-2"><option value="">All Genders</option><option value="Male">Male</option><option value="Female">Female</option></select>
                             </div>
-                            <div class="col-12 col-md-4">
-                                <select id="record-status-filter" class="form-select mt-2"><option value="">Active herd</option><option value="ARCHIVED">Archived records</option></select>
-                                <select id="health-filter" class="form-select">
-                                    <option value="">All Status</option>
+                            <div class="col-6 col-md-3">
+                                <select id="species-filter" class="form-select" aria-label="Filter by species">
+                                    <option value="">All species</option>
+                                    <option value="Cattle">Cattle</option>
+                                    <option value="Sheep">Sheep</option>
+                                    <option value="Goat">Goat</option>
+                                    <option value="Pig">Pig</option>
+                                    <option value="Poultry">Poultry</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <input id="breed-filter" class="form-control" placeholder="Filter breed" aria-label="Filter by breed">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <select id="gender-filter" class="form-select" aria-label="Filter by gender">
+                                    <option value="">All genders</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <select id="status-filter" class="form-select" aria-label="Filter by animal status">
+                                    <option value="">Active animals</option>
+                                    <option value="ALL">All statuses</option>
+                                    <option value="SOLD">Sold</option>
+                                    <option value="DEAD">Dead</option>
+                                    <option value="ARCHIVED">Archived</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <select id="health-filter" class="form-select" aria-label="Filter by health">
+                                    <option value="">All health statuses</option>
                                     <option value="healthy">Healthy Only</option>
                                     <option value="sick">Sick Only</option>
                                 </select>
@@ -347,6 +375,35 @@
                                     </tr>
                                 </thead>
                                 <tbody id="dead-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================== ARCHIVED VIEW ===================== -->
+            <section id="view-archived" style="display:none">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <span>Archived Animals</span>
+                        <button class="btn btn-sm btn-outline-secondary" id="archived-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                    </div>
+                    <div class="panel-body">
+                        <div class="table-responsive-lg">
+                            <table class="table table-hover mb-0 mobile-card-table">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID Tag</th>
+                                        <th>Species</th>
+                                        <th>Breed</th>
+                                        <th>Age</th>
+                                        <th>Weight</th>
+                                        <th>Status</th>
+                                        <th>Owner</th>
+                                        <th class="table-actions text-center">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="archived-table-body"></tbody>
                             </table>
                         </div>
                     </div>
@@ -734,7 +791,6 @@
                     <button type="button" class="btn btn-dark" id="view-dead-btn" style="display:none">
                         <i class="bi bi-heartbreak"></i> Mark as Dead
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" id="view-archive-btn" style="display:none"><i class="bi bi-archive"></i> Archive</button>
                     <button type="button" class="btn btn-warning" id="view-edit-btn">
                         <i class="bi bi-pencil"></i> Edit
                     </button>

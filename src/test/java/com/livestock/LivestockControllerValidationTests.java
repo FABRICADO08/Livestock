@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -82,7 +83,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")))
                 .andExpect(jsonPath("$.message", is("Record saved successfully")))
                 .andExpect(jsonPath("$.id", is("abc123")));
@@ -197,32 +198,139 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.breed", is("Angus")));
     }
 
-    @Test
-    void getByIdRejectsAnotherOwnersAnimal() throws Exception {
-        MockHttpSession session = sessionAs("user@example.com");
-        Livestock existing = new Livestock();
-        existing.setId("other-animal");
-        existing.setCreatedByEmail("different@example.com");
-        when(livestockRepository.findById("other-animal")).thenReturn(Optional.of(existing));
 
-        mockMvc.perform(get("/api/livestock/other-animal").session(session))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error", is("You can only view your own livestock records")));
+    @Test
+    void createPersistsExpandedHerdProfileAndInitialOwnershipHistory() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock dam = new Livestock();
+        dam.setId("dam-1");
+        dam.setSpecies("Cattle");
+        dam.setGender("Female");
+        when(livestockRepository.findById("dam-1")).thenReturn(Optional.of(dam));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("calf-1");
+            return saved;
+        });
+
+        String body = "{"
+                + "\"species\":\"Cattle\","
+                + "\"breed\":\"Bonsmara\","
+                + "\"gender\":\"Male\","
+                + "\"date_of_birth\":\"2025-01-10\","
+                + "\"color_markings\":\"Red with white face\","
+                + "\"dam_id\":\"dam-1\""
+                + "}";
+
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status", is("success")));
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        Livestock saved = captor.getValue();
+        org.assertj.core.api.Assertions.assertThat(saved.getColorMarkings()).isEqualTo("Red with white face");
+        org.assertj.core.api.Assertions.assertThat(saved.getDamId()).isEqualTo("dam-1");
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(saved.getOwnershipHistory().get(0))
+                .containsEntry("to_owner", "user@example.com");
     }
 
     @Test
-    void createRejectsParentOwnedByAnotherUser() throws Exception {
+    void createRejectsDamWithWrongGender() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
-        Livestock parent = new Livestock();
-        parent.setId("parent-animal");
-        parent.setCreatedByEmail("different@example.com");
-        when(livestockRepository.findById("parent-animal")).thenReturn(Optional.of(parent));
+        Livestock bull = new Livestock();
+        bull.setId("bull-1");
+        bull.setSpecies("Cattle");
+        bull.setGender("Male");
+        when(livestockRepository.findById("bull-1")).thenReturn(Optional.of(bull));
 
-        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2022-01-01\",\"dam_id\":\"parent-animal\"}";
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"dam_id\":\"bull-1\"}";
+
         mockMvc.perform(post("/api/livestock/").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", is("Linked parents must belong to the same owner")));
+                .andExpect(jsonPath("$.error", is("The selected dam must be female")));
+    }
+
+    @Test
+    void getByIdReturnsExpandedRelationshipsAndOwnershipHistory() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("calf-1");
+        existing.setSpecies("Cattle");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setColorMarkings("Black");
+        existing.setDamId("dam-1");
+        existing.setSireId("sire-1");
+        existing.setOwnershipHistory(java.util.List.of(java.util.Map.of(
+                "from_owner", "previous@example.com",
+                "to_owner", "user@example.com")));
+        when(livestockRepository.findById("calf-1")).thenReturn(Optional.of(existing));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+
+        mockMvc.perform(get("/api/livestock/calf-1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.color_markings", is("Black")))
+                .andExpect(jsonPath("$.dam_id", is("dam-1")))
+                .andExpect(jsonPath("$.sire_id", is("sire-1")))
+                .andExpect(jsonPath("$.ownership_history[0].to_owner", is("user@example.com")));
+    }
+
+
+    @Test
+    void getByIdAllowsAnotherFarmUsersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock privateAnimal = new Livestock();
+        privateAnimal.setId("private-1");
+        privateAnimal.setSpecies("Cattle");
+        privateAnimal.setCreatedByEmail("another@example.com");
+        privateAnimal.setForSale(false);
+        when(livestockRepository.findById("private-1")).thenReturn(Optional.of(privateAnimal));
+
+        mockMvc.perform(get("/api/livestock/private-1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("private-1")));
+    }
+
+    @Test
+    void getByIdAllowsAnotherUsersActiveMarketplaceListing() throws Exception {
+        MockHttpSession session = sessionAs("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock listing = new Livestock();
+        listing.setId("listing-1");
+        listing.setSpecies("Cattle");
+        listing.setCreatedByEmail("seller@example.com");
+        listing.setForSale(true);
+        listing.setStatus("ACTIVE");
+        when(livestockRepository.findById("listing-1")).thenReturn(Optional.of(listing));
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(listing));
+
+        mockMvc.perform(get("/api/livestock/listing-1").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id", is("listing-1")))
+                .andExpect(jsonPath("$.created_by_email").doesNotExist())
+                .andExpect(jsonPath("$.ownership_history").doesNotExist())
+                .andExpect(jsonPath("$.notes").doesNotExist());
+    }
+
+
+    @Test
+    void buyerCannotReadAnotherUsersPrivateAnimal() throws Exception {
+        MockHttpSession session = sessionAs("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock privateAnimal = new Livestock();
+        privateAnimal.setId("private-2");
+        privateAnimal.setSpecies("Cattle");
+        privateAnimal.setCreatedByEmail("seller@example.com");
+        privateAnimal.setForSale(false);
+        privateAnimal.setStatus("ARCHIVED");
+        when(livestockRepository.findById("private-2")).thenReturn(Optional.of(privateAnimal));
+
+        mockMvc.perform(get("/api/livestock/private-2").session(session))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error", is("Buyers can access active marketplace listings only")));
     }
 
     @Test
@@ -298,7 +406,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")));
 
         ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
@@ -316,13 +424,36 @@ class LivestockControllerValidationTests {
         Livestock existing = new Livestock();
         existing.setId("abc123");
         existing.setSpecies("Cattle");
-        existing.setStatus("SOLD");
         existing.setCreatedByEmail("user@example.com");
+        existing.setStatus("SOLD");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("SOLD")));
+    }
+
+
+    @Test
+    void updateCanArchiveAnimalWithoutDeletingItsRecord() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setStatus("ACTIVE");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2020-01-15\",\"status\":\"ARCHIVED\"}";
+
+        mockMvc.perform(put("/api/livestock/abc123").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("success")));
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("ARCHIVED");
     }
 
     @Test
@@ -349,4 +480,50 @@ class LivestockControllerValidationTests {
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("SOLD");
     }
+
+    @Test
+    void createPersistsRfidTagAndRejectsDuplicateCaseInsensitively() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("existing-1");
+        existing.setRfidTag("RFID-001");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+        String duplicateBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"rfid-001\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(duplicateBody))
+                .andExpect(status().isConflict());
+
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of());
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("new-1");
+            return saved;
+        });
+        String validBody = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-01-10\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"RFID-002\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(validBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code", is(201)));
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("RFID-002");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTagNormalized()).isEqualTo("RFID-002");
+    }
+
+
+    @Test
+    void livestockListQueryIsScopedToTheSignedInOwner() throws Exception {
+        MockHttpSession session = sessionAs("owner@example.com");
+        when(mongoTemplate.find(any(Query.class), org.mockito.ArgumentMatchers.eq(Livestock.class)))
+                .thenReturn(java.util.List.of());
+
+        mockMvc.perform(get("/api/livestock/?status=ALL").session(session))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(queryCaptor.capture(), org.mockito.ArgumentMatchers.eq(Livestock.class));
+        org.assertj.core.api.Assertions.assertThat(queryCaptor.getValue().getQueryObject().toJson())
+                .doesNotContain("owner@example.com");
+    }
+
 }

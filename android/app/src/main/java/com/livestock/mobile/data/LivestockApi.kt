@@ -33,7 +33,10 @@ interface LivestockApi {
     suspend fun vaccinationsDue(): List<Map<String, Any?>>
 
     @GET("api/livestock/")
-    suspend fun livestock(@Query("status") status: String? = null): List<LivestockItem>
+    suspend fun livestock(): List<LivestockItem>
+
+    @GET("api/livestock/")
+    suspend fun livestockByStatus(@Query("status") status: String): List<LivestockItem>
 
     @GET("api/livestock/marketplace")
     suspend fun marketplace(): List<LivestockItem>
@@ -45,7 +48,10 @@ interface LivestockApi {
     suspend fun updateLivestock(@Path("id") id: String, @Body body: SaveLivestockRequest): Map<String, Any?>
 
     @PUT("api/livestock/{id}/status")
-    suspend fun updateLivestockStatus(@Path("id") id: String, @Body body: Map<String, String>): Map<String, Any?>
+    suspend fun updateLivestockStatus(
+        @Path("id") id: String,
+        @Body body: Map<String, String>
+    ): Map<String, Any?>
 
     @DELETE("api/livestock/{id}")
     suspend fun deleteLivestock(@Path("id") id: String): Map<String, Any?>

@@ -4,16 +4,18 @@ async function loadLivestock() {
     try {
         const searchTerm = document.getElementById('search-input')?.value || '';
         const filter = document.getElementById('health-filter')?.value || '';
-        const species = document.getElementById('species-filter')?.value || '';
         const gender = document.getElementById('gender-filter')?.value || '';
-        const recordStatus = document.getElementById('record-status-filter')?.value || '';
+        const species = document.getElementById('species-filter')?.value || '';
+        const breed = document.getElementById('breed-filter')?.value || '';
+        const status = document.getElementById('status-filter')?.value || '';
 
         let url = `/api/livestock/?page=${currentPage}&limit=${pageSize}`;
         if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
         if (filter) url += `&filter=${encodeURIComponent(filter)}`;
-        if (species) url += `&species=${encodeURIComponent(species)}`;
         if (gender) url += `&gender=${encodeURIComponent(gender)}`;
-        if (recordStatus) url += `&status=${encodeURIComponent(recordStatus)}`;
+        if (species) url += `&species=${encodeURIComponent(species)}`;
+        if (breed) url += `&breed=${encodeURIComponent(breed)}`;
+        if (status) url += `&status=${encodeURIComponent(status)}`;
 
         const response = await fetch(url);
         if (!response.ok) {
@@ -53,7 +55,7 @@ function statusBadgeHtml(animal) {
     if (status === 'SOLD') return '<span class="badge bg-info text-dark">Sold</span>';
     if (status === 'DEAD') return '<span class="badge bg-dark">Dead</span>';
     if (status === 'ARCHIVED') return '<span class="badge bg-secondary">Archived</span>';
-    return '<span class="badge bg-secondary">Active</span>';
+    return '<span class="badge bg-success">Active</span>';
 }
 
 function canModifyAnimal(animal) {
@@ -81,6 +83,7 @@ function displayLivestock(animals) {
 
         row.innerHTML = `
             <td data-label="ID Tag">${animal.id_tag || animal.id}</td>
+            <td data-label="RFID">${animal.rfid_tag || '—'}</td>
             <td data-label="Species"><strong>${animal.species}</strong></td>
             <td data-label="Breed">${animal.breed}</td>
             <td data-label="Age">${displayAge !== null ? displayAge : (animal.age ?? 'N/A')}</td>
@@ -172,6 +175,7 @@ function renderStatusList(tbodyId, animals, showPrice) {
         const row = document.createElement('tr');
         const displayAge = calculateAgeFromDateOfBirth(animal.date_of_birth);
         const canModify = canModifyAnimal(animal);
+        const isArchived = animalStatus(animal) === 'ARCHIVED';
         row.innerHTML = `
             <td data-label="ID Tag">${animal.id_tag || animal.id}</td>
             <td data-label="Species"><strong>${animal.species}</strong></td>
@@ -188,12 +192,46 @@ function renderStatusList(tbodyId, animals, showPrice) {
                 <button class="btn btn-sm btn-warning action-btn" data-action="edit" data-id="${animal.id}" title="Edit" ${canModify ? '' : 'disabled'}>
                     <i class="bi bi-pencil"></i>
                 </button>
+                ${isArchived ? `<button class="btn btn-sm btn-success action-btn" data-action="restore" data-id="${animal.id}" title="Restore to active herd" ${canModify ? '' : 'disabled'}>
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>` : ''}
             </td>
         `;
         tableBody.appendChild(row);
     });
 
-    bindRowActions(tableBody, { view: viewDetails, edit: editAnimal });
+    bindRowActions(tableBody, { view: viewDetails, edit: editAnimal, restore: restoreAnimal });
+}
+
+async function restoreAnimal(id) {
+    try {
+        const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
+        if (!animalResponse.ok) throw new Error('Could not load the archived animal');
+        const animal = await animalResponse.json();
+        if (!canModifyAnimal(animal)) {
+            showAlert('You can only restore your own records', 'warning');
+            return;
+        }
+        if (animalStatus(animal) !== 'ARCHIVED') {
+            showAlert('This animal is no longer archived. Refresh the list and try again.', 'warning');
+            return;
+        }
+        if (!confirm(`Restore ${animal.species} (${animal.id_tag || id}) to the active herd?`)) return;
+
+        const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'ACTIVE' })
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.error || 'Could not restore animal');
+        }
+        showAlert('Animal restored to the active herd.', 'success');
+        await Promise.all([loadArchivedAnimals(), loadLivestock()]);
+    } catch (error) {
+        showAlert('Error restoring animal: ' + error.message, 'danger');
+    }
 }
 
 async function editAnimal(id) {
@@ -273,9 +311,6 @@ async function viewDetails(id) {
                 <p><strong>Breed:</strong> ${animal.breed}</p>
                 <p><strong>Gender:</strong> ${animal.gender}</p>
                 <p><strong>Classification:</strong> ${animal.classification}</p>
-                <p><strong>Colour / Markings:</strong> ${animal.color_markings || 'N/A'}</p>
-                <p><strong>Dam ID:</strong> ${animal.dam_id || 'N/A'}</p>
-                <p><strong>Sire ID:</strong> ${animal.sire_id || 'N/A'}</p>
                 <p><strong>Age:</strong> ${calculateAgeFromDateOfBirth(animal.date_of_birth) ?? animal.age} years</p>
                 <p><strong>Weight:</strong> ${animal.weight} kg</p>
             </div>
@@ -285,7 +320,13 @@ async function viewDetails(id) {
                 <p><strong>Vaccination:</strong> ${animal.vaccination_status || 'N/A'}</p>
                 <p><strong>Production Type:</strong> ${animal.production_type || 'N/A'}</p>
                 <p><strong>Location:</strong> ${animal.location || 'N/A'}</p>
+                <p><strong>Colour / Markings:</strong> ${animal.color_markings || 'N/A'}</p>
+                <p><strong>Dam (Mother) ID:</strong> ${animal.dam_id || 'N/A'}</p>
+                <p><strong>Sire (Father) ID:</strong> ${animal.sire_id || 'N/A'}</p>
+                <p><strong>Offspring IDs:</strong> ${(animal.offspring_ids || []).join(', ') || 'None linked'}</p>
                 <p><strong>ID Tag:</strong> ${animal.id_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${animal.rfid_tag || 'N/A'}</p>
+                <p><strong>RFID Tag:</strong> ${escapeProfileText(animal.rfid_tag || 'N/A')}</p>
                 <p><strong>Price:</strong> ${formatPrice(animal.price)}</p>
                 <p><strong>Seller:</strong> ${animal.created_by || 'N/A'}</p>
             </div>
@@ -294,8 +335,11 @@ async function viewDetails(id) {
         <hr>
         <p><strong>Date of Birth:</strong> ${animal.date_of_birth || 'N/A'}</p>
         <p><strong>Acquisition Date:</strong> ${animal.acquisition_date || 'N/A'}</p>
-        <p><strong>Ownership history:</strong> ${(animal.ownership_history || []).join(' → ') || 'N/A'}</p>
         <p><strong>Notes:</strong> ${animal.notes || 'None'}</p>
+        <h6 class="mt-3">Ownership History</h6>
+        <div class="list-group list-group-flush mb-3">
+            ${(animal.ownership_history || []).slice().reverse().map(event => '<div class="list-group-item px-0"><small>' + (event.changed_at ? new Date(event.changed_at).toLocaleString() : 'Date unavailable') + ' · ' + (event.from_owner || 'Initial registration') + ' → ' + (event.to_owner || 'Unknown owner') + (event.reason ? ' · ' + event.reason : '') + '</small></div>').join('') || '<div class="text-muted small">No ownership history available.</div>'}
+        </div>
         <p><strong>Created By:</strong> ${animal.created_by || 'N/A'}</p>
         <p><strong>Updated By:</strong> ${animal.updated_by || 'N/A'}</p>
         <p><small class="text-muted">Created: ${animal.created_at ? new Date(animal.created_at).toLocaleString() : 'N/A'} | Updated: ${animal.updated_at ? new Date(animal.updated_at).toLocaleString() : 'N/A'}</small></p>
@@ -351,28 +395,6 @@ async function viewDetails(id) {
         };
     }
 
-    const archiveBtn = document.getElementById('view-archive-btn');
-    if (archiveBtn) {
-        const canChangeArchive = canModifyAnimal(animal) && ['ACTIVE', 'ARCHIVED'].includes(animalStatus(animal));
-        archiveBtn.style.display = canChangeArchive ? '' : 'none';
-        const restoring = animalStatus(animal) === 'ARCHIVED';
-        archiveBtn.innerHTML = restoring ? '<i class="bi bi-arrow-counterclockwise"></i> Restore' : '<i class="bi bi-archive"></i> Archive';
-        archiveBtn.onclick = async () => {
-            if (!confirm(restoring ? 'Restore this animal to the active herd?' : 'Archive this animal? It will be hidden from the active herd but retained in records.')) return;
-            try {
-                const response = await fetch('/api/livestock/' + encodeURIComponent(animal.id) + '/status', {
-                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: restoring ? 'ACTIVE' : 'ARCHIVED' })
-                });
-                const result = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(result.error || 'Could not archive animal');
-                bootstrap.Modal.getInstance(document.getElementById('viewModal'))?.hide();
-                showAlert(restoring ? 'Animal restored to the active herd.' : 'Animal archived. Its record has been retained.', 'success');
-                await loadLivestock();
-            } catch (error) { showAlert(error.message, 'danger'); }
-        };
-    }
-
     new bootstrap.Modal(document.getElementById('viewModal')).show();
     loadHealthRecordsIntoDetail(animal);
 }
@@ -410,6 +432,10 @@ function renderDetailPhotos(animal) {
 async function loadHealthRecordsIntoDetail(animal) {
     const container = document.getElementById('detail-health-records');
     if (!container) return;
+    if (currentUser && currentUser.role === 'BUYER') {
+        container.textContent = 'Health records are available to farm users only.';
+        return;
+    }
     try {
         const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
         if (!response.ok) {
@@ -531,3 +557,20 @@ async function deleteHealthRecord(livestockId, recordId) {
 
 /* ---------------- In-app notifications ---------------- */
 
+
+async function loadArchivedAnimals() {
+    const body = document.getElementById('archived-table-body');
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading archived animals…</td></tr>';
+    try {
+        const response = await fetch('/api/livestock/?status=ARCHIVED&page=0&limit=100');
+        if (!response.ok) throw new Error('Could not load archived animals');
+        const animals = await response.json();
+        renderStatusList('archived-table-body',
+            currentUser && currentUser.role === 'ADMIN' ? animals : animals.filter(isOwnAnimal),
+            false);
+    } catch (error) {
+        body.innerHTML = '<tr><td colspan="8" class="text-center text-danger py-4">Could not load archived animals.</td></tr>';
+        showAlert(error.message, 'danger');
+    }
+}
