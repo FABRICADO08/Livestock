@@ -64,6 +64,7 @@ private fun LivestockApp() {
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var archivedMode by remember { mutableStateOf(false) }
     var herdQuery by remember { mutableStateOf("") }
     var herdGender by remember { mutableStateOf("All") }
     var marketplaceQuery by remember { mutableStateOf("") }
@@ -79,7 +80,7 @@ private fun LivestockApp() {
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
-            else -> animals = ApiClient.api.livestock()
+            else -> animals = ApiClient.api.livestock(if (archivedMode) "ARCHIVED" else null)
         }
     }
 
@@ -212,7 +213,13 @@ private fun LivestockApp() {
                                 Text(if (tab == 1) "My livestock" else "Marketplace", style = MaterialTheme.typography.titleLarge)
                                 if (loading) CircularProgressIndicator()
                                 if (tab == 1 && user?.role != "BUYER") {
-                                    Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
+                                        OutlinedButton(onClick = {
+                                            archivedMode = !archivedMode
+                                            scope.launch { runCatching { animals = ApiClient.api.livestock(if (archivedMode) "ARCHIVED" else null) }.onFailure { error = it.message } }
+                                        }) { Text(if (archivedMode) "Show active herd" else "Archived records") }
+                                    }
                                 }
                                 val visibleAnimals = if (tab == 2) {
                                     animals.filter { animal ->
@@ -296,14 +303,14 @@ private fun LivestockApp() {
                                                         Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
-                                                        if (animal.status.equals("ACTIVE", ignoreCase = true) || animal.status.isNullOrBlank()) {
+                                                        if ((animal.status ?: "ACTIVE").equals(if (archivedMode) "ARCHIVED" else "ACTIVE", ignoreCase = true)) {
                                                             Button(onClick = {
                                                                 scope.launch {
-                                                                    runCatching { ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ARCHIVED")) }
-                                                                        .onSuccess { animals = ApiClient.api.livestock(); error = "Animal archived. Its record has been retained." }
+                                                                    runCatching { ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to if (archivedMode) "ACTIVE" else "ARCHIVED")) }
+                                                                        .onSuccess { animals = ApiClient.api.livestock(if (archivedMode) "ARCHIVED" else null); error = if (archivedMode) "Animal restored to the active herd." else "Animal archived. Its record has been retained." }
                                                                         .onFailure { error = it.message ?: "Could not archive animal." }
                                                                 }
-                                                            }) { Text("Archive") }
+                                                            }) { Text(if (archivedMode) "Restore" else "Archive") }
                                                         }
                                                         Button(onClick = {
                                                             scope.launch {
@@ -444,7 +451,7 @@ private fun LivestockApp() {
                 showAnimalEditor = false
                 editingAnimal = null
                 scope.launch {
-                    runCatching { animals = ApiClient.api.livestock(); stats = ApiClient.api.stats() }
+                    runCatching { animals = ApiClient.api.livestock(if (archivedMode) "ARCHIVED" else null); stats = ApiClient.api.stats() }
                         .onFailure { error = it.message ?: "Saved, but refresh failed." }
                 }
                 error = "Animal saved successfully."
