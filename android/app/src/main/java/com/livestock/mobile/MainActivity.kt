@@ -332,6 +332,16 @@ private fun LivestockApp() {
                                                 if (tab == 1 && user?.role != "BUYER") {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
+                                                        Button(onClick = {
+                                                            scope.launch {
+                                                                runCatching {
+                                                                    ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ARCHIVED"))
+                                                                    allAnimals = ApiClient.api.livestockByStatus("ALL")
+                                                                    archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
+                                                                }.onSuccess { error = "Animal archived." }
+                                                                    .onFailure { error = it.message ?: "Could not archive animal." }
+                                                            }
+                                                        }) { Text("Archive") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         Button(onClick = {
@@ -450,7 +460,17 @@ private fun LivestockApp() {
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
                                                 Text("Status: ${animal.status ?: "ARCHIVED"}")
                                                 animal.color_markings?.let { Text("Colour / markings: $it") }
-                                                Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit / restore") }
+                                                Button(onClick = {
+                                                    scope.launch {
+                                                        runCatching {
+                                                            ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ACTIVE"))
+                                                            archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
+                                                            allAnimals = ApiClient.api.livestockByStatus("ALL")
+                                                        }.onSuccess { error = "Animal restored to the active herd." }
+                                                            .onFailure { error = it.message ?: "Could not restore animal." }
+                                                    }
+                                                }) { Text("Restore") }
+                                                Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
                                             }
                                         }
                                     }
