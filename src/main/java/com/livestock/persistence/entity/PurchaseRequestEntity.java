@@ -3,9 +3,11 @@ package com.livestock.persistence.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.util.Date;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -30,4 +32,10 @@ public class PurchaseRequestEntity {
     @Column(name = "created_at") private Date createdAt;
     @Column(name = "resolved_at") private Date resolvedAt;
     @Column(name = "resolved_by") private String resolvedBy;
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }
