@@ -148,7 +148,7 @@ fun AnimalEditorDialog(
                         rfid_tag = rfidTag.trim(),
                         color_markings = colorMarkings.trim().ifBlank { null },
                         dam_id = damId.trim().ifBlank { null },
-                        sire_id = sireId.trim().ifBlank { null },
+                        sire_id = if (normalizedType in listOf("MATING", "PREGNANCY_CONFIRMATION", "BIRTH")) sireId.trim().ifBlank { null } else null,
                         owner_email = ownerEmail.trim().ifBlank { null },
                         notes = notes.trim().ifBlank { null },
                         for_sale = forSale,
