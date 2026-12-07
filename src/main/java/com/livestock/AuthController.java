@@ -136,6 +136,8 @@ public class AuthController {
 
         String role = upsertUserAndResolveRole(tokenInfo.email, tokenInfo.sub, tokenInfo.name);
 
+        // Prevent session fixation by issuing a fresh identifier after authentication.
+        request.changeSessionId();
         session.setAttribute("userEmail", tokenInfo.email);
         session.setAttribute("userRole", role);
         session.setAttribute("userPicture", tokenInfo.picture);
