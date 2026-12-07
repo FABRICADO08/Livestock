@@ -298,6 +298,7 @@ private fun LivestockApp() {
                                                 animal.color_markings?.takeIf { it.isNotBlank() }?.let { Text("Colour / markings: $it") }
                                                 animal.dam_id?.takeIf { it.isNotBlank() }?.let { Text("Dam ID: $it") }
                                                 animal.sire_id?.takeIf { it.isNotBlank() }?.let { Text("Sire ID: $it") }
+                                                if (animal.ownership_history.isNotEmpty()) Text("Ownership history: ${animal.ownership_history.joinToString(" → ")}")
                                                 if (tab == 1 && user?.role != "BUYER") {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         Button(onClick = { editingAnimal = animal; showAnimalEditor = true }) { Text("Edit") }
