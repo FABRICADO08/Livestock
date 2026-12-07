@@ -47,7 +47,7 @@ public class LivestockController {
                                PurchaseRequestRepository purchaseRepository,
                                HealthRecordRepository healthRecordRepository,
                                NotificationSupport notifications,
-                               MongoTemplate mongoTemplate, GridFsTemplate gridFsTemplate,
+                                GridFsTemplate gridFsTemplate,
                                AuthSupport auth) {
         this.livestockRepository = livestockRepository;
         this.userRepository = userRepository;
