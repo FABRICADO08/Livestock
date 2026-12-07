@@ -1,8 +1,10 @@
 spring:
   data:
     mongodb:
-      # Uses the MONGO_URI environment variable (set on Render); falls back to a local MongoDB
-      uri: ${MONGO_URI:mongodb://localhost:27017/livestock}
+      # Production must receive an explicit managed MongoDB URI from the hosting environment.
+      # Do not silently fall back to localhost in a container: that would make the web service
+      # appear started while every database-backed request fails.
+      uri: ${MONGO_URI}
   servlet:
     session:
       cookie:
@@ -11,14 +13,11 @@ spring:
       max-file-size: 6MB
       max-request-size: 6MB
   mail:
-    # SMTP settings for purchase/owner notification emails. Set these as
-    # environment variables (e.g. on Render). When MAIL_HOST is unset, email
-    # sending is skipped silently.
+    # SMTP settings are optional. EmailSupport disables notifications when unavailable.
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
-    # Sender address for notification emails (From: header)
     from: ${MAIL_FROM:not-reply.livestockmanegemnt@gmail.com}
     properties:
       mail:
@@ -34,7 +33,6 @@ server:
 management:
   endpoints:
     web:
-      # Only the health check is exposed - enough for Render/uptime monitors.
       exposure:
         include: health
   endpoint:
