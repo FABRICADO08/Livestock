@@ -116,6 +116,10 @@ fun AnimalEditorDialog(
                     Text("Offspring record IDs", style = MaterialTheme.typography.titleMedium)
                     offspringIds.forEach { Text(it) }
                 }
+                if (animal?.archived == true) {
+                    Text("Archived: " + (animal.archived_at?.take(10) ?: "Date not recorded"))
+                }
+                animal?.restored_at?.let { Text("Last restored: " + it.take(10)) }
                 if (animal != null && animal.ownership_history.isNotEmpty()) {
                     Text("Ownership history", style = MaterialTheme.typography.titleMedium)
                     animal.ownership_history.forEach { event ->
