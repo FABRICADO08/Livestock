@@ -1,0 +1,34 @@
+name: Neon Schema Migration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply Flyway migrations to Neon
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEON_JDBC_URL: ${{ secrets.NEON_JDBC_URL }}
+      NEON_DATABASE_USERNAME: ${{ secrets.NEON_DATABASE_USERNAME }}
+      NEON_DATABASE_PASSWORD: ${{ secrets.NEON_DATABASE_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Require configured Neon secrets
+        shell: bash
+        run: |
+          test -n "$NEON_JDBC_URL" || { echo "Missing NEON_JDBC_URL repository secret"; exit 1; }
+          test -n "$NEON_DATABASE_USERNAME" || { echo "Missing NEON_DATABASE_USERNAME repository secret"; exit 1; }
+          test -n "$NEON_DATABASE_PASSWORD" || { echo "Missing NEON_DATABASE_PASSWORD repository secret"; exit 1; }
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Apply Flyway migrations and verify Neon TLS
+        run: mvn --batch-mode -Dtest=NeonSchemaMigrationTest test
