@@ -6,6 +6,7 @@ let currentUser = null;
 let cachedAnimals = [];
 let cachedSoldAnimals = [];
 let cachedDeadAnimals = [];
+let cachedArchivedAnimals = [];
 let cachedMarketplace = [];
 let cachedPurchaseRequests = [];
 let cachedMyPurchases = [];
@@ -72,6 +73,8 @@ function setupEventListeners() {
     if (soldRefresh) soldRefresh.addEventListener('click', loadSoldAnimals);
     const deadRefresh = document.getElementById('dead-refresh');
     if (deadRefresh) deadRefresh.addEventListener('click', loadDeadAnimals);
+    const archivedRefresh = document.getElementById('archived-refresh');
+    if (archivedRefresh) archivedRefresh.addEventListener('click', loadArchivedAnimals);
     const reportsRefresh = document.getElementById('reports-refresh');
     if (reportsRefresh) reportsRefresh.addEventListener('click', async () => { await loadLivestock(); renderReports(); });
     const settingsRefresh = document.getElementById('settings-refresh');
@@ -217,6 +220,7 @@ const VIEW_TITLES = {
     animals: ['Animals', 'Live animals currently in your herd'],
     sold: ['Sold Animals', 'Animals that have been sold'],
     dead: ['Dead Animals', 'Animals recorded as dead'],
+    archived: ['Archived Animals', 'Records removed from active herd management; restore them at any time'],
     marketplace: ['Marketplace', 'Browse livestock available for sale'],
     users: ['Users', 'Manage user accounts and roles'],
     sales: ['Sales', 'Livestock currently listed for sale'],
@@ -243,6 +247,7 @@ function switchView(view) {
     document.getElementById('page-subtitle').textContent = subtitle;
 
     if (view === 'users') loadUsers();
+    if (view === 'archived') loadArchivedAnimals();
     if (view === 'marketplace' && cachedMarketplace.length === 0) loadMarketplace();
     if (view === 'animals') {
         // Render whatever is cached immediately, then refresh from the server so
