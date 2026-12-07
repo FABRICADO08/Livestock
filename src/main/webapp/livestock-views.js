@@ -710,6 +710,9 @@ async function saveBreedingRecord() {
     button.disabled = true;
     try {
         const type = document.getElementById('br-type').value;
+        if (type === 'MATING' && !document.getElementById('br-sire').value.trim()) {
+            throw new Error('Select a sire animal when recording a mating event');
+        }
         const body = {
             event_type: type,
             event_date: document.getElementById('br-date').value,
