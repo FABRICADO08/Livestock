@@ -21,15 +21,17 @@ The application deliberately has no container-local PostgreSQL fallback. If the 
 **Do not deploy this runtime against an empty Neon database when production records still exist in MongoDB.** Before switching the Render service:
 
 1. Take a MongoDB backup and verify that it can be restored.
-2. Configure the source migration secrets and Neon target connection in the protected GitHub Actions secret store.
-3. Run the `Mongo to Neon Data Import` workflow in dry-run mode and review all seven collection counts, duplicate normalized tags, conflicting IDs, missing animal references, and GridFS photo conflicts/orphans.
-4. Resolve every reported conflict. Apply mode must only be run after a verified backup exists and the dry-run report is clean.
-5. Reconcile source and target counts, including photo bytes, and verify photo URL access.
-6. Run the `Neon Connection Smoke Test` workflow to verify TLS and the Flyway/livestock/photo tables.
-7. Deploy to a non-production service or slot first and verify `/actuator/health`, authentication, animal listing, uploads/downloads, purchase workflows, health records, and breeding history.
-8. Exercise the rollback procedure before production cutover. Keep MongoDB intact until the rollback window has passed.
+2. Configure the Neon connection secrets in the protected GitHub Actions secret store.
+3. Run the `Neon Schema Migration` workflow to apply the repository's Flyway migrations to Neon and verify TLS/schema creation. This is a database schema operation, not an application deployment.
+4. Configure the source migration secrets (`MONGO_MIGRATION_URI`, `MONGO_MIGRATION_DATABASE`, and `NEON_DATABASE_URL`) in the protected GitHub Actions secret store.
+5. Run the `Mongo to Neon Data Import` workflow in dry-run mode and review all seven collection counts, duplicate normalized tags, conflicting IDs, missing animal references, and GridFS photo conflicts/orphans.
+6. Resolve every reported conflict. Apply mode must only be run after a verified backup exists and the dry-run report is clean.
+7. Apply the import and reconcile source and target counts, including photo bytes; verify photo URL access.
+8. Run the `Neon Connection Smoke Test` workflow to verify TLS and the Flyway/livestock/photo tables.
+9. Deploy to a non-production service or slot first and verify `/actuator/health`, authentication, animal listing, uploads/downloads, purchase workflows, health records, and breeding history.
+10. Exercise the rollback procedure before production cutover. Keep MongoDB intact until the rollback window has passed.
 
-The import workflow is dry-run by default. It requires explicit confirmation of a verified backup before apply mode. Neither workflow is a substitute for checking the actual data reconciliation report.
+The schema workflow is manually triggered and applies the versioned Flyway migration to the Neon database. The import workflow is dry-run by default and requires explicit confirmation of a verified backup before apply mode. Neither workflow is a substitute for checking the actual data reconciliation report.
 
 ## Other runtime settings
 
