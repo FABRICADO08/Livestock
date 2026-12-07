@@ -42,6 +42,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ApiClient.initialize(applicationContext)
         setContent { LivestockApp() }
     }
 }
@@ -57,7 +58,7 @@ private fun LivestockApp() {
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var tab by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showAnimalEditor by remember { mutableStateOf(false) }
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
@@ -78,6 +79,14 @@ private fun LivestockApp() {
             5 -> notifications = ApiClient.api.notifications()
             else -> animals = ApiClient.api.livestock()
         }
+    }
+
+    LaunchedEffect(Unit) {
+        // Restore the server session from the encrypted, device-local cookie store.
+        runCatching { ApiClient.api.session() }
+            .onSuccess { user = it }
+            .onFailure { ApiClient.clearSession() }
+        loading = false
     }
 
     LaunchedEffect(user, tab) {
@@ -381,6 +390,7 @@ private fun LivestockApp() {
                                 Button(onClick = {
                                     scope.launch {
                                         runCatching { ApiClient.api.logout() }
+                                        ApiClient.clearSession()
                                         user = null
                                         animals = emptyList()
                                         stats = emptyMap()

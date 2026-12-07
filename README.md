@@ -156,7 +156,7 @@ A native Android client is maintained under `android/` and uses the same Spring 
 
 ### Build the Android app
 
-- Android Studio with Android SDK Platform 37, or Gradle 9.6.0+
+- Android Studio with Android SDK Platform 37.1, or Gradle 9.6.0+
 - JDK 17 for the Android build
 - Android Gradle Plugin 9.5.3 and Kotlin 2.5.0 (managed by the Gradle build)
 - Configure the Gradle project property `GOOGLE_WEB_CLIENT_ID` with the same Google OAuth **Web application client ID** configured as the backend's `GOOGLE_CLIENT_ID`.
@@ -170,7 +170,7 @@ gradle -p android :app:assembleDebug
 
 For local development, place the Google web client ID in your user-level Gradle properties or pass it as `-PGOOGLE_WEB_CLIENT_ID=...`; do not commit it. The Android CI workflow builds the APK on changes under `android/`.
 
-The Android client authenticates with Google Credential Manager and uses the existing API session cookie. It supports herd overview with vaccination reminders, livestock create/edit/delete, animal photos, health records, marketplace search by species/breed/tag/location, gender filters and price/age sorting, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
+The Android client authenticates with Google Credential Manager and uses the existing API session cookie. The session cookie is encrypted at rest with an Android Keystore AES-GCM key, restored and validated with the server when the app starts, and removed locally on sign-out or when the server rejects the session. The Android app does not store the Google ID token for session restoration. It supports herd overview with vaccination reminders, livestock create/edit/delete, animal photos, health records, marketplace search by species/breed/tag/location, gender filters and price/age sorting, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
 
 ### Production security configuration
 

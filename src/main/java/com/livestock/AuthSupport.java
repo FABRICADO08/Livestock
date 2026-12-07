@@ -37,6 +37,13 @@ public class AuthSupport {
         }
         String fallbackRole = session == null ? null : (String) session.getAttribute("userRole");
         String role = resolveRole(email, fallbackRole);
+        if (role == null) {
+            // A deleted account must not retain access through an old session.
+            if (session != null) {
+                session.invalidate();
+            }
+            return null;
+        }
         if (session != null) {
             session.setAttribute("userRole", role);
         }
@@ -45,19 +52,15 @@ public class AuthSupport {
 
     public String requireEmail(HttpSession session) {
         String email = currentUserEmail(session);
-        if (email == null || email.isBlank()) {
+        if (email == null || email.isBlank() || currentUserRole(session) == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
         return email;
     }
 
     public void requireAdmin(HttpSession session) {
-        String email = currentUserEmail(session);
-        if (email == null || email.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        String role = resolveRole(email, currentUserRole(session));
-        session.setAttribute("userRole", role);
+        requireEmail(session);
+        String role = currentUserRole(session);
         if (!"ADMIN".equalsIgnoreCase(role)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator access required");
         }
@@ -92,7 +95,7 @@ public class AuthSupport {
             // must never retain the role it held before deletion.
             return repo.findByEmailIgnoreCase(email)
                     .map(user -> normalizeRole(user.getRole()))
-                    .orElse("USER");
+                    .orElse(null);
         }
         return normalizeRole(fallbackRole);
     }
