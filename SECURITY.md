@@ -17,7 +17,7 @@ protected.
   Maven dependencies, GitHub Actions, and Docker base images whenever new
   versions are published.
 - **CI** (`.github/workflows/ci.yml`) builds and tests every push and pull request.
-- **CodeQL** (`.github/workflows/codeql.yml`) performs scheduled Java/Kotlin static analysis and uploads code-scanning results.
+- **CodeQL** is configured through GitHub repository security settings (default setup); it performs static analysis and uploads code-scanning results. There is no custom CodeQL workflow in this repository.
 - Repository maintainers should also enable **Dependency graph**,
   **Dependabot alerts**, and **Dependabot security updates** under
   *Settings → Code security* so known CVEs trigger automatic fix PRs
