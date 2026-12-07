@@ -5,12 +5,10 @@ import com.livestock.persistence.repository.AnimalPhotoJpaRepository;
 import java.io.IOException;
 import java.util.Date;
 import java.util.Optional;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /** PostgreSQL photo adapter used after the Neon profile is enabled. */
 @Component
-@Profile("neon")
 public class JpaAnimalPhotoStorage implements AnimalPhotoStorage {
 
     private final AnimalPhotoJpaRepository repository;
