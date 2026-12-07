@@ -176,7 +176,7 @@ class LivestockControllerValidationTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
+                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("success")));
     }
 
