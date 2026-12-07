@@ -349,4 +349,42 @@ class LivestockControllerValidationTests {
         verify(livestockRepository).save(captor.capture());
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getStatus()).isEqualTo("SOLD");
     }
+
+    @Test
+    void createRejectsDuplicateRfidTagCaseInsensitively() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("existing-rfid");
+        existing.setRfidTag("RFID-001");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of(existing));
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-05-06\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"rfid-001\"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error",
+                        is("An animal with RFID tag 'rfid-001' already exists. RFID tags must be unique.")));
+    }
+
+    @Test
+    void createPersistsRfidTagAndNormalizedValue() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findAll()).thenReturn(java.util.List.of());
+        when(livestockRepository.save(any(Livestock.class))).thenAnswer(invocation -> {
+            Livestock saved = invocation.getArgument(0);
+            saved.setId("created-rfid");
+            return saved;
+        });
+
+        String body = "{\"species\":\"Cattle\",\"date_of_birth\":\"2025-05-06\",\"id_tag\":\"EAR-NEW\",\"rfid_tag\":\"  rfid-002  \"}";
+        mockMvc.perform(post("/api/livestock/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<Livestock> captor = ArgumentCaptor.forClass(Livestock.class);
+        verify(livestockRepository).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTag()).isEqualTo("rfid-002");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getRfidTagNormalized()).isEqualTo("RFID-002");
+    }
+
 }
