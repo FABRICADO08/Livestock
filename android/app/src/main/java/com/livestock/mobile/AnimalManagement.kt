@@ -51,6 +51,11 @@ fun AnimalEditorDialog(
     var tag by remember(animal) { mutableStateOf(animal?.id_tag.orEmpty()) }
     var gender by remember(animal) { mutableStateOf(animal?.gender.orEmpty()) }
     var dateOfBirth by remember(animal) { mutableStateOf(animal?.date_of_birth.orEmpty()) }
+    var acquisitionDate by remember(animal) { mutableStateOf(animal?.acquisition_date.orEmpty()) }
+    var classification by remember(animal) { mutableStateOf(animal?.classification.orEmpty()) }
+    var productionType by remember(animal) { mutableStateOf(animal?.production_type.orEmpty()) }
+    var vaccinationStatus by remember(animal) { mutableStateOf(animal?.vaccination_status.orEmpty()) }
+    var status by remember(animal) { mutableStateOf(animal?.status ?: "ACTIVE") }
     var weight by remember(animal) { mutableStateOf(animal?.weight?.toString().orEmpty()) }
     var health by remember(animal) { mutableStateOf(animal?.health_status ?: "Healthy") }
     var location by remember(animal) { mutableStateOf(animal?.location.orEmpty()) }
@@ -74,6 +79,11 @@ fun AnimalEditorDialog(
                 OutlinedTextField(tag, { tag = it }, label = { Text("ID tag *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
                 OutlinedTextField(gender, { gender = it }, label = { Text("Gender") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(dateOfBirth, { dateOfBirth = it }, label = { Text("Date of birth * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(acquisitionDate, { acquisitionDate = it }, label = { Text("Acquisition date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(classification, { classification = it }, label = { Text("Classification") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(productionType, { productionType = it }, label = { Text("Production type") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(vaccinationStatus, { vaccinationStatus = it }, label = { Text("Vaccination status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(status, { status = it.uppercase() }, label = { Text("Animal status: ACTIVE, SOLD or DEAD") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = animal == null)
                 OutlinedTextField(weight, { weight = it }, label = { Text("Weight (kg)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(health, { health = it }, label = { Text("Health status") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(location, { location = it }, label = { Text("Location / camp") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -110,6 +120,11 @@ fun AnimalEditorDialog(
                         health_status = health.trim().ifBlank { "Healthy" },
                         gender = gender.trim().ifBlank { null },
                         date_of_birth = dateOfBirth.trim(),
+                        acquisition_date = acquisitionDate.trim().ifBlank { null },
+                        classification = classification.trim().ifBlank { null },
+                        production_type = productionType.trim().ifBlank { null },
+                        vaccination_status = vaccinationStatus.trim().ifBlank { null },
+                        status = status.trim().ifBlank { "ACTIVE" },
                         location = location.trim().ifBlank { null },
                         id_tag = tag.trim().ifBlank { null },
                         color_markings = colorMarkings.trim().ifBlank { null },
