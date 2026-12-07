@@ -6,7 +6,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,7 +102,6 @@ private fun LivestockApp() {
                                     val result = manager.getCredential(context, request)
                                     val credential = GoogleIdTokenCredential.createFrom(result.credential.data)
                                     user = ApiClient.api.signIn(GoogleSignInRequest(credential.idToken))
-                                    animals = ApiClient.api.livestock()
                                 } catch (e: Exception) {
                                     error = e.message ?: "Sign-in failed. Check your connection and Google configuration."
                                 } finally {
@@ -127,7 +125,6 @@ private fun LivestockApp() {
                                     selected = tab == index,
                                     onClick = {
                                         tab = index
-
                                     },
                                     icon = {},
                                     label = { Text(label) }
