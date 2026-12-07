@@ -106,11 +106,48 @@ public class LivestockController {
                 "An animal with RFID tag '" + normalized + "' already exists.");
     }
 
+    private void validateAnimalProfile(Livestock animal) {
+        if (animal.getSpecies() == null || animal.getSpecies().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Species is required.");
+        }
+        validateLength("Species", animal.getSpecies(), 80);
+        validateLength("Breed", animal.getBreed(), 100);
+        validateLength("RFID tag", animal.getRfidTag(), 100);
+        validateLength("Colour", animal.getColour(), 80);
+        validateLength("Markings", animal.getMarkings(), 500);
+        validateLength("Location", animal.getLocation(), 160);
+        if (animal.getGender() != null && !animal.getGender().isBlank()
+                && !List.of("Male", "Female", "Unknown", "N/A").contains(animal.getGender().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gender must be Male, Female or Unknown.");
+        }
+        if (animal.getAcquisitionDate() != null && !animal.getAcquisitionDate().isBlank()) {
+            try {
+                LocalDate acquisition = LocalDate.parse(animal.getAcquisitionDate().trim());
+                LocalDate birth = LocalDate.parse(animal.getDateOfBirth().trim());
+                if (acquisition.isBefore(birth)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Acquisition date cannot be before the animal's date of birth.");
+                }
+            } catch (DateTimeParseException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Acquisition date must use YYYY-MM-DD format.");
+            }
+        }
+    }
+
+    private void validateLength(String field, String value, int maximum) {
+        if (value != null && value.length() > maximum) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    field + " must be " + maximum + " characters or fewer.");
+        }
+    }
+
     private void validateAnimalRelationships(Livestock animal, String currentId) {
         if (animal.getDamId() != null && !animal.getDamId().isBlank()) {
             if (animal.getDamId().equals(currentId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own dam.");
             }
+            if (!ObjectId.isValid(animal.getDamId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dam reference is invalid.");
             Livestock dam = livestockRepository.findById(animal.getDamId()).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected dam was not found."));
             if (dam.getGender() != null && !"Female".equalsIgnoreCase(dam.getGender())) {
@@ -121,6 +158,7 @@ public class LivestockController {
             if (animal.getSireId().equals(currentId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An animal cannot be its own sire.");
             }
+            if (!ObjectId.isValid(animal.getSireId())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sire reference is invalid.");
             Livestock sire = livestockRepository.findById(animal.getSireId()).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected sire was not found."));
             if (sire.getGender() != null && !"Male".equalsIgnoreCase(sire.getGender())) {
@@ -314,6 +352,7 @@ public class LivestockController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Date of birth is required in YYYY-MM-DD format and cannot be in the future");
         }
+        validateAnimalProfile(animal);
         ensureIdTagAvailable(animal.getIdTag(), null);
         ensureRfidTagAvailable(animal.getRfidTag(), null);
         validateAnimalRelationships(animal, null);
@@ -365,6 +404,7 @@ public class LivestockController {
                     "Date of birth is required in YYYY-MM-DD format and cannot be in the future");
         }
 
+        validateAnimalProfile(animal);
         existing.setSpecies(animal.getSpecies());
         existing.setBreed(animal.getBreed());
         existing.setRfidTag(animal.getRfidTag());
