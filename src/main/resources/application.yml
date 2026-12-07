@@ -10,6 +10,7 @@ spring:
       connection-timeout: ${NEON_DB_CONNECTION_TIMEOUT_MS:30000}
   flyway:
     enabled: ${NEON_FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
   jpa:
     open-in-view: false
     hibernate:
