@@ -21,9 +21,12 @@ import java.util.Map;
 public class Livestock {
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
+    @Column(name = "species", length = 120)
     private String species;
+    @Column(name = "breed", length = 160)
     private String breed;
     private Integer age;
     private Double weight;
@@ -32,37 +35,40 @@ public class Livestock {
     @Column(name = "health_status")
     private String healthStatus;
 
+    @Column(name = "gender", length = 32)
     private String gender;
+    @Column(name = "classification", length = 80)
     private String classification;
 
     @JsonProperty("date_of_birth")
-    @Column(name = "date_of_birth")
+    @Column(name = "date_of_birth", length = 32)
     private String dateOfBirth;
 
     @JsonProperty("acquisition_date")
-    @Column(name = "acquisition_date")
+    @Column(name = "acquisition_date", length = 32)
     private String acquisitionDate;
 
     @JsonProperty("production_type")
-    @Column(name = "production_type")
+    @Column(name = "production_type", length = 100)
     private String productionType;
 
     @JsonProperty("vaccination_status")
-    @Column(name = "vaccination_status")
+    @Column(name = "vaccination_status", length = 100)
     private String vaccinationStatus;
 
+    @Column(name = "location", length = 255)
     private String location;
 
     @JsonProperty("color_markings")
-    @Column(name = "color_markings")
+    @Column(name = "color_markings", length = 255)
     private String colorMarkings;
 
     @JsonProperty("dam_id")
-    @Column(name = "dam_id")
+    @Column(name = "dam_id", length = 64)
     private String damId;
 
     @JsonProperty("sire_id")
-    @Column(name = "sire_id")
+    @Column(name = "sire_id", length = 64)
     private String sireId;
 
     @JsonProperty("ownership_history")
@@ -71,19 +77,20 @@ public class Livestock {
     private List<Map<String, Object>> ownershipHistory = new ArrayList<>();
 
     @JsonProperty("rfid_tag")
-    @Column(name = "rfid_tag")
+    @Column(name = "rfid_tag", length = 100)
     private String rfidTag;
 
-    @Column(name = "rfid_tag_normalized")
+    @Column(name = "rfid_tag_normalized", length = 100)
     private String rfidTagNormalized;
 
     @JsonProperty("id_tag")
-    @Column(name = "id_tag")
+    @Column(name = "id_tag", length = 120)
     private String idTag;
 
-    @Column(name = "id_tag_normalized")
+    @Column(name = "id_tag_normalized", length = 120)
     private String idTagNormalized;
 
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
 
     @JsonProperty("registration_date")
@@ -92,19 +99,19 @@ public class Livestock {
     private Date registrationDate;
 
     @JsonAlias("created_by")
-    @Column(name = "created_by")
+    @Column(name = "created_by", length = 320)
     private String createdBy;
 
     @JsonAlias("updated_by")
-    @Column(name = "updated_by")
+    @Column(name = "updated_by", length = 320)
     private String updatedBy;
 
     @JsonAlias("created_by_email")
-    @Column(name = "created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
 
     @JsonAlias("updated_by_email")
-    @Column(name = "updated_by_email")
+    @Column(name = "updated_by_email", length = 320)
     private String updatedByEmail;
 
     @JsonAlias("created_at")
@@ -128,7 +135,7 @@ public class Livestock {
     // Lifecycle status: ACTIVE (default), SOLD or DEAD. SOLD/DEAD are excluded
     // from the main animal lists.
     @JsonAlias("status")
-    @Column(name = "status")
+    @Column(name = "status", nullable = false, length = 32)
     private String status = "ACTIVE";
 
     // Photos uploaded for this animal; each entry is a URL served by
