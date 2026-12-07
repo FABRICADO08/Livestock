@@ -63,6 +63,7 @@ private fun LivestockApp() {
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var breedingDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -81,6 +82,7 @@ private fun LivestockApp() {
             0 -> {
                 stats = ApiClient.api.stats()
                 vaccinationsDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.vaccinationsDue()
+                breedingDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.breedingDue()
             }
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
@@ -217,6 +219,24 @@ private fun LivestockApp() {
                                                         if (reminder["overdue"] == true) {
                                                             Text("Overdue", color = MaterialTheme.colorScheme.error)
                                                         }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text("Expected births", style = MaterialTheme.typography.titleLarge)
+                                    if (breedingDue.isEmpty()) {
+                                        Text("No expected births in the next 60 days.")
+                                    } else {
+                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(breedingDue) { reminder ->
+                                                Card(Modifier.fillMaxWidth()) {
+                                                    Column(Modifier.padding(12.dp)) {
+                                                        Text(reminder["animal"]?.toString() ?: "Animal", style = MaterialTheme.typography.titleMedium)
+                                                        Text("Expected: ${reminder["expected_birth_date"]?.toString().orEmpty()}")
+                                                        val days = (reminder["days_until_due"] as? Number)?.toLong()
+                                                        Text(if (days != null && days < 0) "${-days} day(s) overdue" else "In ${days ?: "—"} day(s)")
                                                     }
                                                 }
                                             }
