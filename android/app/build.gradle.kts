@@ -17,8 +17,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "API_BASE_URL", "\"\u0024{project.findProperty("API_BASE_URL") ?: "https://livestock-m7q4.onrender.com/"}\"")
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\u0024{project.findProperty("GOOGLE_WEB_CLIENT_ID") ?: ""}\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildFeatures {
