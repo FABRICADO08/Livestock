@@ -29,7 +29,7 @@ CREATE TABLE livestock (
   created_by varchar(320), updated_by varchar(320),
   created_by_email varchar(320), updated_by_email varchar(320),
   created_at timestamptz, updated_at timestamptz,
-  for_sale boolean DEFAULT true, price numeric(14,2),
+  for_sale boolean DEFAULT true, price double precision,
   status varchar(32) NOT NULL DEFAULT 'ACTIVE',
   photo_urls jsonb NOT NULL DEFAULT '[]'::jsonb,
   CONSTRAINT livestock_dam_not_self_ck CHECK (dam_id IS NULL OR dam_id <> id),
