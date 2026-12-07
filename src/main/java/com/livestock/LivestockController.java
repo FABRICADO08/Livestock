@@ -183,6 +183,9 @@ public class LivestockController {
                     boolean pendingRequest = !pending.isEmpty();
                     boolean ownRequest = email != null && pending.stream().anyMatch(r ->
                             r.getBuyerEmail() != null && r.getBuyerEmail().equalsIgnoreCase(email));
+                    json.remove("ownership_history");
+                    json.remove("dam_id");
+                    json.remove("sire_id");
                     json.put("pending_request", pendingRequest);
                     json.put("pending_request_mine", ownRequest);
                     json.put("pending_buyer", pendingRequest ? pending.get(0).getBuyerName() : null);
@@ -306,7 +309,7 @@ public class LivestockController {
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
-        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(creatorName)));
+        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(creatorEmail)));
         validateProfileFields(animal, creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
@@ -369,8 +372,8 @@ public class LivestockController {
             existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
                     ? seller.getName() : seller.getEmail());
             if (existing.getOwnershipHistory() == null) existing.setOwnershipHistory(new java.util.ArrayList<>());
-            if (existing.getOwnershipHistory().isEmpty() || !existing.getOwnershipHistory().get(existing.getOwnershipHistory().size() - 1).equalsIgnoreCase(existing.getCreatedBy())) {
-                existing.getOwnershipHistory().add(existing.getCreatedBy());
+            if (existing.getOwnershipHistory().isEmpty() || !existing.getOwnershipHistory().get(existing.getOwnershipHistory().size() - 1).equalsIgnoreCase(seller.getEmail())) {
+                existing.getOwnershipHistory().add(seller.getEmail());
             }
         }
 
