@@ -306,6 +306,7 @@ public class LivestockController {
         animal.setCreatedBy(creatorName);
         animal.setUpdatedBy(creatorName);
         animal.setCreatedByEmail(creatorEmail);
+        animal.setOwnershipHistory(new java.util.ArrayList<>(List.of(creatorName)));
         validateProfileFields(animal, creatorEmail);
         animal.setUpdatedByEmail(creatorEmail);
         animal.setRegistrationDate(now);
@@ -367,6 +368,10 @@ public class LivestockController {
             existing.setCreatedByEmail(seller.getEmail());
             existing.setCreatedBy(seller.getName() != null && !seller.getName().isBlank()
                     ? seller.getName() : seller.getEmail());
+            if (existing.getOwnershipHistory() == null) existing.setOwnershipHistory(new java.util.ArrayList<>());
+            if (existing.getOwnershipHistory().isEmpty() || !existing.getOwnershipHistory().get(existing.getOwnershipHistory().size() - 1).equalsIgnoreCase(existing.getCreatedBy())) {
+                existing.getOwnershipHistory().add(existing.getCreatedBy());
+            }
         }
 
         validateProfileFields(existing, existing.getCreatedByEmail());
@@ -558,6 +563,7 @@ public class LivestockController {
         json.put("color_markings", a.getColorMarkings());
         json.put("dam_id", a.getDamId());
         json.put("sire_id", a.getSireId());
+        json.put("ownership_history", a.getOwnershipHistory() == null ? List.of() : a.getOwnershipHistory());
         json.put("created_by", a.getCreatedBy());
         json.put("updated_by", a.getUpdatedBy());
         json.put("created_by_email", a.getCreatedByEmail());
