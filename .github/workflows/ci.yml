@@ -27,6 +27,12 @@ jobs:
           java-version: "25"
           cache: maven
 
+      - name: Validate frontend JavaScript syntax
+        run: |
+          for file in src/main/webapp/*.js; do
+            node --check "$file"
+          done
+
       - name: Build and test
         run: mvn --batch-mode clean verify
 
