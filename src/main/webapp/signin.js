@@ -88,5 +88,11 @@ async function handleGoogleCredentialResponse(googleResponse) {
 function showAlert(message, type = 'info') {
     const alertContainer = document.getElementById('signin-alert');
     if (!alertContainer) return;
-    alertContainer.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+
+    const allowedTypes = new Set(['info', 'success', 'warning', 'danger']);
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-' + (allowedTypes.has(type) ? type : 'info');
+    alert.setAttribute('role', 'alert');
+    alert.textContent = String(message ?? '');
+    alertContainer.replaceChildren(alert);
 }
