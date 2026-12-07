@@ -170,7 +170,7 @@ private fun LivestockApp() {
                                         Text("No vaccinations are due in the next 30 days.")
                                     } else {
                                         LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(vaccinationsDue, key = { it["livestock_id"].toString() + it["next_due_date"].toString() }) { reminder ->
+                                            items(vaccinationsDue) { reminder ->
                                                 Card(Modifier.fillMaxWidth()) {
                                                     Column(Modifier.padding(12.dp)) {
                                                         val animalName = listOfNotNull(reminder["species"]?.toString(), reminder["breed"]?.toString()).joinToString(" ")
