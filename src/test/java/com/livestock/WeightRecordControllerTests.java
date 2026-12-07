@@ -19,7 +19,6 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,7 +39,7 @@ class WeightRecordControllerTests {
     private AuthSupport auth;
 
     @MockitoBean
-    private MongoTemplate mongoTemplate;
+    private UserRepository userRepository;
 
     private MockHttpSession sessionAs(String email) {
         MockHttpSession session = new MockHttpSession();
