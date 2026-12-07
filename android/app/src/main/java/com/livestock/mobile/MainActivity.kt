@@ -269,6 +269,10 @@ private fun LivestockApp() {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
                                                 Text("Status: ${animal.status ?: "ACTIVE"}")
+                                                animal.color_markings?.takeIf { it.isNotBlank() }?.let { Text("Colour / markings: $it") }
+                                                animal.dam_id?.let { Text("Dam: $it") }
+                                                animal.sire_id?.let { Text("Sire: $it") }
+                                                if (animal.offspring_ids.isNotEmpty()) Text("Offspring: ${animal.offspring_ids.joinToString()}")
                                                 animal.price?.let { Text("R ${"%.2f".format(it)}") }
                                                 animal.location?.let { Text(it) }
                                                 if (tab == 1 && user?.role != "BUYER") {
