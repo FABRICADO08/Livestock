@@ -173,14 +173,6 @@ public class LivestockController {
         }
 
         List<Livestock> all = mongoTemplate.find(query, Livestock.class);
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-            if ("BUYER".equalsIgnoreCase(role)) {
-                all = List.of();
-            } else {
-                String email = auth.requireEmail(session);
-                all = all.stream().filter(animal -> isOwnedBy(animal, email)).toList();
-            }
-        }
         Comparator<Livestock> comparator = comparatorFor(sort);
         if (comparator != null) {
             all.sort(comparator);
