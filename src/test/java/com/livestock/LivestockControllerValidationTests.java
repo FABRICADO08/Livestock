@@ -187,6 +187,7 @@ class LivestockControllerValidationTests {
         existing.setId("abc123");
         existing.setSpecies("Cattle");
         existing.setBreed("Angus");
+        existing.setCreatedByEmail("user@example.com");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
 
         mockMvc.perform(get("/api/livestock/abc123").session(session))
