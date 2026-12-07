@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexOperations;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 /**
  * Ensures the MongoDB indexes the application relies on. Created on startup
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
  * uniqueness check with the same tag.
  */
 @Component
+@Profile("!neon")
 public class IndexInitializer {
 
     private static final Logger log = LoggerFactory.getLogger(IndexInitializer.class);
