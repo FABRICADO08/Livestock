@@ -64,6 +64,7 @@ private fun LivestockApp() {
     var editingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var showArchived by remember { mutableStateOf(false) }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
     var marketplaceSort by remember { mutableStateOf("Newest") }
@@ -77,7 +78,7 @@ private fun LivestockApp() {
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
-            else -> animals = ApiClient.api.livestock()
+            else -> animals = if (tab == 1 && showArchived) ApiClient.api.allLivestockIncludingArchived().filter { it.archived } else ApiClient.api.livestock()
         }
     }
 
@@ -89,7 +90,7 @@ private fun LivestockApp() {
         loading = false
     }
 
-    LaunchedEffect(user, tab) {
+    LaunchedEffect(user, tab, showArchived) {
         if (user != null) {
             loading = true
             runCatching { loadTab() }.onFailure { error = it.message ?: "Could not load data" }
@@ -210,7 +211,12 @@ private fun LivestockApp() {
                                 Text(if (tab == 1) "My livestock" else "Marketplace", style = MaterialTheme.typography.titleLarge)
                                 if (loading) CircularProgressIndicator()
                                 if (tab == 1 && user?.role != "BUYER") {
-                                    Button(onClick = { editingAnimal = null; showAnimalEditor = true }) { Text("Register animal") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = { editingAnimal = null; showAnimalEditor = true }, enabled = !showArchived) { Text("Register animal") }
+                                        OutlinedButton(onClick = { showArchived = !showArchived }) {
+                                            Text(if (showArchived) "Show active animals" else "Show archived")
+                                        }
+                                    }
                                 }
                                 val visibleAnimals = if (tab == 2) {
                                     animals.filter { animal ->
@@ -268,6 +274,7 @@ private fun LivestockApp() {
                                             Column(Modifier.padding(16.dp)) {
                                                 Text(listOfNotNull(animal.species, animal.breed).joinToString(" · "), style = MaterialTheme.typography.titleMedium)
                                                 Text("Tag: ${animal.id_tag ?: animal.id}")
+                                                Text("Record ID: ${animal.id}")
                                                 animal.rfid_tag?.takeIf { it.isNotBlank() }?.let { Text("RFID: $it") }
                                                 animal.colour?.takeIf { it.isNotBlank() }?.let { Text("Colour: $it") }
                                                 animal.markings?.takeIf { it.isNotBlank() }?.let { Text("Markings: $it") }
