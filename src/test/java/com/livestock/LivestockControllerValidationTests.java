@@ -500,4 +500,27 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.dam_id").value(org.hamcrest.Matchers.nullValue()));
     }
 
+
+    @Test
+    void marketplaceListingDoesNotExposePrivateFamilyOrOwnershipHistory() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        Livestock animal = new Livestock();
+        animal.setId("market123");
+        animal.setForSale(true);
+        animal.setDamId("private-parent");
+        animal.setSireId("private-sire");
+        when(mongoTemplate.find(any(org.springframework.data.mongodb.core.query.Query.class), eq(Livestock.class)))
+                .thenReturn(java.util.List.of(animal));
+        when(purchaseRepository.findByLivestockIdAndStatus("market123", PurchaseRequest.STATUS_PENDING))
+                .thenReturn(java.util.List.of());
+
+        mockMvc.perform(get("/api/livestock/marketplace").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].dam_id").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[0].sire_id").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[0].ownership_history").isEmpty());
+    }
+
 }
