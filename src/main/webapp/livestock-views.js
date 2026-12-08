@@ -509,6 +509,15 @@ async function loadHealthRecordsIntoDetail(animal) {
             if (record.next_due_date) parts.push(`Next due: ${record.next_due_date}`);
             meta.textContent = parts.join(' · ') || ' ';
             item.appendChild(meta);
+            if (record.meat_withdrawal_active || record.milk_withdrawal_active) {
+                const warning = document.createElement('div');
+                warning.className = 'alert alert-warning py-2 mt-2 mb-0';
+                const messages = [];
+                if (record.meat_withdrawal_active) messages.push(`Meat withdrawal active until ${record.meat_release_date}`);
+                if (record.milk_withdrawal_active) messages.push(`Milk withdrawal active until ${record.milk_release_date}`);
+                warning.textContent = messages.join(' · ') + '. Do not sell or consume affected products before release.';
+                item.appendChild(warning);
+            }
             if (record.notes) {
                 const notes = document.createElement('div');
                 notes.textContent = record.notes;
