@@ -86,6 +86,40 @@ class HealthRecordControllerTests {
     }
 
     @Test
+    void listSortsTimelineNewestFirst() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecord older = new HealthRecord();
+        older.setId("older");
+        older.setLivestockId("a1");
+        older.setType("Treatment");
+        older.setRecordDate("2026-08-01");
+        HealthRecord newer = new HealthRecord();
+        newer.setId("newer");
+        newer.setLivestockId("a1");
+        newer.setType("Vet Visit");
+        newer.setRecordDate("2026-10-01");
+        when(healthRecordRepository.findByLivestockId("a1")).thenReturn(List.of(older, newer));
+
+        mockMvc.perform(get("/api/livestock/a1/health-records").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id", is("newer")))
+                .andExpect(jsonPath("$[1].id", is("older")));
+    }
+
+    @Test
+    void updateRejectsOtherUsersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("intruder@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("owner@example.com")));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                        "/api/livestock/a1/health-records/h1")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"type\\":\\"Diagnosis\\",\\"record_date\\":\\"2026-10-02\\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void createSavesRecordAndMarksVaccinated() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
         Livestock animal = ownedAnimal("user@example.com");
