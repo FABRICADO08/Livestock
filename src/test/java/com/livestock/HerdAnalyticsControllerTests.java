@@ -95,7 +95,13 @@ class HerdAnalyticsControllerTests {
         due.setType("Vaccination");
         due.setRecordDate("2026-10-01");
         due.setNextDueDate("2026-12-01");
-        when(health.findAll()).thenReturn(List.of(due));
+        HealthRecord upcoming = new HealthRecord();
+        upcoming.setId("h2");
+        upcoming.setLivestockId("a1");
+        upcoming.setType("Treatment");
+        upcoming.setRecordDate("2026-12-01");
+        upcoming.setNextDueDate("2026-12-15");
+        when(health.findAll()).thenReturn(List.of(due, upcoming));
 
         BreedingRecord confirmation = new BreedingRecord();
         confirmation.setLivestockId("a1");
@@ -111,7 +117,10 @@ class HerdAnalyticsControllerTests {
                         .session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.herd.total", is(1)))
+                .andExpect(jsonPath("$.herd.by_status.ACTIVE", is(1)))
+                .andExpect(jsonPath("$.herd.recent_changes_count", is(1)))
                 .andExpect(jsonPath("$.health.overdue_count", is(1)))
+                .andExpect(jsonPath("$.health.upcoming_count", is(1)))
                 .andExpect(jsonPath("$.breeding.confirmed_pregnancies", is(1)))
                 .andExpect(jsonPath("$.breeding.expected_births[0].livestock_id", is("a1")))
                 .andExpect(jsonPath("$.growth.measurement_count", is(0)));
