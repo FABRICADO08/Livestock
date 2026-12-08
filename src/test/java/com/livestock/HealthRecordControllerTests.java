@@ -30,6 +30,9 @@ class HealthRecordControllerTests {
     private HealthRecordRepository healthRecordRepository;
 
     @MockitoBean
+    private HealthRecordAuditRepository auditRepository;
+
+    @MockitoBean
     private LivestockRepository livestockRepository;
 
     @MockitoBean
@@ -164,6 +167,39 @@ class HealthRecordControllerTests {
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
+                .andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void updateSavesChangesAndAuditSnapshot() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecord existing = new HealthRecord();
+        existing.setId("h1");
+        existing.setLivestockId("a1");
+        existing.setType("Checkup");
+        existing.setRecordDate("2026-09-01");
+        when(healthRecordRepository.findById("h1")).thenReturn(Optional.of(existing));
+        when(healthRecordRepository.save(any(HealthRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                        "/api/livestock/a1/health-records/h1")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"type\\":\\"Diagnosis\\",\\"record_date\\":\\"2026-10-02\\",\\"vet\\":\\"Dr Vet\\",\\"notes\\":\\"Follow-up\\",\\"next_due_date\\":\\"2026-11-02\\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.record.type", is("Diagnosis")));
+        verify(auditRepository).save(any(HealthRecordAudit.class));
+        org.assertj.core.api.Assertions.assertThat(existing.getRecordDate()).isEqualTo("2026-10-02");
+    }
+
+    @Test
+    void buyerCannotReadAuditHistory() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        mockMvc.perform(get("/api/livestock/a1/health-records/h1/history").session(session))
                 .andExpect(status().isForbidden());
     }
 
