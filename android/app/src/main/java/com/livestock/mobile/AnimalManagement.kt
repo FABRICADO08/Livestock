@@ -182,6 +182,7 @@ fun HealthRecordsDialog(
     var records by remember(animal.id) { mutableStateOf<List<HealthRecordItem>>(emptyList()) }
     var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
     var medicationId by remember { mutableStateOf("") }
+    var medicationName by remember { mutableStateOf("") }
     var quantityUsed by remember { mutableStateOf("") }
     var meatWithdrawalDays by remember { mutableStateOf("0") }
     var milkWithdrawalDays by remember { mutableStateOf("0") }
@@ -242,6 +243,7 @@ fun HealthRecordsDialog(
                                 nextDue = record.next_due_date.orEmpty()
                                 notes = record.notes.orEmpty()
                                 medicationId = record.medication_id.orEmpty()
+                                medicationName = record.medication_name.orEmpty()
                                 quantityUsed = record.quantity_used?.toString().orEmpty()
                                 meatWithdrawalDays = record.meat_withdrawal_days?.toString() ?: "0"
                                 milkWithdrawalDays = record.milk_withdrawal_days?.toString() ?: "0"
@@ -260,6 +262,8 @@ fun HealthRecordsDialog(
                 OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(recordDate, { recordDate = it }, label = { Text("Record date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (type.equals("Treatment", true) || type.equals("Deworming", true)) {
+                    Text("Medication (optional)", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(medicationName, { medicationName = it }, label = { Text("Medication name") }, modifier = Modifier.fillMaxWidth())
                     Text("Medication stock batch (optional)", style = MaterialTheme.typography.titleSmall)
                     medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
                         TextButton(onClick = { medicationId = if (medicationId == item.id) "" else item.id }) {
@@ -292,6 +296,7 @@ fun HealthRecordsDialog(
                                     next_due_date = nextDue.trim().ifBlank { null },
                                     notes = notes.trim().ifBlank { null },
                                     medication_id = medicationId.ifBlank { null },
+                                    medication_name = medicationName.trim().ifBlank { null },
                                     quantity_used = quantityUsed.toDoubleOrNull(),
                                     meat_withdrawal_days = meatWithdrawalDays.toIntOrNull() ?: 0,
                                     milk_withdrawal_days = milkWithdrawalDays.toIntOrNull() ?: 0
@@ -306,6 +311,7 @@ fun HealthRecordsDialog(
                             nextDue = ""
                             notes = ""
                             medicationId = ""
+                            medicationName = ""
                             quantityUsed = ""
                             meatWithdrawalDays = "0"
                             milkWithdrawalDays = "0"
