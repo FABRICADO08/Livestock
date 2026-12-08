@@ -46,7 +46,7 @@ class MedicationStockControllerTests {
         });
         mockMvc.perform(post("/api/medications").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"product_name\\":\\"Oxytetracycline\\",\\"batch_number\\":\\"B-01\\",\\"quantity\\":10,\\"unit\\":\\"ml\\",\\"expiry_date\\":\\"2027-03-01\\",\\"supplier\\":\\"VetCo\\",\\"low_stock_threshold\\":2}"))
+                        .content("{\"product_name\":\"Oxytetracycline\",\"batch_number\":\"B-01\",\"quantity\":10,\"unit\":\"ml\",\"expiry_date\":\"2027-03-01\",\"supplier\":\"VetCo\",\"low_stock_threshold\":2}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.medication.id", is("m1")))
                 .andExpect(jsonPath("$.medication.owner_email", is("farmer@example.com")));
@@ -57,7 +57,7 @@ class MedicationStockControllerTests {
         MockHttpSession session = session("farmer@example.com", "USER");
         mockMvc.perform(post("/api/medications").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"product_name\\":\\"Medicine\\",\\"batch_number\\":\\"B-02\\",\\"quantity\\":-1,\\"unit\\":\\"ml\\",\\"expiry_date\\":\\"2027-03-01\\",\\"low_stock_threshold\\":0}"))
+                        .content("{\"product_name\":\"Medicine\",\"batch_number\":\"B-02\",\"quantity\":-1,\"unit\":\"ml\",\"expiry_date\":\"2027-03-01\",\"low_stock_threshold\":0}"))
                 .andExpect(status().isBadRequest());
     }
 
