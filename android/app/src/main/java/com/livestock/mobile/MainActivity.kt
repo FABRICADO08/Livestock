@@ -199,65 +199,12 @@ private fun LivestockApp() {
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         when (tab) {
                             0 -> {
-                                Text("Herd overview", style = MaterialTheme.typography.titleLarge)
-                                if (user?.role != "BUYER") {
+                                if (user?.role == "BUYER") {
+                                    Text("Marketplace overview", style = MaterialTheme.typography.titleLarge)
+                                    Text("Browse available livestock and submit purchase requests.")
+                                    Button(onClick = { tab = 2 }) { Text("Browse marketplace") }
+                                } else {
                                     HerdAnalyticsScreen(isAdmin = user?.role == "ADMIN")
-                                    Spacer(Modifier.height(16.dp))
-                                }
-                                if (loading) CircularProgressIndicator()
-                                listOf("total" to "Total animals", "healthy" to "Healthy", "sick" to "Needs attention", "species_count" to "Species").forEach { (key, label) ->
-                                    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                                        Column(Modifier.padding(16.dp)) {
-                                            Text(label, style = MaterialTheme.typography.labelLarge)
-                                            Text(stats[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
-                                        }
-                                    }
-                                }
-                                if (user?.role != "BUYER") {
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Health tasks due", style = MaterialTheme.typography.titleLarge)
-                                    if (vaccinationsDue.isEmpty()) {
-                                        Text("No health tasks are due in the next 30 days.")
-                                    } else {
-                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(vaccinationsDue) { reminder ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        val animalName = listOfNotNull(reminder["species"]?.toString(), reminder["breed"]?.toString()).joinToString(" ")
-                                                        Text(animalName.ifBlank { "Animal" }, style = MaterialTheme.typography.titleMedium)
-                                                        Text("Tag: ${reminder["id_tag"]?.toString() ?: reminder["livestock_id"]?.toString().orEmpty()}")
-                                                        Text("Due: ${reminder["next_due_date"]?.toString().orEmpty()}")
-                                                        if (reminder["overdue"] == true) {
-                                                            Text("Overdue", color = MaterialTheme.colorScheme.error)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Expected births", style = MaterialTheme.typography.titleLarge)
-                                    if (breedingDue.isEmpty()) {
-                                        Text("No expected births in the next 60 days.")
-                                    } else {
-                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(breedingDue) { reminder ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        Text(reminder["animal"]?.toString() ?: "Animal", style = MaterialTheme.typography.titleMedium)
-                                                        Text("Expected: ${reminder["expected_birth_date"]?.toString().orEmpty()}")
-                                                        val days = (reminder["days_until_due"] as? Number)?.toLong()
-                                                        Text(if (days != null && days < 0) "${-days} day(s) overdue" else "In ${days ?: "—"} day(s)")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { tab = 4 }) { Text("Purchases") }
-                                    Button(onClick = { tab = 5 }) { Text("Notifications") }
                                 }
                             }
                             1, 2 -> {
