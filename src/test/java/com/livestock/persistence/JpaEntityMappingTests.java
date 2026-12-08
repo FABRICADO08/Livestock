@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.livestock.BreedingRecord;
 import com.livestock.HealthRecord;
+import com.livestock.HealthRecordAudit;
+import com.livestock.MedicationStock;
 import com.livestock.Livestock;
 import com.livestock.Notification;
 import com.livestock.PurchaseRequest;
@@ -23,7 +25,8 @@ import org.junit.jupiter.api.Test;
 class JpaEntityMappingTests {
     private static final List<Class<?>> ENTITIES = List.of(
             User.class, Livestock.class, HealthRecord.class, WeightRecord.class,
-            PurchaseRequest.class, Notification.class, BreedingRecord.class, AnimalPhotoEntity.class);
+            PurchaseRequest.class, Notification.class, BreedingRecord.class, AnimalPhotoEntity.class,
+            HealthRecordAudit.class, MedicationStock.class);
 
     @Test
     void everyPostgresTableHasAnExplicitJpaEntityMapping() {
@@ -44,6 +47,8 @@ class JpaEntityMappingTests {
         assertEquals("notifications", Notification.class.getAnnotation(Table.class).name());
         assertEquals("breeding_records", BreedingRecord.class.getAnnotation(Table.class).name());
         assertEquals("animal_photos", AnimalPhotoEntity.class.getAnnotation(Table.class).name());
+        assertEquals("health_record_audit", HealthRecordAudit.class.getAnnotation(Table.class).name());
+        assertEquals("medication_stock", MedicationStock.class.getAnnotation(Table.class).name());
     }
 
     @Test
