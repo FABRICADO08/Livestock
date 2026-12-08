@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class MedicationInventoryControllerTests {
     @Autowired MockMvc mvc;
     @MockitoBean MedicationProductRepository repository;
+    @MockitoBean MedicationTreatmentRepository treatments;
     @MockitoBean AuthSupport auth;
 
     private MockHttpSession userSession() {
