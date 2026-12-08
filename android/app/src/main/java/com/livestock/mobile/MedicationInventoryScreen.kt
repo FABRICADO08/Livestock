@@ -1,6 +1,7 @@
 package com.livestock.mobile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.livestock.mobile.data.ApiClient
+import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.MedicationProductItem
 import com.livestock.mobile.data.MedicationTreatmentRequest
 import com.livestock.mobile.data.SaveMedicationProductRequest
@@ -35,6 +39,9 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var products by remember { mutableStateOf<List<MedicationProductItem>>(emptyList()) }
     var warnings by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var animals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
+    var productMenuExpanded by remember { mutableStateOf(false) }
+    var animalMenuExpanded by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var editingProductId by remember { mutableStateOf<String?>(null) }
     var productName by remember { mutableStateOf("") }
@@ -57,6 +64,7 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
     suspend fun refresh() {
         products = ApiClient.api.medicationProducts()
         warnings = ApiClient.api.medicationWithdrawals()
+        animals = ApiClient.api.livestock()
     }
 
     LaunchedEffect(Unit) {
@@ -151,9 +159,32 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Record treatment", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(productId, { productId = it }, label = { Text("Medication product ID *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Text("Select a product above and enter its ID. Available stock is shown on each product card.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(animalId, { animalId = it }, label = { Text("Animal ID *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Box {
+                    Button(onClick = { productMenuExpanded = true }, enabled = products.isNotEmpty()) {
+                        Text(products.firstOrNull { it.id == productId }?.let { "${it.product_name} · ${it.quantity} ${it.unit}" } ?: "Select medication *")
+                    }
+                    DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
+                        products.filterNot { it.expired }.forEach { product ->
+                            DropdownMenuItem(
+                                text = { Text("${product.product_name} · ${product.quantity} ${product.unit}") },
+                                onClick = { productId = product.id; productMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
+                Box {
+                    Button(onClick = { animalMenuExpanded = true }, enabled = animals.isNotEmpty()) {
+                        Text(animals.firstOrNull { it.id == animalId }?.let { "${it.id_tag ?: it.id} · ${it.species ?: "Animal"}" } ?: "Select animal *")
+                    }
+                    DropdownMenu(expanded = animalMenuExpanded, onDismissRequest = { animalMenuExpanded = false }) {
+                        animals.forEach { animal ->
+                            DropdownMenuItem(
+                                text = { Text("${animal.id_tag ?: animal.id} · ${animal.species ?: "Animal"} ${animal.breed.orEmpty()}") },
+                                onClick = { animalId = animal.id; animalMenuExpanded = false }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(treatmentDate, { treatmentDate = it }, label = { Text("Treatment date (YYYY-MM-DD) *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(meatDays, { meatDays = it }, label = { Text("Meat withdrawal days *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
