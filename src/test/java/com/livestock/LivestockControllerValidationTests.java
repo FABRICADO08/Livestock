@@ -192,7 +192,7 @@ class LivestockControllerValidationTests {
         mockMvc.perform(put("/api/livestock/abc123")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"for_sale\":true}"))
+                        .content("{\"for_sale\":true,\"date_of_birth\":\"2020-01-01\"}"))
                 .andExpect(status().isConflict());
         org.mockito.Mockito.verify(livestockRepository, org.mockito.Mockito.never()).save(any(Livestock.class));
     }
