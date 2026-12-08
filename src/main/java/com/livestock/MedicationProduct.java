@@ -1,6 +1,7 @@
 package com.livestock;
 
 import jakarta.persistence.Column;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
@@ -17,12 +18,15 @@ public class MedicationProduct {
     @Column(name = "id", length = 64)
     private String id;
 
+    @JsonProperty("owner_email")
     @Column(name = "owner_email", nullable = false, length = 320)
     private String ownerEmail;
 
+    @JsonProperty("product_name")
     @Column(name = "product_name", nullable = false, length = 180)
     private String productName;
 
+    @JsonProperty("batch_number")
     @Column(name = "batch_number", length = 120)
     private String batchNumber;
 
@@ -32,12 +36,14 @@ public class MedicationProduct {
     @Column(name = "unit", nullable = false, length = 40)
     private String unit;
 
+    @JsonProperty("expiry_date")
     @Column(name = "expiry_date", length = 10)
     private String expiryDate;
 
     @Column(name = "supplier", length = 180)
     private String supplier;
 
+    @JsonProperty("low_stock_threshold")
     @Column(name = "low_stock_threshold", nullable = false, precision = 14, scale = 3)
     private BigDecimal lowStockThreshold = BigDecimal.ZERO;
 
