@@ -86,6 +86,7 @@ private fun LivestockApp() {
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
             7 -> medicationStocks = ApiClient.api.medications()
+            8 -> Unit
             else -> animals = ApiClient.api.livestock()
         }
     }
@@ -157,7 +158,7 @@ private fun LivestockApp() {
                     bottomBar = {
                         NavigationBar {
                             val destinations = listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived") +
-                                if (user?.role == "BUYER") emptyList() else listOf(7 to "Medication")
+                                if (user?.role == "BUYER") emptyList() else listOf(7 to "Medication", 8 to "Finance")
                             destinations.forEach { (destination, label) ->
                                     NavigationBarItem(
                                         selected = tab == destination,
