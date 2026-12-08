@@ -10,6 +10,7 @@ from tools.migration.mongo_to_neon import (
     stable_created_at,
     photo_id_from_url,
     collect_photo_references,
+    normalize_date_text,
 )
 
 
@@ -122,3 +123,34 @@ def test_photo_reference_collection_ignores_empty_and_invalid_urls():
     ])
     assert owners == {}
     assert ambiguous == set()
+
+
+
+def test_date_only_fields_convert_bson_datetimes_to_iso_dates():
+    value = datetime(2026, 12, 7, 23, 30, tzinfo=timezone.utc)
+    assert normalize_date_text(value) == "2026-12-07"
+    assert normalize_date_text("2026-12-07") == "2026-12-07"
+    assert normalize_date_text(None) is None
+
+
+def test_mapped_domain_date_fields_match_varchar_schema():
+    value = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+    animal = map_document("livestock", {
+        "_id": "a-1", "date_of_birth": value, "acquisition_date": value,
+    })
+    health = map_document("health_records", {
+        "_id": "h-1", "record_date": value, "next_due_date": value,
+    })
+    weight = map_document("weight_records", {
+        "_id": "w-1", "measured_at": value,
+    })
+    breeding = map_document("breeding_records", {
+        "_id": "b-1", "event_date": value, "expected_birth_date": value,
+    })
+    assert animal["date_of_birth"] == "2026-12-07"
+    assert animal["acquisition_date"] == "2026-12-07"
+    assert health["record_date"] == "2026-12-07"
+    assert health["next_due_date"] == "2026-12-07"
+    assert weight["measured_at"] == "2026-12-07"
+    assert breeding["event_date"] == "2026-12-07"
+    assert breeding["expected_birth_date"] == "2026-12-07"
