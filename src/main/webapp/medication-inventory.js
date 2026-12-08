@@ -11,9 +11,12 @@
         document.querySelectorAll('[data-view="medications"]').forEach(link => {
             link.addEventListener('click', () => {
                 if (typeof switchView === 'function') switchView('medications');
+                load();
             });
         });
         document.getElementById('medication-refresh')?.addEventListener('click', load);
+        const treatmentDate = document.getElementById('treatment-date');
+        if (treatmentDate) treatmentDate.value = new Date().toISOString().slice(0, 10);
         document.getElementById('medication-product-form')?.addEventListener('submit', saveProduct);
         document.getElementById('medication-treatment-form')?.addEventListener('submit', recordTreatment);
         document.getElementById('medication-product-cancel')?.addEventListener('click', resetProductForm);
