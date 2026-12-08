@@ -36,6 +36,8 @@ import com.livestock.mobile.data.ApiClient
 import com.livestock.mobile.data.BreedingRecordItem
 import com.livestock.mobile.data.SaveBreedingRecordRequest
 import com.livestock.mobile.data.HealthRecordItem
+import com.livestock.mobile.data.MedicationStockItem
+import com.livestock.mobile.data.SaveMedicationStockRequest
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.SaveHealthRecordRequest
 import com.livestock.mobile.data.SaveLivestockRequest
@@ -478,5 +480,73 @@ fun BreedingRecordsDialog(
             ) { Text(if (saving) "Saving…" else "Save event") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Close") } }
+    )
+}
+
+@Composable
+fun MedicationStockDialog(
+    item: MedicationStockItem?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    onError: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var productName by remember(item?.id) { mutableStateOf(item?.product_name.orEmpty()) }
+    var batchNumber by remember(item?.id) { mutableStateOf(item?.batch_number.orEmpty()) }
+    var quantity by remember(item?.id) { mutableStateOf(item?.quantity?.toString().orEmpty()) }
+    var unit by remember(item?.id) { mutableStateOf(item?.unit.orEmpty()) }
+    var expiryDate by remember(item?.id) { mutableStateOf(item?.expiry_date.orEmpty()) }
+    var supplier by remember(item?.id) { mutableStateOf(item?.supplier.orEmpty()) }
+    var threshold by remember(item?.id) { mutableStateOf(item?.low_stock_threshold?.toString() ?: "0") }
+    var saving by remember { mutableStateOf(false) }
+    val parsedQuantity = quantity.toDoubleOrNull()
+    val parsedThreshold = threshold.toDoubleOrNull()
+    val valid = productName.isNotBlank() && batchNumber.isNotBlank() && unit.isNotBlank()
+        && expiryDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+        && parsedQuantity != null && parsedQuantity.isFinite() && parsedQuantity >= 0
+        && parsedThreshold != null && parsedThreshold.isFinite() && parsedThreshold >= 0
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (item == null) "Add medication stock" else "Edit medication stock") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(productName, { productName = it }, label = { Text("Product name *") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(batchNumber, { batchNumber = it }, label = { Text("Batch number *") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(quantity, { quantity = it }, label = { Text("Quantity *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(unit, { unit = it }, label = { Text("Unit * (ml, tablets, g)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(expiryDate, { expiryDate = it }, label = { Text("Expiry date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplier, { supplier = it }, label = { Text("Supplier") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(threshold, { threshold = it }, label = { Text("Low-stock threshold") }, modifier = Modifier.fillMaxWidth())
+                Text("Use veterinary medicines only as directed by a veterinarian and the product label. Never use expired products.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Button(enabled = valid && !saving, onClick = {
+                val request = SaveMedicationStockRequest(
+                    product_name = productName.trim(),
+                    batch_number = batchNumber.trim(),
+                    quantity = parsedQuantity ?: 0.0,
+                    unit = unit.trim(),
+                    expiry_date = expiryDate.trim(),
+                    supplier = supplier.trim().ifBlank { null },
+                    low_stock_threshold = parsedThreshold ?: 0.0
+                )
+                scope.launch {
+                    saving = true
+                    runCatching {
+                        if (item == null) ApiClient.api.createMedication(request)
+                        else ApiClient.api.updateMedication(item.id, request)
+                    }.onSuccess {
+                        onSaved()
+                        onDismiss()
+                    }.onFailure { onError(it.message ?: "Could not save medication stock") }
+                    saving = false
+                }
+            }) { Text(if (saving) "Saving…" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
     )
 }
