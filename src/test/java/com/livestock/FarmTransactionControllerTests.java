@@ -101,6 +101,11 @@ class FarmTransactionControllerTests {
                         .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"not-a-date\","
                                 + "\"amount\":10,\"currency\":\"US\",\"category\":\"Other\"}"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/finance/transactions").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
+                                + "\"amount\":10,\"currency\":\"US\",\"category\":\"Other\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
