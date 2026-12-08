@@ -23,6 +23,7 @@ function renderDashboard() {
     renderTrendChart(animals);
     renderVaccinationReminders();
     loadBreedingReminders();
+    loadHerdAnalytics();
 }
 
 /* ---------------- Vaccination reminders ---------------- */
@@ -244,4 +245,265 @@ function renderBreedingReminders() {
         row.append(info, action);
         list.appendChild(row);
     });
+}
+
+
+/* ---------------- Filtered herd analytics ---------------- */
+
+let cachedHerdAnalytics = null;
+let herdGrowthChart = null;
+let analyticsInitialized = false;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const from = document.getElementById('analytics-from');
+    const to = document.getElementById('analytics-to');
+    const farm = document.getElementById('analytics-farm');
+    const apply = document.getElementById('analytics-apply');
+    if (!from || !to || !apply || analyticsInitialized) return;
+    analyticsInitialized = true;
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate());
+    from.value = toLocalDateInput(start);
+    to.value = toLocalDateInput(today);
+    if (currentUser && currentUser.role !== 'ADMIN') {
+        const wrapper = document.getElementById('analytics-farm-wrap');
+        if (wrapper) wrapper.style.display = 'none';
+    }
+    apply.addEventListener('click', loadHerdAnalytics);
+    farm?.addEventListener('change', loadHerdAnalytics);
+});
+
+function toLocalDateInput(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+async function loadHerdAnalytics() {
+    const state = document.getElementById('analytics-state');
+    const from = document.getElementById('analytics-from')?.value;
+    const to = document.getElementById('analytics-to')?.value;
+    const farm = document.getElementById('analytics-farm')?.value || 'ALL';
+    if (!state || !from || !to) return;
+    if (from > to) {
+        state.textContent = 'The start date must be on or before the end date.';
+        state.className = 'small text-danger mt-2';
+        return;
+    }
+    state.textContent = 'Loading analytics…';
+    state.className = 'small text-muted mt-2';
+    setAnalyticsEmptyState('Loading analytics…');
+    try {
+        const params = new URLSearchParams({ from, to });
+        if (currentUser?.role === 'ADMIN') params.set('farm_owner', farm);
+        const response = await fetch('/api/livestock/analytics?' + params.toString(), { credentials: 'same-origin' });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.message || body.error || 'Could not load analytics');
+        cachedHerdAnalytics = body;
+        populateAnalyticsFarmOptions(body.farm_options || []);
+        renderHerdAnalytics(body);
+        state.textContent = `Showing ${from} to ${to}` + (farm !== 'ALL' && currentUser?.role === 'ADMIN' ? ` · ${farm}` : ' · all permitted farms');
+        state.className = 'small text-muted mt-2';
+    } catch (error) {
+        state.textContent = error.message || 'Analytics could not be loaded.';
+        state.className = 'small text-danger mt-2';
+        setAnalyticsEmptyState(error.message || 'Analytics could not be loaded.');
+    }
+}
+
+function populateAnalyticsFarmOptions(options) {
+    const select = document.getElementById('analytics-farm');
+    if (!select || currentUser?.role !== 'ADMIN') return;
+    const selected = select.value || 'ALL';
+    select.innerHTML = '<option value="ALL">All farms</option>';
+    options.forEach(option => {
+        const item = document.createElement('option');
+        item.value = option.email;
+        item.textContent = option.name ? `${option.name} · ${option.email}` : option.email;
+        select.appendChild(item);
+    });
+    select.value = options.some(option => option.email === selected) ? selected : 'ALL';
+}
+
+function renderHerdAnalytics(data) {
+    const herd = data.herd || {};
+    const health = data.health || {};
+    const breeding = data.breeding || {};
+    const growth = data.growth || {};
+    setText('analytics-herd-total', herd.total ?? 0);
+    renderAnalyticsCounts('analytics-species-list', herd.by_species || {});
+    renderAnalyticsCounts('analytics-status-list', herd.by_status || {});
+    renderAnalyticsCounts('analytics-sex-list', herd.by_sex || {});
+    renderAnalyticsRecent(herd.recent_changes || []);
+    setText('analytics-health-upcoming', health.upcoming_count ?? 0);
+    setText('analytics-health-overdue', health.overdue_count ?? 0);
+    renderAnalyticsHealth(health.tasks || []);
+    setText('analytics-pregnancy-count', `${breeding.confirmed_pregnancies ?? 0} confirmed pregnancies`);
+    renderAnalyticsBirths(breeding.expected_births || []);
+    setText('analytics-growth-count', `${growth.measurement_count ?? 0} recorded measurements`);
+    renderAnalyticsGrowth(growth.trend || []);
+}
+
+function renderAnalyticsCounts(elementId, counts) {
+    const list = document.getElementById(elementId);
+    if (!list) return;
+    list.innerHTML = '';
+    const entries = Object.entries(counts);
+    if (!entries.length) {
+        const empty = document.createElement('li');
+        empty.className = 'text-muted';
+        empty.textContent = 'No data';
+        list.appendChild(empty);
+        return;
+    }
+    entries.forEach(([label, count]) => {
+        const row = document.createElement('li');
+        row.className = 'd-flex justify-content-between gap-3';
+        const name = document.createElement('span');
+        name.textContent = label;
+        const value = document.createElement('strong');
+        value.textContent = count;
+        row.append(name, value);
+        list.appendChild(row);
+    });
+}
+
+function renderAnalyticsRecent(items) {
+    const container = document.getElementById('analytics-recent-list');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!items.length) {
+        container.textContent = 'No registrations or updates in this date range.';
+        return;
+    }
+    const table = document.createElement('div');
+    table.className = 'list-group list-group-flush';
+    items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'list-group-item px-0 d-flex justify-content-between gap-3';
+        const main = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'fw-semibold';
+        title.textContent = `${item.species || 'Animal'} · ${item.id_tag || item.livestock_id}`;
+        const sub = document.createElement('div');
+        sub.className = 'small text-muted';
+        sub.textContent = `${item.change_type === 'REGISTERED' ? 'Registered' : 'Updated'} · ${item.changed_at ? new Date(item.changed_at).toLocaleString() : ''}`;
+        main.append(title, sub);
+        const view = document.createElement('button');
+        view.className = 'btn btn-sm btn-outline-primary align-self-center';
+        view.textContent = 'View';
+        view.addEventListener('click', () => viewDetails(item.livestock_id));
+        row.append(main, view);
+        table.appendChild(row);
+    });
+    container.appendChild(table);
+}
+
+function renderAnalyticsHealth(tasks) {
+    const container = document.getElementById('analytics-health-list');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!tasks.length) {
+        container.textContent = 'No vaccination or treatment tasks fall within this date range.';
+        return;
+    }
+    tasks.forEach(task => {
+        const row = document.createElement('div');
+        row.className = 'd-flex justify-content-between align-items-center border-bottom py-2 gap-2';
+        const info = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'fw-semibold';
+        title.textContent = `${task.record_type || 'Health task'} · ${task.livestock_id}`;
+        const date = document.createElement('div');
+        date.className = 'small text-muted';
+        date.textContent = `Due ${task.next_due_date}`;
+        info.append(title, date);
+        const badge = document.createElement('span');
+        badge.className = task.overdue ? 'badge bg-danger' : 'badge bg-warning text-dark';
+        badge.textContent = task.overdue ? 'Overdue' : 'Upcoming';
+        row.append(info, badge);
+        container.appendChild(row);
+    });
+}
+
+function renderAnalyticsBirths(items) {
+    const container = document.getElementById('analytics-birth-list');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!items.length) {
+        container.textContent = 'No expected births in this date range.';
+        return;
+    }
+    items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'd-flex justify-content-between align-items-center border-bottom py-2 gap-2';
+        const info = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'fw-semibold';
+        title.textContent = `Animal ${item.livestock_id}`;
+        const sub = document.createElement('div');
+        sub.className = 'small text-muted';
+        sub.textContent = `Expected ${item.expected_birth_date}`;
+        info.append(title, sub);
+        const badge = document.createElement('span');
+        badge.className = item.overdue ? 'badge bg-danger' : 'badge bg-warning text-dark';
+        badge.textContent = item.overdue ? 'Overdue' : `${item.days_until_due} day(s)`;
+        row.append(info, badge);
+        container.appendChild(row);
+    });
+}
+
+function renderAnalyticsGrowth(trend) {
+    const canvas = document.getElementById('chart-growth');
+    const empty = document.getElementById('analytics-growth-empty');
+    if (!canvas || typeof Chart === 'undefined') return;
+    if (herdGrowthChart) herdGrowthChart.destroy();
+    if (!trend.length) {
+        if (empty) empty.textContent = 'No recorded weight measurements in this date range. Current animal weight is not substituted.';
+        herdGrowthChart = new Chart(canvas, {
+            type: 'line',
+            data: { labels: [], datasets: [{ label: 'Average recorded weight (kg)', data: [] }] },
+            options: { plugins: { legend: { display: false } } }
+        });
+        return;
+    }
+    if (empty) empty.textContent = '';
+    herdGrowthChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels: trend.map(point => point.month),
+            datasets: [{
+                label: 'Average recorded weight (kg)',
+                data: trend.map(point => point.average_weight_kg),
+                borderColor: '#2563eb',
+                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                fill: true,
+                tension: 0.25
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: true } },
+            scales: { y: { beginAtZero: false, title: { display: true, text: 'Weight (kg)' } } }
+        }
+    });
+}
+
+function setAnalyticsEmptyState(message) {
+    ['analytics-species-list', 'analytics-status-list', 'analytics-sex-list'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = message;
+    });
+    ['analytics-recent-list', 'analytics-health-list', 'analytics-birth-list'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = message;
+    });
+    setText('analytics-herd-total', '—');
+    setText('analytics-health-upcoming', '—');
+    setText('analytics-health-overdue', '—');
+    setText('analytics-pregnancy-count', message);
+    setText('analytics-growth-count', message);
+    const empty = document.getElementById('analytics-growth-empty');
+    if (empty) empty.textContent = message;
 }
