@@ -64,8 +64,18 @@ class HerdAnalyticsControllerTests {
         outsideRange.setWeightKg(280.0);
         when(weights.findByLivestockIdAndDeletedFalseOrderByMeasuredAtAsc("a1"))
                 .thenReturn(List.of(outsideRange, measurement));
-        when(health.findAll()).thenReturn(List.of());
-        when(breeding.findAll()).thenReturn(List.of());
+        HealthRecord otherHealth = new HealthRecord();
+        otherHealth.setId("other-health");
+        otherHealth.setLivestockId("a2");
+        otherHealth.setType("Vaccination");
+        otherHealth.setNextDueDate("2026-11-20");
+        when(health.findAll()).thenReturn(List.of(otherHealth));
+        BreedingRecord otherPregnancy = new BreedingRecord();
+        otherPregnancy.setLivestockId("a2");
+        otherPregnancy.setEventType(BreedingRecord.PREGNANCY_CONFIRMATION);
+        otherPregnancy.setEventDate("2026-11-15");
+        otherPregnancy.setExpectedBirthDate("2026-12-20");
+        when(breeding.findAll()).thenReturn(List.of(otherPregnancy));
 
         mvc.perform(get("/api/livestock/analytics")
                         .param("from", "2026-11-01").param("to", "2026-12-31")
@@ -74,6 +84,8 @@ class HerdAnalyticsControllerTests {
                 .andExpect(jsonPath("$.herd.total", is(1)))
                 .andExpect(jsonPath("$.herd.by_species.CATTLE", is(1)))
                 .andExpect(jsonPath("$.herd.by_sex.FEMALE", is(1)))
+                .andExpect(jsonPath("$.health.overdue_count", is(0)))
+                .andExpect(jsonPath("$.breeding.confirmed_pregnancies", is(0)))
                 .andExpect(jsonPath("$.growth.measurement_count", is(1)))
                 .andExpect(jsonPath("$.growth.trend[0].average_weight_kg", is(300.0)));
 
