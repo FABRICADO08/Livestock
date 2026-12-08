@@ -54,11 +54,8 @@ public class HealthRecordController {
     @GetMapping({"", "/"})
     public List<Map<String, Object>> list(@PathVariable("livestockId") String livestockId, HttpSession session) {
         auth.requireEmail(session);
-        String role = auth.currentUserRole(session);
-        if ("BUYER".equalsIgnoreCase(role)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Buyers cannot access private health records");
-        }
-        requireAnimal(livestockId);
+        requireNonBuyer(session);
+        requireOwnedAnimal(livestockId, session, email);
         return healthRecordRepository.findByLivestockId(livestockId).stream()
                 .sorted(Comparator.comparing(HealthRecord::getRecordDate,
                         Comparator.nullsLast(Comparator.reverseOrder())))
