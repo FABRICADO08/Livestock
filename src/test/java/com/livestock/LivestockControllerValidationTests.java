@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Optional;
+import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,6 +135,28 @@ class LivestockControllerValidationTests {
         Livestock saved = captor.getValue();
         org.assertj.core.api.Assertions.assertThat(saved.getDateOfBirth()).isEqualTo("2019-06-01");
         org.assertj.core.api.Assertions.assertThat(saved.getAge()).isNotNull();
+    }
+
+    @Test
+    void updateCannotListAnimalDuringMedicationWithdrawal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setForSale(false);
+        existing.setStatus("ACTIVE");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+        MedicationTreatment treatment = new MedicationTreatment();
+        treatment.setMeatReleaseDate(LocalDate.now().plusDays(4).toString());
+        treatment.setMilkReleaseDate(LocalDate.now().toString());
+        when(medicationTreatmentRepository.findByLivestockId("abc123")).thenReturn(List.of(treatment));
+
+        mockMvc.perform(put("/api/livestock/abc123")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date_of_birth\":\"2020-01-01\",\"for_sale\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("withdrawal period")));
     }
 
     @Test
