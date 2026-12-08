@@ -1,5 +1,6 @@
 package com.livestock;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
@@ -39,6 +40,7 @@ public class HealthRecordController {
     private final HealthRecordAuditRepository auditRepository;
     private final LivestockRepository livestockRepository;
     private final MedicationStockRepository medicationStockRepository;
+    private final InventoryMovementSupport inventoryMovements;
     private final AuthSupport auth;
     private final NotificationSupport notifications;
 
@@ -46,12 +48,14 @@ public class HealthRecordController {
                                   HealthRecordAuditRepository auditRepository,
                                   LivestockRepository livestockRepository,
                                   MedicationStockRepository medicationStockRepository,
+                                  InventoryMovementSupport inventoryMovements,
                                   AuthSupport auth,
                                   NotificationSupport notifications) {
         this.healthRecordRepository = healthRecordRepository;
         this.auditRepository = auditRepository;
         this.livestockRepository = livestockRepository;
         this.medicationStockRepository = medicationStockRepository;
+        this.inventoryMovements = inventoryMovements;
         this.auth = auth;
         this.notifications = notifications;
     }
@@ -268,7 +272,7 @@ public class HealthRecordController {
         if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(input.getRecordDate()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
         }
-        double available = stock.getQuantity();
+        double available = inventoryMovements.medicationBalance(stock).doubleValue();
         if (existing != null && input.getMedicationId().equals(existing.getMedicationId())
                 && existing.getQuantityUsed() != null) {
             available += existing.getQuantityUsed();
@@ -297,11 +301,16 @@ public class HealthRecordController {
             if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(record.getRecordDate()))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
             }
-            if (stock.getQuantity() < used) {
+            BigDecimal currentStock = inventoryMovements.medicationBalance(stock);
+            if (currentStock.compareTo(BigDecimal.valueOf(used)) < 0) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Insufficient medication stock. Available: " + stock.getQuantity() + " " + stock.getUnit());
+                        "Insufficient medication stock. Available: " + currentStock + " " + stock.getUnit());
             }
-            stock.setQuantity(stock.getQuantity() - used);
+            BigDecimal balance = inventoryMovements.recordMedicationMovement(stock, "USAGE",
+                    BigDecimal.valueOf(used), record.getRecordDate(), stock.getSupplier(),
+                    "Health record treatment", "Medication consumed for " + record.getType(),
+                    null, record.getLivestockId());
+            stock.setQuantity(balance.doubleValue());
             stock.setUpdatedAt(new Date());
             medicationStockRepository.save(stock);
             record.setMedicationName(stock.getProductName());
@@ -325,7 +334,11 @@ public class HealthRecordController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Linked medication stock is missing; cannot safely restore inventory"));
         requireMedicationOwner(stock, email, session);
-        stock.setQuantity(stock.getQuantity() + record.getQuantityUsed());
+        BigDecimal balance = inventoryMovements.recordMedicationMovement(stock, "ADJUSTMENT",
+                BigDecimal.valueOf(record.getQuantityUsed()), record.getRecordDate(), stock.getSupplier(),
+                "Health record reversal", "Restored stock when treatment record was edited or deleted",
+                null, record.getLivestockId());
+        stock.setQuantity(balance.doubleValue());
         stock.setUpdatedAt(new Date());
         medicationStockRepository.save(stock);
     }
