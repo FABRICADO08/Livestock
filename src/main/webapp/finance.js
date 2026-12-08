@@ -212,6 +212,13 @@
             amount.textContent = formatMoney(transaction.amount, transaction.currency);
             row.appendChild(amount);
             const actions = document.createElement('td');
+            if (!transaction.livestock_id) {
+                const allocate = document.createElement('button');
+                allocate.className = 'btn btn-sm btn-outline-success me-1';
+                allocate.textContent = 'Allocate';
+                allocate.addEventListener('click', () => openTransactionAllocation(transaction));
+                actions.appendChild(allocate);
+            }
             const edit = document.createElement('button');
             edit.className = 'btn btn-sm btn-outline-primary me-1';
             edit.textContent = 'Edit';
@@ -319,3 +326,111 @@
         return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     }
 })();
+
+
+async function openTransactionAllocation(transaction) {
+    try {
+        const result = await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations');
+        const existing = result.allocations || [];
+        const owner = transaction.owner_email;
+        const eligibleAnimals = animals.filter(animal => {
+            const animalOwner = animal.created_by_email || animal.createdByEmail || animal.created_by || '';
+            return !owner || animalOwner.toLowerCase() === owner.toLowerCase();
+        });
+        const modalId = 'transactionAllocationModal';
+        document.getElementById(modalId)?.remove();
+        const modalElement = document.createElement('div');
+        modalElement.className = 'modal fade';
+        modalElement.id = modalId;
+        modalElement.tabIndex = -1;
+        modalElement.innerHTML = `
+            <div class="modal-dialog modal-lg"><div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Allocate ${formatMoney(transaction.amount, transaction.currency)} to animals</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <form id="transaction-allocation-form">
+                    <div class="modal-body">
+                        <p class="small text-muted">Split this transaction across one or more animals. Allocated amounts cannot exceed the original transaction. Any remainder stays at farm level.</p>
+                        <div id="allocation-rows"></div>
+                        <button type="button" id="allocation-add-row" class="btn btn-sm btn-outline-secondary mt-2">Add animal</button>
+                        <div id="allocation-total" class="fw-semibold mt-3">Allocated: 0.00</div>
+                        <div id="allocation-error" class="text-danger small mt-2"></div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save allocations</button></div>
+                </form>
+            </div></div>`;
+        document.body.appendChild(modalElement);
+        const rows = modalElement.querySelector('#allocation-rows');
+        const addRow = (animalId = '', amount = '') => {
+            const row = document.createElement('div');
+            row.className = 'row g-2 align-items-end mb-2 allocation-row';
+            const animalCol = document.createElement('div');
+            animalCol.className = 'col-7';
+            const select = document.createElement('select');
+            select.className = 'form-select allocation-animal';
+            select.innerHTML = '<option value="">Select animal</option>';
+            eligibleAnimals.forEach(animal => {
+                const option = document.createElement('option');
+                option.value = animal.id;
+                option.textContent = `${animal.id_tag || animal.id} · ${animal.species || 'Animal'} ${animal.breed || ''}`;
+                select.appendChild(option);
+            });
+            select.value = animalId;
+            animalCol.appendChild(select);
+            const amountCol = document.createElement('div');
+            amountCol.className = 'col-4';
+            const amountInput = document.createElement('input');
+            amountInput.type = 'number';
+            amountInput.min = '0.01';
+            amountInput.step = '0.01';
+            amountInput.className = 'form-control allocation-amount';
+            amountInput.placeholder = 'Amount';
+            amountInput.value = amount;
+            amountCol.appendChild(amountInput);
+            const removeCol = document.createElement('div');
+            removeCol.className = 'col-1';
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-sm btn-outline-danger';
+            remove.textContent = '×';
+            remove.addEventListener('click', () => { row.remove(); updateTotal(); });
+            removeCol.appendChild(remove);
+            row.append(animalCol, amountCol, removeCol);
+            rows.appendChild(row);
+            select.addEventListener('change', updateTotal);
+            amountInput.addEventListener('input', updateTotal);
+            updateTotal();
+        };
+        const updateTotal = () => {
+            const values = [...rows.querySelectorAll('.allocation-amount')].map(input => Number(input.value || 0));
+            const total = values.reduce((sum, value) => sum + value, 0);
+            const transactionAmount = Number(transaction.amount || 0);
+            const unallocated = Math.max(0, transactionAmount - total);
+            modalElement.querySelector('#allocation-total').textContent =
+                `Allocated: ${formatMoney(total, transaction.currency)} · Unallocated: ${formatMoney(unallocated, transaction.currency)}`;
+        };
+        if (existing.length) existing.forEach(item => addRow(item.livestock_id, item.amount));
+        else addRow();
+        modalElement.querySelector('#allocation-add-row').addEventListener('click', () => addRow());
+        modalElement.querySelector('#transaction-allocation-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            const allocationRows = [...rows.querySelectorAll('.allocation-row')];
+            const payload = allocationRows.map(row => ({
+                livestock_id: row.querySelector('.allocation-animal').value,
+                amount: row.querySelector('.allocation-amount').value
+            })).filter(item => item.livestock_id && item.amount);
+            try {
+                await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations', {
+                    method: 'PUT',
+                    body: JSON.stringify({ allocations: payload })
+                });
+                bootstrap.Modal.getInstance(modalElement)?.hide();
+                await loadFinance();
+            } catch (error) {
+                modalElement.querySelector('#allocation-error').textContent = error.message || 'Could not save allocations';
+            }
+        });
+        new bootstrap.Modal(modalElement).show();
+    } catch (error) {
+        alert(error.message || 'Could not load transaction allocations');
+    }
+}
