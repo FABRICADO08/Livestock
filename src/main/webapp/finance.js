@@ -48,8 +48,13 @@
         if (!status) return;
         status.textContent = 'Loading transactions…';
         status.className = 'small text-muted';
+        const isAdmin = currentUser?.role === 'ADMIN';
+        const filterFarmWrap = document.getElementById('finance-filter-farm-wrap');
+        const formFarmWrap = document.getElementById('finance-form-farm-wrap');
+        if (filterFarmWrap) filterFarmWrap.style.display = isAdmin ? '' : 'none';
+        if (formFarmWrap) formFarmWrap.style.display = isAdmin ? '' : 'none';
         const formFarm = document.getElementById('finance-form-farm');
-        if (formFarm) formFarm.required = currentUser?.role === 'ADMIN';
+        if (formFarm) formFarm.required = isAdmin;
         try {
             const params = new URLSearchParams();
             const from = value('finance-from');
@@ -116,7 +121,7 @@
 
     async function loadAnimals() {
         try {
-            animals = await api('/api/livestock/?status=ACTIVE');
+            animals = await api('/api/livestock/');
             updateAnimalOptions();
         } catch (_) {
             animals = [];
