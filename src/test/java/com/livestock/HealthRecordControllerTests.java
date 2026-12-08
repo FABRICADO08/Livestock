@@ -34,6 +34,9 @@ class HealthRecordControllerTests {
     private HealthRecordAuditRepository auditRepository;
 
     @MockitoBean
+    private MedicationStockRepository medicationStockRepository;
+
+    @MockitoBean
     private LivestockRepository livestockRepository;
 
     @MockitoBean
