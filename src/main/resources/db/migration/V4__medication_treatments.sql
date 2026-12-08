@@ -1,6 +1,6 @@
 CREATE TABLE medication_treatments (
     id varchar(64) PRIMARY KEY,
-    health_record_id varchar(64) NOT NULL UNIQUE REFERENCES health_records(id) ON DELETE CASCADE,
+    health_record_id varchar(64) NOT NULL UNIQUE REFERENCES health_records(id) ON DELETE RESTRICT,
     product_id varchar(64) NOT NULL REFERENCES medication_products(id) ON DELETE RESTRICT,
     livestock_id varchar(64) NOT NULL REFERENCES livestock(id) ON DELETE CASCADE,
     owner_email varchar(320) NOT NULL,
