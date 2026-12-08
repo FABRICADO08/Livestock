@@ -181,6 +181,7 @@ class LivestockControllerValidationTests {
         Livestock existing = new Livestock();
         existing.setId("abc123");
         existing.setCreatedByEmail("user@example.com");
+        existing.setDateOfBirth("2020-01-01");
         when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
         HealthRecord treatment = new HealthRecord();
         treatment.setId("health-1");
