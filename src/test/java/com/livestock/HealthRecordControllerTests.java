@@ -39,6 +39,9 @@ class HealthRecordControllerTests {
     private MedicationStockRepository medicationStockRepository;
 
     @MockitoBean
+    private InventoryMovementSupport inventoryMovements;
+
+    @MockitoBean
     private LivestockRepository livestockRepository;
 
     @MockitoBean
@@ -139,6 +142,11 @@ class HealthRecordControllerTests {
         stock.setExpiryDate("2027-05-01");
         when(medicationStockRepository.findById("m1")).thenReturn(Optional.of(stock));
         when(medicationStockRepository.save(any(MedicationStock.class))).thenAnswer(call -> call.getArgument(0));
+        when(inventoryMovements.medicationBalance(stock)).thenReturn(java.math.BigDecimal.TEN);
+        when(inventoryMovements.recordMedicationMovement(stock, "USAGE", java.math.BigDecimal.valueOf(2.5),
+                "2026-12-01", null, "Health record treatment",
+                "Medication consumed for Treatment", null, "a1"))
+                .thenReturn(java.math.BigDecimal.valueOf(7.5));
         when(healthRecordRepository.save(any(HealthRecord.class))).thenAnswer(call -> {
             HealthRecord record = call.getArgument(0);
             record.setId("h-treatment");
