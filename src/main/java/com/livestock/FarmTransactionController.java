@@ -50,9 +50,10 @@ public class FarmTransactionController {
         String farmOwner = "ADMIN".equals(role)
                 ? blankToNull(farmOwnerValue) : resolveFarmOwner(farmOwnerValue, email, role, null);
         if (farmOwner != null && "ALL".equalsIgnoreCase(farmOwner)) farmOwner = null;
+        final String selectedFarmOwner = farmOwner;
         List<FarmTransaction> visible = "ADMIN".equals(role)
                 ? transactions.findAll().stream()
-                    .filter(item -> farmOwner == null || item.getOwnerEmail().equalsIgnoreCase(farmOwner))
+                    .filter(item -> selectedFarmOwner == null || item.getOwnerEmail().equalsIgnoreCase(selectedFarmOwner))
                     .toList()
                 : transactions.findByOwnerEmailIgnoreCaseOrderByTransactionDateDescCreatedAtDesc(email);
 
