@@ -35,6 +35,7 @@ public class LivestockController {
     private final UserRepository userRepository;
     private final PurchaseRequestRepository purchaseRepository;
     private final HealthRecordRepository healthRecordRepository;
+    private final MedicationTreatmentRepository medicationTreatmentRepository;
     private final NotificationSupport notifications;
     private final AnimalPhotoStorage photoStorage;
     private final AuthSupport auth;
@@ -42,6 +43,7 @@ public class LivestockController {
     public LivestockController(LivestockRepository livestockRepository, UserRepository userRepository,
                                PurchaseRequestRepository purchaseRepository,
                                HealthRecordRepository healthRecordRepository,
+                               MedicationTreatmentRepository medicationTreatmentRepository,
                                NotificationSupport notifications,
                                 AnimalPhotoStorage photoStorage,
                                AuthSupport auth) {
@@ -49,6 +51,7 @@ public class LivestockController {
         this.userRepository = userRepository;
         this.purchaseRepository = purchaseRepository;
         this.healthRecordRepository = healthRecordRepository;
+        this.medicationTreatmentRepository = medicationTreatmentRepository;
         this.notifications = notifications;
         this.photoStorage = photoStorage;
         this.auth = auth;
@@ -434,6 +437,10 @@ public class LivestockController {
     public Map<String, Object> delete(@PathVariable("id") String id, HttpSession session) {        String email = auth.requireEmail(session);
         requireNonBuyer(session);
         Livestock existing = requireOwnedRecord(id, session, email);
+        if (medicationTreatmentRepository.existsByLivestockId(existing.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This animal has medication treatment and withdrawal history and cannot be deleted; archive it instead");
+        }
         livestockRepository.delete(existing);
         try {
             healthRecordRepository.deleteByLivestockId(existing.getId());
