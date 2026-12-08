@@ -116,13 +116,13 @@ public class HerdAnalyticsController {
                     item.put("species", animal.getSpecies());
                     item.put("breed", animal.getBreed());
                     item.put("owner_email", ownerEmail(animal));
-                    item.put("changed_at", changed);
+                    item.put("changed_at", changed.toInstant().toString());
                     item.put("change_type", animal.getCreatedAt() != null && changed.equals(animal.getCreatedAt())
                             ? "REGISTERED" : "UPDATED");
                     return item;
                 })
                 .filter(item -> item != null)
-                .sorted((a, b) -> ((Date) b.get("changed_at")).compareTo((Date) a.get("changed_at")))
+                .sorted((a, b) -> ((String) b.get("changed_at")).compareTo((String) a.get("changed_at")))
                 .limit(20).toList();
         herd.put("recent_changes", changes);
         herd.put("recent_changes_count", changes.size());
