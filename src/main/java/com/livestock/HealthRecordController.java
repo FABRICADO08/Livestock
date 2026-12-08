@@ -127,13 +127,14 @@ public class HealthRecordController {
                 .filter(record -> livestockId.equals(record.getLivestockId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
         validate(input);
+        audit(existing, "UPDATED_BEFORE", email);
         existing.setType(input.getType());
         existing.setRecordDate(input.getRecordDate());
         existing.setVet(input.getVet());
         existing.setNotes(input.getNotes());
         existing.setNextDueDate(input.getNextDueDate());
         healthRecordRepository.save(existing);
-        audit(existing, "UPDATED", email);
+        audit(existing, "UPDATED_AFTER", email);
         if (isVaccination(existing.getType())) {
             animal.setVaccinationStatus("Vaccinated");
             animal.setUpdatedAt(new Date());
