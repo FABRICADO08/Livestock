@@ -182,9 +182,9 @@ fun FinanceScreen(isAdmin: Boolean) {
                 totals.toSortedMap().forEach { (currencyCode, value) ->
                     val values = asFinanceMap(value)
                     Text(currencyCode, style = MaterialTheme.typography.titleSmall)
-                    Text("Income: ${currencyCode} ${values["income"] ?: "0.00"}")
-                    Text("Expenses: ${currencyCode} ${values["expenses"] ?: "0.00"}")
-                    Text("Net: ${currencyCode} ${values["net"] ?: "0.00"}", style = MaterialTheme.typography.titleSmall)
+                    Text("Income: ${currencyCode} ${financeMoney(values["income"])}")
+                    Text("Expenses: ${currencyCode} ${financeMoney(values["expenses"])}")
+                    Text("Net: ${currencyCode} ${financeMoney(values["net"])}", style = MaterialTheme.typography.titleSmall)
                 }
             }
         }
@@ -233,7 +233,7 @@ fun FinanceScreen(isAdmin: Boolean) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("${transaction["type"]} · ${transaction["category"]}", style = MaterialTheme.typography.titleMedium)
-                    Text("${transaction["transaction_date"]} · ${transaction["currency"]} ${transaction["amount"]}")
+                    Text("${transaction["transaction_date"]} · ${transaction["currency"]} ${financeMoney(transaction["amount"])}")
                     Text(transaction["description"]?.toString().orEmpty())
                     Text("Supplier/customer: ${transaction["supplier"] ?: "—"} · Animal: ${transaction["livestock_id"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
                     if (isAdmin) Text("Farm: ${transaction["owner_email"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
@@ -285,3 +285,7 @@ private fun asFinanceMap(value: Any?): Map<String, Any?> = value as? Map<String,
 @Suppress("UNCHECKED_CAST")
 private fun asFinanceList(value: Any?): List<Map<String, Any?>> =
     (value as? List<*>)?.mapNotNull { it as? Map<String, Any?> } ?: emptyList()
+
+private fun financeMoney(value: Any?): String =
+    runCatching { java.math.BigDecimal(value?.toString() ?: "0").setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
+        .getOrDefault("0.00")
