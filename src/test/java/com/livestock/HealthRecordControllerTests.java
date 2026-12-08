@@ -272,6 +272,30 @@ class HealthRecordControllerTests {
     }
 
     @Test
+    void medicationTreatmentCannotBeDeletedOrEditedOutsideWithdrawalWorkflow() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecord record = new HealthRecord();
+        record.setId("h1");
+        record.setLivestockId("a1");
+        record.setType("Treatment");
+        record.setRecordDate("2026-12-01");
+        when(healthRecordRepository.findById("h1")).thenReturn(Optional.of(record));
+        when(medicationTreatmentRepository.existsByHealthRecordId("h1")).thenReturn(true);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                        "/api/livestock/a1/health-records/h1").session(session))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                        "/api/livestock/a1/health-records/h1")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"Treatment\",\"record_date\":\"2026-12-01\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
     void reminderCandidateLogic() {
         HealthRecord due = new HealthRecord();
         due.setType(HealthRecord.TYPE_VACCINATION);
