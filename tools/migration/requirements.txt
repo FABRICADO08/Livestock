@@ -1,7 +1,0 @@
-# Keep the migration tool's direct dependencies pinned for reproducible, auditable builds.
-# PyMongo 4.18.3 includes fixes for PYTHON-5986, PYTHON-5996, PYTHON-5994,
-# PYTHON-5990 and the malformed BSON Regex decoding out-of-bounds read.
-pymongo==4.18.3
-psycopg[binary]==3.2.13
-# pytest 9.0.3 fixes insecure temporary-directory handling (CVE-2025-71176).
-pytest==9.0.3
