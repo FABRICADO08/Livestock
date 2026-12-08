@@ -293,15 +293,6 @@ public class LivestockController {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
 
-        boolean newlyListed = Boolean.TRUE.equals(animal.getForSale())
-                && !Boolean.TRUE.equals(existing.getForSale());
-        boolean beingMarkedSold = animal.getStatus() != null
-                && "SOLD".equals(normalizeStatus(animal.getStatus()))
-                && !"SOLD".equals(statusOrDefault(existing));
-        if (newlyListed || beingMarkedSold) {
-            assertNoActiveMedicationWithdrawal(existing.getId());
-        }
-
         Integer computedAge = calculateAgeFromDateOfBirth(animal.getDateOfBirth());
         if (computedAge == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -347,6 +338,15 @@ public class LivestockController {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
         Livestock existing = requireOwnedRecord(id, session, email);
+        boolean newlyListed = Boolean.TRUE.equals(animal.getForSale())
+                && !Boolean.TRUE.equals(existing.getForSale());
+        boolean beingMarkedSold = animal.getStatus() != null
+                && "SOLD".equals(normalizeStatus(animal.getStatus()))
+                && !"SOLD".equals(statusOrDefault(existing));
+        if (newlyListed || beingMarkedSold) {
+            assertNoActiveMedicationWithdrawal(existing.getId());
+        }
+
 
         Integer computedAge = calculateAgeFromDateOfBirth(animal.getDateOfBirth());
         if (computedAge == null) {
