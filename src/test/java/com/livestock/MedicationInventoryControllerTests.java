@@ -53,6 +53,32 @@ class MedicationInventoryControllerTests {
     }
 
     @Test
+    void listFlagsExpiredAndExpiringSoonProducts() throws Exception {
+        MockHttpSession session = userSession();
+        MedicationProduct expired = new MedicationProduct();
+        expired.setId("med-expired");
+        expired.setOwnerEmail("owner@example.com");
+        expired.setProductName("A expired");
+        expired.setQuantity(new BigDecimal("1.000"));
+        expired.setUnit("ml");
+        expired.setExpiryDate(java.time.LocalDate.now().minusDays(1).toString());
+        MedicationProduct expiring = new MedicationProduct();
+        expiring.setId("med-soon");
+        expiring.setOwnerEmail("owner@example.com");
+        expiring.setProductName("B soon");
+        expiring.setQuantity(new BigDecimal("5.000"));
+        expiring.setUnit("ml");
+        expiring.setExpiryDate(java.time.LocalDate.now().plusDays(10).toString());
+        when(repository.findByOwnerEmailIgnoreCaseOrderByProductNameAsc("owner@example.com"))
+                .thenReturn(List.of(expired, expiring));
+
+        mvc.perform(get("/api/medications/").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].expired", is(true)))
+                .andExpect(jsonPath("$[1].expiring_soon", is(true)));
+    }
+
+    @Test
     void buyerCannotReadMedicationInventory() throws Exception {
         MockHttpSession session = new MockHttpSession();
         when(auth.requireEmail(session)).thenReturn("buyer@example.com");
