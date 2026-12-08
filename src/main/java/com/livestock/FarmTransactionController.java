@@ -21,12 +21,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class FarmTransactionController {
     private final FarmTransactionRepository transactions;
     private final LivestockRepository livestock;
+    private final UserRepository users;
     private final AuthSupport auth;
 
     public FarmTransactionController(FarmTransactionRepository transactions,
-            LivestockRepository livestock, AuthSupport auth) {
+            LivestockRepository livestock, UserRepository users, AuthSupport auth) {
         this.transactions = transactions;
         this.livestock = livestock;
+        this.users = users;
         this.auth = auth;
     }
 
@@ -230,6 +232,13 @@ public class FarmTransactionController {
     private List<Map<String, Object>> farmOptions(String email, String role) {
         Map<String, Map<String, Object>> options = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if ("ADMIN".equals(role)) {
+            for (User user : users.findAll()) {
+                if (!"USER".equalsIgnoreCase(user.getRole()) || user.getEmail() == null) continue;
+                Map<String, Object> option = new LinkedHashMap<>();
+                option.put("email", user.getEmail());
+                option.put("name", user.getName() == null ? user.getEmail() : user.getName());
+                options.putIfAbsent(user.getEmail(), option);
+            }
             for (Livestock animal : livestock.findAll()) {
                 String owner = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
                 if (owner == null || owner.isBlank()) continue;
@@ -238,6 +247,10 @@ public class FarmTransactionController {
                 option.put("name", owner);
                 options.putIfAbsent(owner, option);
             }
+            Map<String, Object> adminOption = new LinkedHashMap<>();
+            adminOption.put("email", email);
+            adminOption.put("name", "Admin account");
+            options.putIfAbsent(email, adminOption);
             for (FarmTransaction transaction : transactions.findAll()) {
                 String owner = transaction.getOwnerEmail();
                 if (owner == null || owner.isBlank()) continue;
