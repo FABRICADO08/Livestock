@@ -133,6 +133,7 @@ public class HealthRecordController {
                 .filter(record -> livestockId.equals(record.getLivestockId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
         validate(input);
+        validateMedicationStockInput(input, existing, email, session);
         boolean vaccinationChanged = isVaccination(existing.getType()) || isVaccination(input.getType());
         audit(existing, "UPDATED_BEFORE", email);
         restoreMedicationStock(existing, email, session);
@@ -244,6 +245,35 @@ public class HealthRecordController {
         if ((record.getMeatWithdrawalDays() != null && record.getMeatWithdrawalDays() < 0)
                 || (record.getMilkWithdrawalDays() != null && record.getMilkWithdrawalDays() < 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Withdrawal days cannot be negative");
+        }
+    }
+
+    private void validateMedicationStockInput(HealthRecord input, HealthRecord existing,
+                                              String email, HttpSession session) {
+        if (input.getMedicationId() == null || input.getMedicationId().isBlank()) return;
+        if (!HealthRecord.TYPE_TREATMENT.equalsIgnoreCase(input.getType())
+                && !HealthRecord.TYPE_DEWORMING.equalsIgnoreCase(input.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Medication stock can only be used on treatment or deworming records");
+        }
+        double used = input.getQuantityUsed() == null ? 0 : input.getQuantityUsed();
+        if (!Double.isFinite(used) || used <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity used must be greater than zero");
+        }
+        MedicationStock stock = medicationStockRepository.findById(input.getMedicationId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication stock item not found"));
+        requireMedicationOwner(stock, email, session);
+        if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(input.getRecordDate()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
+        }
+        double available = stock.getQuantity();
+        if (existing != null && input.getMedicationId().equals(existing.getMedicationId())
+                && existing.getQuantityUsed() != null) {
+            available += existing.getQuantityUsed();
+        }
+        if (available < used) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Insufficient medication stock. Available: " + available + " " + stock.getUnit());
         }
     }
 
