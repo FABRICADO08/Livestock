@@ -152,6 +152,39 @@ class FarmTransactionControllerTests {
     }
 
     @Test
+    void ownerCanEditAndDeleteTheirOwnTransaction() throws Exception {
+        MockHttpSession session = session("farm@example.com", "USER");
+        FarmTransaction own = transaction("tx-own", "farm@example.com", "EXPENSE",
+                "2026-12-01", "10.00", "ZAR", "Feed");
+        when(transactions.findById("tx-own")).thenReturn(Optional.of(own));
+        when(transactions.save(any(FarmTransaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mvc.perform(put("/api/finance/transactions/tx-own").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-02\","
+                                + "\"amount\":25.75,\"currency\":\"ZAR\",\"category\":\"Veterinary\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount", is(25.75)))
+                .andExpect(jsonPath("$.category", is("Veterinary")));
+
+        mvc.perform(delete("/api/finance/transactions/tx-own").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+        verify(transactions).delete(own);
+    }
+
+    @Test
+    void userCannotCreateTransactionForAnotherFarm() throws Exception {
+        MockHttpSession session = session("farm-a@example.com", "USER");
+        mvc.perform(post("/api/finance/transactions").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
+                                + "\"amount\":10,\"category\":\"Feed\","
+                                + "\"farm_owner\":\"farm-b@example.com\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void buyerCannotAccessFinance() throws Exception {
         MockHttpSession session = session("buyer@example.com", "BUYER");
         mvc.perform(get("/api/finance/transactions").session(session))
