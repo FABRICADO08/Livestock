@@ -48,6 +48,8 @@
         if (!status) return;
         status.textContent = 'Loading transactions…';
         status.className = 'small text-muted';
+        const formFarm = document.getElementById('finance-form-farm');
+        if (formFarm) formFarm.required = currentUser?.role === 'ADMIN';
         try {
             const params = new URLSearchParams();
             const from = value('finance-from');
@@ -94,6 +96,7 @@
                 select.appendChild(option);
             });
             if (farmOptions.some(farm => farm.email === selected)) select.value = selected;
+            else if (!isFilter && farmOptions.length) select.value = farmOptions[0].email;
         });
     }
 
