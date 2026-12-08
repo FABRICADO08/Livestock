@@ -85,7 +85,7 @@ class MedicationTreatmentControllerTests {
         MockHttpSession session = userSession();
         MedicationProduct product = product();
         product.setQuantity(new BigDecimal("1.000"));
-        when(products.findById("med-1")).thenReturn(Optional.of(product));
+        when(products.findByIdForUpdate("med-1")).thenReturn(Optional.of(product));
         when(livestock.findById("animal-1")).thenReturn(Optional.of(animal()));
 
         mvc.perform(post("/api/medications/med-1/treatments").session(session)
@@ -127,7 +127,7 @@ class MedicationTreatmentControllerTests {
         MockHttpSession session = userSession();
         Livestock other = animal();
         other.setCreatedByEmail("other@example.com");
-        when(products.findById("med-1")).thenReturn(Optional.of(product()));
+        when(products.findByIdForUpdate("med-1")).thenReturn(Optional.of(product()));
         when(livestock.findById("animal-1")).thenReturn(Optional.of(other));
 
         mvc.perform(post("/api/medications/med-1/treatments").session(session)
