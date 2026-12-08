@@ -35,17 +35,20 @@ public class HealthRecordController {
 
     private final HealthRecordRepository healthRecordRepository;
     private final HealthRecordAuditRepository auditRepository;
+    private final MedicationTreatmentRepository medicationTreatmentRepository;
     private final LivestockRepository livestockRepository;
     private final AuthSupport auth;
     private final NotificationSupport notifications;
 
     public HealthRecordController(HealthRecordRepository healthRecordRepository,
                                   HealthRecordAuditRepository auditRepository,
+                                  MedicationTreatmentRepository medicationTreatmentRepository,
                                   LivestockRepository livestockRepository,
                                   AuthSupport auth,
                                   NotificationSupport notifications) {
         this.healthRecordRepository = healthRecordRepository;
         this.auditRepository = auditRepository;
+        this.medicationTreatmentRepository = medicationTreatmentRepository;
         this.livestockRepository = livestockRepository;
         this.auth = auth;
         this.notifications = notifications;
@@ -107,6 +110,10 @@ public class HealthRecordController {
         if (!livestockId.equals(record.getLivestockId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found for this animal");
         }
+        if (medicationTreatmentRepository.existsByHealthRecordId(recordId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Medication treatment records cannot be deleted because withdrawal history must be retained");
+        }
         boolean wasVaccination = isVaccination(record.getType());
         audit(record, "DELETED", email);
         healthRecordRepository.delete(record);
@@ -127,6 +134,10 @@ public class HealthRecordController {
         HealthRecord existing = healthRecordRepository.findById(recordId)
                 .filter(record -> livestockId.equals(record.getLivestockId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
+        if (medicationTreatmentRepository.existsByHealthRecordId(recordId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Medication treatment records cannot be edited here; preserve the recorded withdrawal period");
+        }
         validate(input);
         boolean vaccinationChanged = isVaccination(existing.getType()) || isVaccination(input.getType());
         audit(existing, "UPDATED_BEFORE", email);
