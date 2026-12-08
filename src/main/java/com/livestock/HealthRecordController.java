@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Per-animal health records (vaccinations, treatments, checkups). Records
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
  * reminders on the dashboard and in-app notifications.
  */
 @RestController
+@Transactional
 @RequestMapping("/api/livestock/{livestockId}/health-records")
 public class HealthRecordController {
 
