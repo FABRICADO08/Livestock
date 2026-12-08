@@ -955,6 +955,17 @@ async function loadAnimalFinancialSummary(animal) {
             container.appendChild(row);
         });
 
+        const profitabilityHeading = document.createElement('h6');
+        profitabilityHeading.textContent = 'Estimated position (not realized profit)';
+        container.appendChild(profitabilityHeading);
+        Object.entries(data.profitability_by_currency || {}).forEach(([currency, result]) => {
+            if (result.estimated_value == null) return;
+            const line = document.createElement('div');
+            line.className = 'border rounded p-2 mb-2';
+            line.textContent = `${currency} estimated value ${formatFinancialAmount(result.estimated_value, currency)} less actual costs = ${formatFinancialAmount(result.estimated_value_less_costs, currency)}`;
+            container.appendChild(line);
+        });
+
         const note = document.createElement('div');
         note.className = 'small text-muted mt-2';
         note.textContent = 'Actual cash income and costs are calculated from transactions. Estimated market value is kept separate and is not counted as revenue or realized profit.';
