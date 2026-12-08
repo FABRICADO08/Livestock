@@ -56,22 +56,23 @@ class WeightRecordControllerTests {
         return animal;
     }
 
+    private WeightRecord weightRecord(String id, String livestockId, double weightKg, String measuredAt) {
+        WeightRecord record = new WeightRecord();
+        record.setId(id);
+        record.setLivestockId(livestockId);
+        record.setWeight(weightKg);
+        record.setUnit("kg");
+        record.setWeightKg(weightKg);
+        record.setMeasuredAt(measuredAt);
+        return record;
+    }
+
     @Test
     void listReturnsWeightHistoryInChronologicalOrder() throws Exception {
         MockHttpSession session = sessionAs("owner@example.com");
         when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("owner@example.com")));
-        WeightRecord later = new WeightRecord();
-        later.setId("w2");
-        later.setWeight(500d);
-        later.setUnit("kg");
-        later.setWeightKg(500d);
-        later.setMeasuredAt("2026-08-10");
-        WeightRecord earlier = new WeightRecord();
-        earlier.setId("w1");
-        earlier.setWeight(450d);
-        earlier.setUnit("kg");
-        earlier.setWeightKg(450d);
-        earlier.setMeasuredAt("2026-02-10");
+        WeightRecord later = weightRecord("w2", "a1", 500d, "2026-08-10");
+        WeightRecord earlier = weightRecord("w1", "a1", 450d, "2026-02-10");
         when(weightRecordRepository.findByLivestockIdAndDeletedFalseOrderByMeasuredAtAsc("a1"))
                 .thenReturn(List.of(later, earlier));
 
@@ -139,13 +140,7 @@ class WeightRecordControllerTests {
         MockHttpSession session = sessionAs("owner@example.com");
         Livestock animal = ownedAnimal("owner@example.com");
         when(livestockRepository.findById("a1")).thenReturn(Optional.of(animal));
-        WeightRecord existing = new WeightRecord();
-        existing.setId("w1");
-        existing.setLivestockId("a1");
-        existing.setWeight(400d);
-        existing.setUnit("kg");
-        existing.setWeightKg(400d);
-        existing.setMeasuredAt("2026-05-01");
+        WeightRecord existing = weightRecord("w1", "a1", 400d, "2026-05-01");
         when(weightRecordRepository.findByIdAndLivestockId("w1", "a1")).thenReturn(Optional.of(existing));
         when(weightRecordRepository.save(any(WeightRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(weightRecordRepository.findByLivestockIdAndDeletedFalseOrderByMeasuredAtAsc("a1"))
@@ -168,13 +163,7 @@ class WeightRecordControllerTests {
         MockHttpSession session = sessionAs("owner@example.com");
         Livestock animal = ownedAnimal("owner@example.com");
         when(livestockRepository.findById("a1")).thenReturn(Optional.of(animal));
-        WeightRecord existing = new WeightRecord();
-        existing.setId("w1");
-        existing.setLivestockId("a1");
-        existing.setWeight(400d);
-        existing.setUnit("kg");
-        existing.setWeightKg(400d);
-        existing.setMeasuredAt("2026-05-01");
+        WeightRecord existing = weightRecord("w1", "a1", 400d, "2026-05-01");
         when(weightRecordRepository.findByIdAndLivestockId("w1", "a1")).thenReturn(Optional.of(existing));
         when(weightRecordRepository.save(any(WeightRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(weightRecordRepository.findByLivestockIdAndDeletedFalseOrderByMeasuredAtAsc("a1"))
