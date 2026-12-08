@@ -269,6 +269,7 @@ public class HealthRecordController {
         MedicationStock stock = medicationStockRepository.findById(input.getMedicationId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication stock item not found"));
         requireMedicationOwner(stock, email, session);
+        if (!stock.isActive()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived medication cannot be used");
         if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(input.getRecordDate()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
         }
@@ -294,6 +295,7 @@ public class HealthRecordController {
             MedicationStock stock = medicationStockRepository.findById(medicationId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication stock item not found"));
             requireMedicationOwner(stock, email, session);
+            if (!stock.isActive()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived medication cannot be used");
             double used = record.getQuantityUsed() == null ? 0 : record.getQuantityUsed();
             if (!Double.isFinite(used) || used <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity used must be greater than zero");
