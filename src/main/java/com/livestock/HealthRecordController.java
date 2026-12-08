@@ -280,8 +280,10 @@ public class HealthRecordController {
         int milkDays = record.getMilkWithdrawalDays() == null ? 0 : record.getMilkWithdrawalDays();
         record.setMeatWithdrawalDays(meatDays);
         record.setMilkWithdrawalDays(milkDays);
-        record.setMeatReleaseDate(LocalDate.parse(record.getRecordDate()).plusDays(meatDays).toString());
-        record.setMilkReleaseDate(LocalDate.parse(record.getRecordDate()).plusDays(milkDays).toString());
+        record.setMeatReleaseDate(meatDays > 0
+                ? LocalDate.parse(record.getRecordDate()).plusDays(meatDays).toString() : null);
+        record.setMilkReleaseDate(milkDays > 0
+                ? LocalDate.parse(record.getRecordDate()).plusDays(milkDays).toString() : null);
     }
 
     private void restoreMedicationStock(HealthRecord record, String email, HttpSession session) {
