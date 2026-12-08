@@ -121,7 +121,7 @@
 
     async function loadAnimals() {
         try {
-            animals = await api('/api/livestock/');
+            animals = await api('/api/livestock/?status=ALL');
             updateAnimalOptions();
         } catch (_) {
             animals = [];
