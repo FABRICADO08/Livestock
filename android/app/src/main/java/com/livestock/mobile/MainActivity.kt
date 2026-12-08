@@ -36,6 +36,7 @@ import com.livestock.mobile.data.ApiClient
 import com.livestock.mobile.data.CreatePurchaseRequest
 import com.livestock.mobile.data.GoogleSignInRequest
 import com.livestock.mobile.data.LivestockItem
+import com.livestock.mobile.data.MedicationStockItem
 import com.livestock.mobile.data.UserSession
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,9 @@ private fun LivestockApp() {
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var breedingDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
+    var showMedicationEditor by remember { mutableStateOf(false) }
+    var editingMedication by remember { mutableStateOf<MedicationStockItem?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -87,6 +91,7 @@ private fun LivestockApp() {
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
+            7 -> medicationStocks = ApiClient.api.medications()
             else -> animals = ApiClient.api.livestock()
         }
     }
@@ -157,8 +162,9 @@ private fun LivestockApp() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
-                            listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived")
-                                .forEach { (destination, label) ->
+                            val destinations = listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived") +
+                                if (user?.role == "BUYER") emptyList() else listOf(7 to "Medication")
+                            destinations.forEach { (destination, label) ->
                                     NavigationBarItem(
                                         selected = tab == destination,
                                         onClick = {
@@ -531,6 +537,36 @@ private fun LivestockApp() {
                                     }
                                 }
                             }
+                            7 -> {
+                                Text("Medication inventory", style = MaterialTheme.typography.titleLarge)
+                                Text("Follow veterinary and product-label guidance for all treatment decisions and withdrawal periods.", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = { editingMedication = null; showMedicationEditor = true }) { Text("Add medication") }
+                                if (medicationStocks.isEmpty()) Text("No medication stock recorded.")
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    items(medicationStocks) { item ->
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(14.dp)) {
+                                                Text(item.product_name, style = MaterialTheme.typography.titleMedium)
+                                                Text("Batch: ${item.batch_number}")
+                                                Text("Available: ${item.quantity} ${item.unit}")
+                                                Text("Expiry: ${item.expiry_date}")
+                                                item.supplier?.let { Text("Supplier: $it") }
+                                                Text("Status: ${item.status.replace('_', ' ')}")
+                                                Row {
+                                                    Button(onClick = { editingMedication = item; showMedicationEditor = true }) { Text("Edit") }
+                                                    TextButton(onClick = {
+                                                        scope.launch {
+                                                            runCatching { ApiClient.api.deleteMedication(item.id) }
+                                                                .onSuccess { medicationStocks = ApiClient.api.medications(); error = "Medication stock deleted." }
+                                                                .onFailure { error = it.message ?: "Could not delete medication stock." }
+                                                        }
+                                                    }) { Text("Delete") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             else -> {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
@@ -578,6 +614,20 @@ private fun LivestockApp() {
                         .onFailure { error = it.message ?: "Saved, but refresh failed." }
                 }
                 error = "Animal saved successfully."
+            },
+            onError = { error = it }
+        )
+    }
+    if (showMedicationEditor) {
+        MedicationStockDialog(
+            item = editingMedication,
+            onDismiss = { showMedicationEditor = false; editingMedication = null },
+            onSaved = {
+                scope.launch {
+                    runCatching { medicationStocks = ApiClient.api.medications() }
+                        .onFailure { error = it.message ?: "Saved, but medication stock refresh failed." }
+                }
+                error = "Medication stock saved."
             },
             onError = { error = it }
         )
