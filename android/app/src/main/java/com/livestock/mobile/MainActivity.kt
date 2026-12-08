@@ -200,6 +200,10 @@ private fun LivestockApp() {
                         when (tab) {
                             0 -> {
                                 Text("Herd overview", style = MaterialTheme.typography.titleLarge)
+                                if (user?.role != "BUYER") {
+                                    HerdAnalyticsScreen(isAdmin = user?.role == "ADMIN")
+                                    Spacer(Modifier.height(16.dp))
+                                }
                                 if (loading) CircularProgressIndicator()
                                 listOf("total" to "Total animals", "healthy" to "Healthy", "sick" to "Needs attention", "species_count" to "Species").forEach { (key, label) ->
                                     Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
