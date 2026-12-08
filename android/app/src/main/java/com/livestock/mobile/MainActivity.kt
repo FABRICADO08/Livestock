@@ -157,7 +157,7 @@ private fun LivestockApp() {
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
-                            listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived")
+                            listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived", 7 to "Medication").filter { user?.role != "BUYER" || it.first != 7 }
                                 .forEach { (destination, label) ->
                                     NavigationBarItem(
                                         selected = tab == destination,
@@ -531,6 +531,7 @@ private fun LivestockApp() {
                                     }
                                 }
                             }
+                            7 -> MedicationInventoryScreen(onError = { error = it })
                             else -> {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
