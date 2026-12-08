@@ -29,6 +29,7 @@ class FarmTransactionControllerTests {
     @MockitoBean FarmTransactionRepository transactions;
     @MockitoBean LivestockRepository livestock;
     @MockitoBean UserRepository users;
+    @MockitoBean FarmTransactionAllocationRepository allocations;
     @MockitoBean AuthSupport auth;
 
     private MockHttpSession session(String email, String role) {
