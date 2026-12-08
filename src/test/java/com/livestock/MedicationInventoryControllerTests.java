@@ -72,6 +72,15 @@ class MedicationInventoryControllerTests {
     }
 
     @Test
+    void createRejectsStockPrecisionBeyondThreeDecimalPlaces() throws Exception {
+        MockHttpSession session = userSession();
+        mvc.perform(post("/api/medications/").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"product_name\":\"Dewormer\",\"quantity\":1.2345,\"unit\":\"ml\",\"low_stock_threshold\":0}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void createAssignsInventoryToSignedInOwner() throws Exception {
         MockHttpSession session = userSession();
         when(repository.save(any(MedicationProduct.class))).thenAnswer(invocation -> {
