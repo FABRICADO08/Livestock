@@ -187,7 +187,7 @@ class HealthRecordControllerTests {
                         "/api/livestock/a1/health-records/h1")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"type\\":\\"Diagnosis\\",\\"record_date\\":\\"2026-10-02\\",\\"vet\\":\\"Dr Vet\\",\\"notes\\":\\"Follow-up\\",\\"next_due_date\\":\\"2026-11-02\\"}"))
+                        .content("{\"type\":\"Diagnosis\",\"record_date\":\"2026-10-02\",\"vet\":\"Dr Vet\",\"notes\":\"Follow-up\",\"next_due_date\":\"2026-11-02\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.record.type", is("Diagnosis")));
         verify(auditRepository).save(any(HealthRecordAudit.class));
