@@ -96,6 +96,21 @@ class MedicationTreatmentControllerTests {
     }
 
     @Test
+    void treatmentRejectsExpiredMedication() throws Exception {
+        MockHttpSession session = userSession();
+        MedicationProduct expired = product();
+        expired.setExpiryDate("2026-11-30");
+        when(products.findByIdForUpdate("med-1")).thenReturn(Optional.of(expired));
+        when(livestock.findById("animal-1")).thenReturn(Optional.of(animal()));
+
+        mvc.perform(post("/api/medications/med-1/treatments").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"livestock_id\":\"animal-1\",\"record_date\":\"2026-12-01\","
+                                + "\"quantity_used\":1,\"meat_withdrawal_days\":0,\"milk_withdrawal_days\":0}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void treatmentRejectsBuyer() throws Exception {
         MockHttpSession session = new MockHttpSession();
         when(auth.requireEmail(session)).thenReturn("buyer@example.com");
