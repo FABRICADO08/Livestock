@@ -477,12 +477,25 @@ async function loadHealthRecordsIntoDetail(animal) {
             title.textContent = `${record.type} - ${record.record_date || 'date unknown'}`;
             head.appendChild(title);
             if (canModifyAnimal(animal)) {
+                const actions = document.createElement('div');
+                actions.className = 'd-flex gap-2';
+                const edit = document.createElement('button');
+                edit.className = 'btn btn-sm btn-outline-primary';
+                edit.textContent = 'Edit';
+                edit.addEventListener('click', () => editHealthRecord(animal.id, record));
+                actions.appendChild(edit);
+                const history = document.createElement('button');
+                history.className = 'btn btn-sm btn-outline-secondary';
+                history.textContent = 'History';
+                history.addEventListener('click', () => viewHealthRecordHistory(animal.id, record.id));
+                actions.appendChild(history);
                 const del = document.createElement('button');
                 del.className = 'btn btn-sm btn-outline-danger';
                 del.innerHTML = '<i class="bi bi-trash"></i>';
                 del.title = 'Delete record';
                 del.addEventListener('click', () => deleteHealthRecord(animal.id, record.id));
-                head.appendChild(del);
+                actions.appendChild(del);
+                head.appendChild(actions);
             }
             item.appendChild(head);
             const meta = document.createElement('div');
@@ -509,12 +522,41 @@ function openHealthRecordModal(livestockId) {
     const animal = currentDetailAnimal || {};
     document.getElementById('health-record-animal').textContent =
         `${animal.species || ''} ${animal.breed || ''} (${animal.id_tag || livestockId})`.trim();
+    document.getElementById('hr-record-id').value = '';
+    document.getElementById('healthRecordModal').querySelector('.modal-title').textContent = 'Add Health Record';
+    document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-clipboard2-pulse"></i> Save Record';
     document.getElementById('hr-type').value = 'Vaccination';
     document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('hr-next-due').value = '';
     document.getElementById('hr-vet').value = '';
     document.getElementById('hr-notes').value = '';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
+}
+
+function editHealthRecord(livestockId, record) {
+    pendingHealthRecordAnimalId = livestockId;
+    document.getElementById('hr-record-id').value = record.id;
+    document.getElementById('health-record-animal').textContent = 'Edit health record';
+    document.getElementById('healthRecordModal').querySelector('.modal-title').textContent = 'Edit Health Record';
+    document.getElementById('hr-type').value = record.type || 'Checkup';
+    document.getElementById('hr-date').value = record.record_date || '';
+    document.getElementById('hr-next-due').value = record.next_due_date || '';
+    document.getElementById('hr-vet').value = record.vet || '';
+    document.getElementById('hr-notes').value = record.notes || '';
+    document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-check2-circle"></i> Update Record';
+    new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
+}
+
+async function viewHealthRecordHistory(livestockId, recordId) {
+    try {
+        const response = await fetch(`/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}/history`);
+        const history = await response.json().catch(() => []);
+        if (!response.ok) throw new Error(history.error || 'Could not load health record history');
+        const lines = history.map(item => `${item.action} · ${item.changed_at || ''} · ${item.changed_by_email || ''}\n${item.type || ''} · ${item.record_date || ''}\n${item.notes || ''}`);
+        window.alert(lines.join('\n\n') || 'No audit history available.');
+    } catch (error) {
+        showAlert(error.message, 'danger');
+    }
 }
 
 async function saveHealthRecord() {
@@ -529,9 +571,10 @@ async function saveHealthRecord() {
             notes: document.getElementById('hr-notes').value,
             next_due_date: document.getElementById('hr-next-due').value || null
         };
+        const recordId = document.getElementById('hr-record-id').value;
         const response = await fetch(
-            `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records`, {
-                method: 'POST',
+            `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records${recordId ? '/' + encodeURIComponent(recordId) : ''}`, {
+                method: recordId ? 'PUT' : 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });
@@ -540,7 +583,8 @@ async function saveHealthRecord() {
             throw new Error(result.error || 'Could not save the health record');
         }
         bootstrap.Modal.getInstance(document.getElementById('healthRecordModal'))?.hide();
-        showAlert('Health record saved', 'success');
+        document.getElementById('hr-record-id').value = '';
+        showAlert(recordId ? 'Health record updated' : 'Health record saved', 'success');
         if (currentDetailAnimal) {
             loadHealthRecordsIntoDetail(currentDetailAnimal);
             // A vaccination marks the animal as vaccinated on the server
