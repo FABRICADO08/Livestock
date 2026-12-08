@@ -135,7 +135,7 @@ Set these environment variables in the Render dashboard:
 - `GET /api/livestock/photos/{photoId}` – download a photo (any signed-in user)
 - `DELETE /api/livestock/{id}/photos/{photoId}` – remove a photo (owner or ADMIN)
 - `GET /api/livestock/vaccinations-due` – vaccination records due within 30 days or overdue for the signed-in user's animals (all animals for ADMIN); also creates in-app reminder notifications
-- `GET /api/livestock/{id}/health-records` – list health records for an animal (any signed-in user)
+- `GET /api/livestock/{id}/health-records` – list private health records for an animal (owner or ADMIN)
 - `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Deworming/Treatment/Diagnosis/Vet Visit/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date` (owner or ADMIN)
 - `PUT /api/livestock/{id}/health-records/{recordId}` – edit a health record and write before/after audit snapshots (owner or ADMIN)
 - `GET /api/livestock/{id}/health-records/{recordId}/history` – read the immutable audit history (owner or ADMIN)
