@@ -35,7 +35,7 @@ public class InventoryMovementSupport {
         return movements.existsByMedicationStockId(medicationId);
     }
 
-    public InventoryMovement recordMedicationMovement(MedicationStock stock, String movementType,
+    public BigDecimal recordMedicationMovement(MedicationStock stock, String movementType,
             BigDecimal quantity, String movementDate, String supplier, String reference, String notes,
             String campReference, String livestockId) {
         BigDecimal delta = deltaFor(movementType, quantity);
@@ -44,7 +44,8 @@ public class InventoryMovementSupport {
         InventoryMovement movement = createMovement(movementType, delta, movementDate,
                 stock.getOwnerEmail(), supplier, reference, notes, campReference, livestockId);
         movement.setMedicationStockId(stock.getId());
-        return movements.save(movement);
+        movements.save(movement);
+        return next;
     }
 
     public InventoryMovement recordFarmItemMovement(FarmInventoryItem item, String movementType,
