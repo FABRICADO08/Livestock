@@ -39,6 +39,9 @@ class LivestockControllerValidationTests {
     private HealthRecordRepository healthRecordRepository;
 
     @MockitoBean
+    private MedicationTreatmentRepository medicationTreatmentRepository;
+
+    @MockitoBean
     private NotificationSupport notifications;
 
     @MockitoBean
