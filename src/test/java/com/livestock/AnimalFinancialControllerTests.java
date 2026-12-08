@@ -130,6 +130,23 @@ class AnimalFinancialControllerTests {
     }
 
     @Test
+    void ownerCanUpdateAnExistingValuation() throws Exception {
+        MockHttpSession session = session("farm@example.com", "USER");
+        when(livestock.findById("a1")).thenReturn(Optional.of(animal("a1", "farm@example.com")));
+        AnimalValuation existing = valuation("v1", "a1", "farm@example.com", "500.00", "ZAR", "2026-11-01");
+        when(valuations.findByIdAndLivestockId("v1", "a1")).thenReturn(Optional.of(existing));
+        when(valuations.save(any(AnimalValuation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mvc.perform(put("/api/livestock/a1/valuations/v1").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"estimated_value\":650.25,\"currency\":\"ZAR\","
+                                + "\"valuation_date\":\"2026-12-05\",\"source\":\"Updated appraisal\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimated_value", is(650.25)))
+                .andExpect(jsonPath("$.source", is("Updated appraisal")));
+    }
+
+    @Test
     void rejectsValuationWithMoreThanTwoDecimalPlaces() throws Exception {
         MockHttpSession session = session("farm@example.com", "USER");
         when(livestock.findById("a1")).thenReturn(Optional.of(animal("a1", "farm@example.com")));
