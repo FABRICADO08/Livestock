@@ -82,7 +82,9 @@ public class HealthRecordController {
 
         // A vaccination records the animal as vaccinated right away
         if (isVaccination(record.getType())) {
-            refreshVaccinationStatus(animal);
+            animal.setVaccinationStatus("Vaccinated");
+            animal.setUpdatedAt(new Date());
+            livestockRepository.save(animal);
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
