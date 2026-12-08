@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
  * reminders on the dashboard and in-app notifications.
  */
 @RestController
+@Transactional
 @RequestMapping("/api/livestock/{livestockId}/health-records")
 public class HealthRecordController {
 
@@ -148,11 +150,12 @@ public class HealthRecordController {
                                               HttpSession session) {
         String email = auth.requireEmail(session);
         requireOwnedAnimal(livestockId, session, email);
-        if (healthRecordRepository.findById(recordId)
-                .filter(record -> livestockId.equals(record.getLivestockId())).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found");
+        List<HealthRecordAudit> entries = auditRepository.findByRecordIdOrderByChangedAtDesc(recordId).stream()
+                .filter(entry -> livestockId.equals(entry.getLivestockId())).toList();
+        if (entries.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record history not found");
         }
-        return auditRepository.findByRecordIdOrderByChangedAtDesc(recordId).stream().map(entry -> {
+        return entries.stream().map(entry -> {
             Map<String, Object> json = new LinkedHashMap<>();
             json.put("id", entry.getId());
             json.put("action", entry.getAction());
