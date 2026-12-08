@@ -493,6 +493,10 @@ function renderAnalyticsGrowth(trend) {
 }
 
 function setAnalyticsEmptyState(message) {
+    if (herdGrowthChart) {
+        herdGrowthChart.destroy();
+        herdGrowthChart = null;
+    }
     ['analytics-species-list', 'analytics-status-list', 'analytics-sex-list'].forEach(id => {
         const element = document.getElementById(id);
         if (element) element.textContent = message;
