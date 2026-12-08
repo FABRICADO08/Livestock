@@ -128,3 +128,37 @@ data class SaveBreedingRecordRequest(
     val offspring_ids: List<String> = emptyList(),
     val notes: String? = null
 )
+
+data class MedicationProductItem(
+    val id: String,
+    val product_name: String,
+    val batch_number: String? = null,
+    val quantity: Double = 0.0,
+    val unit: String,
+    val expiry_date: String? = null,
+    val supplier: String? = null,
+    val low_stock_threshold: Double = 0.0,
+    val low_stock: Boolean = false,
+    val expired: Boolean = false,
+    val expiring_soon: Boolean = false
+)
+
+data class SaveMedicationProductRequest(
+    val product_name: String,
+    val batch_number: String? = null,
+    val quantity: Double,
+    val unit: String,
+    val expiry_date: String? = null,
+    val supplier: String? = null,
+    val low_stock_threshold: Double = 0.0
+)
+
+data class MedicationTreatmentRequest(
+    val livestock_id: String,
+    val record_date: String,
+    val quantity_used: Double,
+    val vet: String? = null,
+    val notes: String? = null,
+    val meat_withdrawal_days: Int,
+    val milk_withdrawal_days: Int
+)
