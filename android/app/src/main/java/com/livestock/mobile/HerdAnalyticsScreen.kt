@@ -47,6 +47,7 @@ fun HerdAnalyticsScreen(isAdmin: Boolean) {
     suspend fun load() {
         loading = true
         error = null
+        data = null
         try {
             data = ApiClient.api.herdAnalytics(from.trim(), to.trim(), if (isAdmin) farmOwner else null)
             farmOptions = asMapList(data?.get("farm_options"))
