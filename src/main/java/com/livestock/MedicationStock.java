@@ -63,7 +63,7 @@ public class MedicationStock {
     private Date updatedAt;
 
     @PrePersist
-    void beforeInsert() {
+    void assignIdWhenMissing() {
         if (id == null || id.isBlank()) id = UUID.randomUUID().toString();
         if (createdAt == null) createdAt = new Date();
         updatedAt = new Date();
