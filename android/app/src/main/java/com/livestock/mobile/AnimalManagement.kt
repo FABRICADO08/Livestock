@@ -185,6 +185,7 @@ fun HealthRecordsDialog(
     var nextDue by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var auditEntries by remember { mutableStateOf<List<Map<String, Any?>>?>(null) }
 
     suspend fun refresh() {
         records = ApiClient.api.healthRecords(animal.id)
@@ -215,6 +216,13 @@ fun HealthRecordsDialog(
                         record.next_due_date?.takeIf { it.isNotBlank() }?.let { Text("Next due: $it") }
                         record.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
                         Row {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    runCatching { ApiClient.api.healthRecordHistory(animal.id, record.id) }
+                                        .onSuccess { auditEntries = it }
+                                        .onFailure { onError(it.message ?: "Could not load audit history") }
+                                }
+                            }) { Text("History") }
                             TextButton(onClick = {
                                 editingRecordId = record.id
                                 type = record.type ?: "Checkup"
@@ -272,6 +280,25 @@ fun HealthRecordsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+    auditEntries?.let { entries ->
+        AlertDialog(
+            onDismissRequest = { auditEntries = null },
+            title = { Text("Health record change history") },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    if (entries.isEmpty()) Text("No history available.")
+                    entries.forEach { entry ->
+                        Text("${entry["action"] ?: "CHANGE"} · ${entry["changed_at"] ?: ""}", style = MaterialTheme.typography.titleSmall)
+                        Text("${entry["type"] ?: ""} · ${entry["record_date"] ?: ""}")
+                        Text("By: ${entry["changed_by_email"] ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
+                        (entry["notes"] as? String)?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        HorizontalDivider()
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { auditEntries = null }) { Text("Close") } }
+        )
+    }
 }
 
 
