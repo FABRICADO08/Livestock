@@ -281,6 +281,15 @@ function toLocalDateInput(date) {
 }
 
 async function loadHerdAnalytics() {
+    const controls = document.getElementById('herd-analytics-controls');
+    const widgets = document.getElementById('herd-analytics-widgets');
+    if (currentUser?.role === 'BUYER') {
+        if (controls) controls.style.display = 'none';
+        if (widgets) widgets.style.display = 'none';
+        return;
+    }
+    if (controls) controls.style.display = '';
+    if (widgets) widgets.style.display = '';
     const state = document.getElementById('analytics-state');
     const from = document.getElementById('analytics-from')?.value;
     const to = document.getElementById('analytics-to')?.value;
