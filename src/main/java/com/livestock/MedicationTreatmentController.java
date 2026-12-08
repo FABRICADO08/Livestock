@@ -56,7 +56,7 @@ public class MedicationTreatmentController {
         int meatDays = nonNegative(request.meat_withdrawal_days());
         int milkDays = nonNegative(request.milk_withdrawal_days());
 
-        MedicationProduct product = products.findById(productId)
+        MedicationProduct product = products.findByIdForUpdate(productId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication product not found"));
         if (!"ADMIN".equalsIgnoreCase(role) && !product.getOwnerEmail().equalsIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication product not found");
