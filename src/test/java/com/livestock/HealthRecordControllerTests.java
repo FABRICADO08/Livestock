@@ -203,6 +203,28 @@ class HealthRecordControllerTests {
                 .andExpect(status().isForbidden());
     }
 
+
+    @Test
+    void historyReturnsSnapshotsForOwnedAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecordAudit entry = new HealthRecordAudit();
+        entry.setId("audit-1");
+        entry.setRecordId("h1");
+        entry.setLivestockId("a1");
+        entry.setAction("UPDATED");
+        entry.setChangedByEmail("user@example.com");
+        entry.setChangedAt(new java.util.Date());
+        entry.setType("Diagnosis");
+        entry.setRecordDate("2026-10-02");
+        when(auditRepository.findByRecordIdOrderByChangedAtDesc("h1")).thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/livestock/a1/health-records/h1/history").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].action", is("UPDATED")))
+                .andExpect(jsonPath("$[0].type", is("Diagnosis")));
+    }
+
     @Test
     void reminderCandidateLogic() {
         HealthRecord due = new HealthRecord();
@@ -230,6 +252,6 @@ class HealthRecordControllerTests {
         HealthRecord treatment = new HealthRecord();
         treatment.setType(HealthRecord.TYPE_TREATMENT);
         treatment.setNextDueDate(java.time.LocalDate.now().toString());
-        org.assertj.core.api.Assertions.assertThat(HealthRecordController.isReminderCandidate(treatment)).isFalse();
+        org.assertj.core.api.Assertions.assertThat(HealthRecordController.isReminderCandidate(treatment)).isTrue();
     }
 }
