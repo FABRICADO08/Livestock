@@ -16,7 +16,8 @@ A responsive web application for managing livestock records with Neon PostgreSQL
 - Email notifications: the animal owner and buyer are emailed when a purchase request is created, approved, declined or cancelled (requires SMTP settings, see Environment Variables)
 - In-app notifications: a bell icon with an unread badge in the navbar shows purchase requests, approvals/declines/cancellations and vaccination reminders even when email delivery is unavailable
 - Animal photos: owners/admins can attach up to 5 photos per animal (JPEG/PNG/WebP/GIF, max 5 MB each); photos are stored in PostgreSQL and shown as photo cards in the marketplace and as a gallery in the detail view
-- Health records: per-animal log of vaccinations, treatments and checkups (date, vet, notes, next due date); due/overdue vaccinations are surfaced on the dashboard and create in-app notifications for the owner
+- Health records: per-animal log of vaccinations, treatments and checkups (date, vet, notes, next due date); due/overdue tasks are surfaced on the dashboard and create in-app notifications for the owner
+- Medication inventory: owner-scoped veterinary product stock with batch, supplier, expiry and configurable low-stock thresholds; treatment recording deducts stock and calculates meat/milk withdrawal release dates. Animals under an active withdrawal period cannot receive purchase requests or be marked sold
 - Marketplace filters and photo cards: buyers browse a photo card grid and can filter by species, gender and max price, search by species/breed/ID tag/location, and sort by price, age or newest
 - Reports: XLSX export of animals, sold/dead animals and pending purchase requests
 - Rate limiting: sign-in and purchase-request endpoints reject bursts with HTTP 429
@@ -136,6 +137,13 @@ Set these environment variables in the Render dashboard:
 - `DELETE /api/livestock/{id}/photos/{photoId}` – remove a photo (owner or ADMIN)
 - `GET /api/livestock/vaccinations-due` – vaccination records due within 30 days or overdue for the signed-in user's animals (all animals for ADMIN); also creates in-app reminder notifications
 - `GET /api/livestock/{id}/health-records` – list private health records for an animal (owner or ADMIN)
+- `GET /api/medications/` – list the signed-in user's medication inventory (ADMIN sees all)
+- `POST /api/medications/` – create a medication product with batch, stock quantity/unit, expiry, supplier and low-stock threshold
+- `PUT /api/medications/{id}` – update a medication product (owner or ADMIN)
+- `DELETE /api/medications/{id}` – delete a medication product (owner or ADMIN)
+- `POST /api/medications/{productId}/treatments` – record a treatment, deduct stock, and calculate meat/milk withdrawal release dates
+- `GET /api/medications/withdrawals` – list active withdrawal warnings for the signed-in user's animals (ADMIN sees all)
+- `GET /api/livestock/{id}/withdrawal-status` – check meat/milk withdrawal status for one animal (owner or ADMIN)
 - `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Deworming/Treatment/Diagnosis/Vet Visit/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date` (owner or ADMIN)
 - `PUT /api/livestock/{id}/health-records/{recordId}` – edit a health record and write before/after audit snapshots (owner or ADMIN)
 - `GET /api/livestock/{id}/health-records/{recordId}/history` – read the immutable audit history (owner or ADMIN)
