@@ -187,11 +187,12 @@ public class HealthRecordController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A health record is required");
         }
         String type = record.getType() == null ? "" : record.getType().trim();
-        if (!HealthRecord.TYPE_VACCINATION.equalsIgnoreCase(type)
-                && !HealthRecord.TYPE_TREATMENT.equalsIgnoreCase(type)
-                && !HealthRecord.TYPE_CHECKUP.equalsIgnoreCase(type)) {
+        if (!List.of(HealthRecord.TYPE_VACCINATION, HealthRecord.TYPE_DEWORMING,
+                HealthRecord.TYPE_TREATMENT, HealthRecord.TYPE_DIAGNOSIS,
+                HealthRecord.TYPE_VET_VISIT, HealthRecord.TYPE_CHECKUP).stream()
+                .anyMatch(allowed -> allowed.equalsIgnoreCase(type))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Type must be Vaccination, Treatment or Checkup");
+                    "Type must be Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup");
         }
         record.setType(capitalize(type));
         if (!isValidDate(record.getRecordDate())) {
@@ -277,10 +278,6 @@ public class HealthRecordController {
 
     /** Whether a record counts for due/overdue vaccination reminders. */
     public static boolean isReminderCandidate(HealthRecord record) {
-        if (record.getType() == null
-                || !HealthRecord.TYPE_VACCINATION.equalsIgnoreCase(record.getType().trim())) {
-            return false;
-        }
         Integer days = daysUntilDue(record);
         return days != null && days <= REMINDER_WINDOW_DAYS;
     }
