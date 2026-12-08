@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 import psycopg
+from psycopg import sql
 from psycopg.types.json import Jsonb
 from pymongo import MongoClient
 from bson import ObjectId
@@ -201,32 +202,50 @@ def collect_photo_references(animals: Any) -> tuple[dict[str, str], set[str]]:
 
 
 def insert_row(conn: psycopg.Connection, table: str, row: dict[str, Any], json_columns: set[str], apply: bool) -> str:
+    """Insert only into configured tables/columns using safely quoted identifiers."""
     columns = list(row)
-    values = [Jsonb(row[c]) if c in json_columns and row[c] is not None else row[c] for c in columns]
-    existing = conn.execute(f'SELECT 1 FROM "{table}" WHERE id = %s', (row["id"],)).fetchone()
+    values = [
+        Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
+        for column in columns
+    ]
+    table_id = sql.Identifier(table)
+    id_column = sql.Identifier("id")
+    existing = conn.execute(
+        sql.SQL("SELECT 1 FROM {} WHERE {} = %s").format(table_id, id_column),
+        (row["id"],),
+    ).fetchone()
+    comparable_columns = [column for column in columns if column != "id"]
+    predicates = sql.SQL(" AND ").join(
+        sql.SQL("{} IS NOT DISTINCT FROM %s").format(sql.Identifier(column))
+        for column in comparable_columns
+    )
+    compare_values = [
+        Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
+        for column in comparable_columns
+    ]
     if existing:
-        predicates = " AND ".join(f'"{column}" IS NOT DISTINCT FROM %s' for column in columns if column != "id")
-        compare_values = [Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
-                          for column in columns if column != "id"]
         matches = conn.execute(
-            f'SELECT 1 FROM "{table}" WHERE id = %s AND {predicates}',
+            sql.SQL("SELECT 1 FROM {} WHERE {} = %s AND {}").format(
+                table_id, id_column, predicates
+            ),
             [row["id"], *compare_values],
         ).fetchone()
         return "existing" if matches else "conflict"
     if not apply:
         return "inserted"
-    quoted = ", ".join(f'"{column}"' for column in columns)
-    placeholders = ", ".join(["%s"] * len(columns))
-    sql = f'INSERT INTO "{table}" ({quoted}) VALUES ({placeholders}) ON CONFLICT (id) DO NOTHING'
-    inserted = conn.execute(sql, values).rowcount == 1
+    quoted_columns = sql.SQL(", ").join(sql.Identifier(column) for column in columns)
+    placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in columns)
+    statement = sql.SQL(
+        "INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO NOTHING"
+    ).format(table_id, quoted_columns, placeholders, id_column)
+    inserted = conn.execute(statement, values).rowcount == 1
     if inserted:
         return "inserted"
-    # A concurrent importer may have inserted this ID between the preflight and insert.
-    predicates = " AND ".join(f'"{column}" IS NOT DISTINCT FROM %s' for column in columns if column != "id")
-    compare_values = [Jsonb(row[column]) if column in json_columns and row[column] is not None else row[column]
-                      for column in columns if column != "id"]
+    # A concurrent importer may have inserted this ID between preflight and insert.
     matches = conn.execute(
-        f'SELECT 1 FROM "{table}" WHERE id = %s AND {predicates}',
+        sql.SQL("SELECT 1 FROM {} WHERE {} = %s AND {}").format(
+            table_id, id_column, predicates
+        ),
         [row["id"], *compare_values],
     ).fetchone()
     return "existing" if matches else "conflict"
@@ -305,7 +324,9 @@ def main() -> int:
                             if tag:
                                 seen[tag] = row["id"]
                                 target_match = conn.execute(
-                                    f'SELECT id FROM livestock WHERE "{field}" = %s',
+                                    sql.SQL("SELECT id FROM livestock WHERE {} = %s").format(
+                                        sql.Identifier(field)
+                                    ),
                                     (tag,),
                                 ).fetchone()
                                 if target_match and target_match[0] != row["id"]:
