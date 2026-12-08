@@ -82,9 +82,7 @@ public class HealthRecordController {
 
         // A vaccination records the animal as vaccinated right away
         if (isVaccination(record.getType())) {
-            animal.setVaccinationStatus("Vaccinated");
-            animal.setUpdatedAt(new Date());
-            livestockRepository.save(animal);
+            refreshVaccinationStatus(animal);
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -100,15 +98,19 @@ public class HealthRecordController {
                                       HttpSession session) {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
-        requireOwnedAnimal(livestockId, session, email);
+        Livestock animal = requireOwnedAnimal(livestockId, session, email);
 
         HealthRecord record = healthRecordRepository.findById(recordId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
         if (!livestockId.equals(record.getLivestockId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found for this animal");
         }
+        boolean wasVaccination = isVaccination(record.getType());
         audit(record, "DELETED", email);
         healthRecordRepository.delete(record);
+        if (wasVaccination) {
+            refreshVaccinationStatus(animal);
+        }
         return Map.of("status", "success", "message", "Health record deleted");
     }
 
@@ -124,6 +126,7 @@ public class HealthRecordController {
                 .filter(record -> livestockId.equals(record.getLivestockId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
         validate(input);
+        boolean vaccinationChanged = isVaccination(existing.getType()) || isVaccination(input.getType());
         audit(existing, "UPDATED_BEFORE", email);
         existing.setType(input.getType());
         existing.setRecordDate(input.getRecordDate());
@@ -132,10 +135,8 @@ public class HealthRecordController {
         existing.setNextDueDate(input.getNextDueDate());
         healthRecordRepository.save(existing);
         audit(existing, "UPDATED_AFTER", email);
-        if (isVaccination(existing.getType())) {
-            animal.setVaccinationStatus("Vaccinated");
-            animal.setUpdatedAt(new Date());
-            livestockRepository.save(animal);
+        if (vaccinationChanged) {
+            refreshVaccinationStatus(animal);
         }
         return Map.of("status", "success", "message", "Health record updated", "record", toJson(existing));
     }
@@ -208,6 +209,14 @@ public class HealthRecordController {
 
     private boolean isVaccination(String type) {
         return type != null && HealthRecord.TYPE_VACCINATION.equalsIgnoreCase(type.trim());
+    }
+
+    private void refreshVaccinationStatus(Livestock animal) {
+        boolean hasVaccination = healthRecordRepository.findByLivestockId(animal.getId()).stream()
+                .anyMatch(record -> isVaccination(record.getType()));
+        animal.setVaccinationStatus(hasVaccination ? "Vaccinated" : "Not Vaccinated");
+        animal.setUpdatedAt(new Date());
+        livestockRepository.save(animal);
     }
 
     private String capitalize(String value) {
