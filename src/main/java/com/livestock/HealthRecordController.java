@@ -148,6 +148,7 @@ public class HealthRecordController {
                                               @PathVariable("recordId") String recordId,
                                               HttpSession session) {
         String email = auth.requireEmail(session);
+        requireNonBuyer(session);
         requireOwnedAnimal(livestockId, session, email);
         List<HealthRecordAudit> entries = auditRepository.findByRecordIdOrderByChangedAtDesc(recordId).stream()
                 .filter(entry -> livestockId.equals(entry.getLivestockId())).toList();
