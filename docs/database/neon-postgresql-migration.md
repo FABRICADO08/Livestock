@@ -25,6 +25,8 @@ The application uses Spring Data JPA and PostgreSQL. Flyway owns the schema and 
 | Users | `User` | `UserRepository` | `users` |
 | Livestock | `Livestock` | `LivestockRepository` | `livestock` |
 | Health records | `HealthRecord` | `HealthRecordRepository` | `health_records` |
+| Health record audit | `HealthRecordAudit` | `HealthRecordAuditRepository` | `health_record_audit` |
+| Medication stock | `MedicationStock` | `MedicationStockRepository` | `medication_stock` |
 | Weight records | `WeightRecord` | `WeightRecordRepository` | `weight_records` |
 | Purchase requests | `PurchaseRequest` | `PurchaseRequestRepository` | `purchase_requests` |
 | Notifications | `Notification` | `NotificationRepository` | `notifications` |
