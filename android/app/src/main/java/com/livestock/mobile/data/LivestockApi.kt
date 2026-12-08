@@ -69,6 +69,12 @@ interface LivestockApi {
     @POST("api/livestock/{id}/health-records/")
     suspend fun createHealthRecord(@Path("id") id: String, @Body body: SaveHealthRecordRequest): Map<String, Any?>
 
+    @PUT("api/livestock/{id}/health-records/{recordId}")
+    suspend fun updateHealthRecord(@Path("id") id: String, @Path("recordId") recordId: String, @Body body: SaveHealthRecordRequest): Map<String, Any?>
+
+    @GET("api/livestock/{id}/health-records/{recordId}/history")
+    suspend fun healthRecordHistory(@Path("id") id: String, @Path("recordId") recordId: String): List<Map<String, Any?>>
+
     @DELETE("api/livestock/{id}/health-records/{recordId}")
     suspend fun deleteHealthRecord(@Path("id") id: String, @Path("recordId") recordId: String): Map<String, Any?>
 
