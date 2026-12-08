@@ -134,8 +134,19 @@ public class MedicationTreatmentController {
         String email = auth.requireEmail(session);
         String role = auth.currentUserRole(session);
         requireStaff(role);
-        List<MedicationTreatment> records = "ADMIN".equalsIgnoreCase(role)
-                ? treatments.findAll() : treatments.findByOwnerEmailIgnoreCase(email);
+        List<MedicationTreatment> records;
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            records = treatments.findAll();
+        } else {
+            records = livestock.findAll().stream()
+                    .filter(animal -> {
+                        String currentOwner = animal.getCreatedByEmail() != null
+                                ? animal.getCreatedByEmail() : animal.getCreatedBy();
+                        return currentOwner != null && currentOwner.equalsIgnoreCase(email);
+                    })
+                    .flatMap(animal -> treatments.findByLivestockId(animal.getId()).stream())
+                    .toList();
+        }
         LocalDate today = LocalDate.now();
         return records.stream().filter(t -> LocalDate.parse(t.getMeatReleaseDate()).isAfter(today)
                         || LocalDate.parse(t.getMilkReleaseDate()).isAfter(today))
