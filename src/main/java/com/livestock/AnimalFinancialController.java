@@ -93,6 +93,8 @@ public class AnimalFinancialController {
             profitability.put(latest.getCurrency(), estimateOnly);
         }
 
+        actualTransactions.sort(Comparator.comparing(
+                item -> (String) item.get("transaction_date"), Comparator.reverseOrder()));
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("livestock_id", livestockId);
         response.put("currency_note", "Actual cash transactions and estimated valuations are reported separately; different currencies are never combined.");
