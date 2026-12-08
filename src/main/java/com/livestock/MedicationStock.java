@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.util.Date;
 import java.util.UUID;
 import lombok.Getter;
@@ -61,6 +62,10 @@ public class MedicationStock {
     @Convert(converter = UtcDateTimeConverter.class)
     @Column(name = "updated_at", nullable = false)
     private Date updatedAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     @PrePersist
     void assignIdWhenMissing() {
