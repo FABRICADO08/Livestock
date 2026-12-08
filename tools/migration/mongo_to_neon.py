@@ -110,6 +110,8 @@ def map_document(source_name: str, doc: dict[str, Any]) -> dict[str, Any]:
     if source_name == "users":
         row["role"] = row.get("role") or "USER"
     elif source_name == "livestock":
+        row["date_of_birth"] = normalize_date_text(doc.get("date_of_birth"))
+        row["acquisition_date"] = normalize_date_text(doc.get("acquisition_date"))
         row["ownership_history"] = row.get("ownership_history") or []
         row["photo_urls"] = row.get("photo_urls") or []
         # Recompute these values using the same canonical rule as Livestock setters.
@@ -118,7 +120,11 @@ def map_document(source_name: str, doc: dict[str, Any]) -> dict[str, Any]:
         row["status"] = row.get("status") or "ACTIVE"
         if "for_sale" not in doc:
             row["for_sale"] = True
+    elif source_name == "health_records":
+        row["record_date"] = normalize_date_text(doc.get("record_date"))
+        row["next_due_date"] = normalize_date_text(doc.get("next_due_date"))
     elif source_name == "weight_records":
+        row["measured_at"] = normalize_date_text(doc.get("measured_at"))
         row["change_history"] = row.get("change_history") or []
         row["unit"] = row.get("unit") or "kg"
         if row["deleted"] is None:
@@ -126,6 +132,8 @@ def map_document(source_name: str, doc: dict[str, Any]) -> dict[str, Any]:
     elif source_name == "purchase_requests":
         row["status"] = row.get("status") or "PENDING"
     elif source_name == "breeding_records":
+        row["event_date"] = normalize_date_text(doc.get("event_date"))
+        row["expected_birth_date"] = normalize_date_text(doc.get("expected_birth_date"))
         row["offspring_ids"] = row.get("offspring_ids") or []
     elif source_name == "notifications":
         if row["read_flag"] is None:
@@ -149,6 +157,16 @@ def normalize_tag(value: Any) -> str | None:
         return None
     normalized = str(value).strip().upper()
     return normalized or None
+
+
+def normalize_date_text(value: Any) -> str | None:
+    """Keep date-only domain fields compatible with their VARCHAR API/schema contract."""
+    normalized = normalize(value)
+    if isinstance(normalized, datetime):
+        return normalized.date().isoformat()
+    if normalized is None:
+        return None
+    return str(normalized)
 
 
 def normalize_email(value: Any) -> str | None:
