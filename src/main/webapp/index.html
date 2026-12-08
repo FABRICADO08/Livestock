@@ -130,6 +130,29 @@
 
             <!-- ===================== DASHBOARD VIEW ===================== -->
             <section id="view-dashboard">
+                <div class="panel-card mb-3" id="herd-analytics-controls">
+                    <div class="panel-header"><span><i class="bi bi-sliders me-2"></i>Analytics filters</span></div>
+                    <div class="panel-body">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-3">
+                                <label class="form-label" for="analytics-from">From</label>
+                                <input type="date" id="analytics-from" class="form-control">
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <label class="form-label" for="analytics-to">To</label>
+                                <input type="date" id="analytics-to" class="form-control">
+                            </div>
+                            <div class="col-12 col-md-4" id="analytics-farm-wrap">
+                                <label class="form-label" for="analytics-farm">Farm</label>
+                                <select id="analytics-farm" class="form-select"><option value="ALL">All farms</option></select>
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <button type="button" class="btn btn-primary w-100" id="analytics-apply">Apply</button>
+                            </div>
+                        </div>
+                        <div id="analytics-state" class="small text-muted mt-2" role="status">Loading analytics…</div>
+                    </div>
+                </div>
                 <div class="row g-3 mb-4">
                     <div class="col-6 col-xl">
                         <div class="stat-card">
@@ -249,6 +272,61 @@
                             </div>
                             <div class="panel-body">
                                 <div class="chart-container"><canvas id="chart-trend"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4" id="herd-analytics-widgets">
+                    <div class="col-12 col-lg-4">
+                        <div class="panel-card h-100">
+                            <div class="panel-header">Current herd composition</div>
+                            <div class="panel-body">
+                                <div class="h2 mb-3" id="analytics-herd-total">—</div>
+                                <div class="small fw-semibold mb-1">By species</div>
+                                <ul class="list-unstyled small mb-3" id="analytics-species-list"><li class="text-muted">Loading…</li></ul>
+                                <div class="small fw-semibold mb-1">By status</div>
+                                <ul class="list-unstyled small mb-3" id="analytics-status-list"><li class="text-muted">Loading…</li></ul>
+                                <div class="small fw-semibold mb-1">By sex</div>
+                                <ul class="list-unstyled small mb-0" id="analytics-sex-list"><li class="text-muted">Loading…</li></ul>
+                                <div class="small text-muted mt-2">Current herd snapshot; date range filters activity and dated records.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-8">
+                        <div class="panel-card h-100">
+                            <div class="panel-header">Recent herd changes</div>
+                            <div class="panel-body" id="analytics-recent-list"><div class="text-muted">Loading…</div></div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <div class="panel-card h-100">
+                            <div class="panel-header">Health tasks</div>
+                            <div class="panel-body">
+                                <div class="d-flex gap-3 mb-2">
+                                    <div><span class="text-muted small">Upcoming</span><div class="h3 mb-0" id="analytics-health-upcoming">—</div></div>
+                                    <div><span class="text-muted small">Overdue</span><div class="h3 mb-0 text-danger" id="analytics-health-overdue">—</div></div>
+                                </div>
+                                <div id="analytics-health-list"><div class="text-muted">Loading…</div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <div class="panel-card h-100">
+                            <div class="panel-header">Breeding and expected births</div>
+                            <div class="panel-body">
+                                <div class="h3 mb-2" id="analytics-pregnancy-count">— confirmed pregnancies</div>
+                                <div id="analytics-birth-list"><div class="text-muted">Loading…</div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="panel-card">
+                            <div class="panel-header">Growth trends · recorded measurements only</div>
+                            <div class="panel-body">
+                                <div class="small text-muted mb-2" id="analytics-growth-count">— measurements</div>
+                                <div class="chart-container"><canvas id="chart-growth"></canvas></div>
+                                <div class="small text-muted mt-2" id="analytics-growth-empty"></div>
                             </div>
                         </div>
                     </div>

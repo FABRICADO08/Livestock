@@ -26,6 +26,7 @@ A responsive web application for managing livestock records with Neon PostgreSQL
 - ID tags (`id_tag`) are unique - enforced in code and by a unique PostgreSQL index; an animal cannot be saved with a tag already used by another record, and the tag cannot be changed once the record exists
 - User collection with name, role and login tracking
 - CRUD dashboard with search/filter/statistics
+- Herd analytics dashboard with species/status/sex counts, recent activity, upcoming/overdue health tasks, confirmed pregnancies, expected births, and weight trends from recorded measurements; date-range and administrator farm-owner filters
 
 ## Technology Stack
 
@@ -124,6 +125,7 @@ Set these environment variables in the Render dashboard:
 - `PUT /api/livestock/{id}` – update a record (owner or ADMIN; `id_tag` is fixed at creation and cannot be changed on update)
 - `DELETE /api/livestock/{id}` – delete a record (owner or ADMIN)
 - `GET /api/livestock/stats` – dashboard statistics
+- `GET /api/livestock/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD&farm_owner=owner@example.com` – permission-scoped herd, health, breeding, recent-change and recorded-weight analytics; administrators can filter by farm owner account
 - `POST /api/purchases` – submit a purchase request (`livestock_id`, optional `price`) (BUYER)
 - `GET /api/purchases/mine` – the buyer's own purchase requests (BUYER)
 - `GET /api/purchases/pending` – pending requests to review: own animals (USER) or all (ADMIN)

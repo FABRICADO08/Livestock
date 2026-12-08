@@ -61,11 +61,8 @@ private fun LivestockApp() {
     var livestockSpecies by remember { mutableStateOf("All") }
     var livestockStatus by remember { mutableStateOf("ACTIVE") }
     var archivedAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
-    var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var breedingDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
     var showMedicationEditor by remember { mutableStateOf(false) }
     var editingMedication by remember { mutableStateOf<MedicationStockItem?>(null) }
@@ -84,11 +81,7 @@ private fun LivestockApp() {
 
     suspend fun loadTab() {
         when (tab) {
-            0 -> {
-                stats = ApiClient.api.stats()
-                vaccinationsDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.vaccinationsDue()
-                breedingDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.breedingDue()
-            }
+            0 -> Unit
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
@@ -199,61 +192,12 @@ private fun LivestockApp() {
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         when (tab) {
                             0 -> {
-                                Text("Herd overview", style = MaterialTheme.typography.titleLarge)
-                                if (loading) CircularProgressIndicator()
-                                listOf("total" to "Total animals", "healthy" to "Healthy", "sick" to "Needs attention", "species_count" to "Species").forEach { (key, label) ->
-                                    Card(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                                        Column(Modifier.padding(16.dp)) {
-                                            Text(label, style = MaterialTheme.typography.labelLarge)
-                                            Text(stats[key]?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium)
-                                        }
-                                    }
-                                }
-                                if (user?.role != "BUYER") {
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Health tasks due", style = MaterialTheme.typography.titleLarge)
-                                    if (vaccinationsDue.isEmpty()) {
-                                        Text("No health tasks are due in the next 30 days.")
-                                    } else {
-                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(vaccinationsDue) { reminder ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        val animalName = listOfNotNull(reminder["species"]?.toString(), reminder["breed"]?.toString()).joinToString(" ")
-                                                        Text(animalName.ifBlank { "Animal" }, style = MaterialTheme.typography.titleMedium)
-                                                        Text("Tag: ${reminder["id_tag"]?.toString() ?: reminder["livestock_id"]?.toString().orEmpty()}")
-                                                        Text("Due: ${reminder["next_due_date"]?.toString().orEmpty()}")
-                                                        if (reminder["overdue"] == true) {
-                                                            Text("Overdue", color = MaterialTheme.colorScheme.error)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Spacer(Modifier.height(12.dp))
-                                    Text("Expected births", style = MaterialTheme.typography.titleLarge)
-                                    if (breedingDue.isEmpty()) {
-                                        Text("No expected births in the next 60 days.")
-                                    } else {
-                                        LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(breedingDue) { reminder ->
-                                                Card(Modifier.fillMaxWidth()) {
-                                                    Column(Modifier.padding(12.dp)) {
-                                                        Text(reminder["animal"]?.toString() ?: "Animal", style = MaterialTheme.typography.titleMedium)
-                                                        Text("Expected: ${reminder["expected_birth_date"]?.toString().orEmpty()}")
-                                                        val days = (reminder["days_until_due"] as? Number)?.toLong()
-                                                        Text(if (days != null && days < 0) "${-days} day(s) overdue" else "In ${days ?: "—"} day(s)")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { tab = 4 }) { Text("Purchases") }
-                                    Button(onClick = { tab = 5 }) { Text("Notifications") }
+                                if (user?.role == "BUYER") {
+                                    Text("Marketplace overview", style = MaterialTheme.typography.titleLarge)
+                                    Text("Browse available livestock and submit purchase requests.")
+                                    Button(onClick = { tab = 2 }) { Text("Browse marketplace") }
+                                } else {
+                                    HerdAnalyticsScreen(isAdmin = user?.role == "ADMIN")
                                 }
                             }
                             1, 2 -> {
@@ -583,7 +527,6 @@ private fun LivestockApp() {
                                         ApiClient.clearSession()
                                         user = null
                                         animals = emptyList()
-                                        stats = emptyMap()
                                         purchases = emptyList()
                                         notifications = emptyList()
                                         tab = 0
@@ -610,7 +553,6 @@ private fun LivestockApp() {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
                         archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
-                        stats = ApiClient.api.stats()
                     }
                         .onFailure { error = it.message ?: "Saved, but refresh failed." }
                 }
@@ -671,7 +613,6 @@ private fun LivestockApp() {
                     runCatching {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
-                        breedingDue = ApiClient.api.breedingDue()
                     }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
