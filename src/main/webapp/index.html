@@ -894,6 +894,18 @@
                             <div class="form-text">Optional follow-up date used for upcoming and overdue health task reminders.</div>
                         </div>
                     </div>
+                    <div class="mb-3" id="hr-treatment-fields" style="display:none">
+                        <label for="hr-medication-id" class="form-label fw-bold">Medication stock batch</label>
+                        <select class="form-select mb-2" id="hr-medication-id">
+                            <option value="">No stock item selected</option>
+                        </select>
+                        <div class="row g-2">
+                            <div class="col-md-4"><label for="hr-quantity-used" class="form-label">Quantity used</label><input type="number" class="form-control" id="hr-quantity-used" min="0" step="0.01"></div>
+                            <div class="col-md-4"><label for="hr-meat-withdrawal" class="form-label">Meat withdrawal (days)</label><input type="number" class="form-control" id="hr-meat-withdrawal" min="0" step="1" value="0"></div>
+                            <div class="col-md-4"><label for="hr-milk-withdrawal" class="form-label">Milk withdrawal (days)</label><input type="number" class="form-control" id="hr-milk-withdrawal" min="0" step="1" value="0"></div>
+                        </div>
+                        <div class="form-text mt-2">Enter the exact withdrawal periods from the product label or veterinarian. The system calculates release dates; it does not prescribe treatment.</div>
+                    </div>
                     <div class="mb-3">
                         <label for="hr-vet" class="form-label fw-bold">Vet / Administrator</label>
                         <input type="text" class="form-control" id="hr-vet" placeholder="e.g., Dr. Smith">
