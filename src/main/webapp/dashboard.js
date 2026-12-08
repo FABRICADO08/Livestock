@@ -285,6 +285,8 @@ async function loadHerdAnalytics() {
     const from = document.getElementById('analytics-from')?.value;
     const to = document.getElementById('analytics-to')?.value;
     const farm = document.getElementById('analytics-farm')?.value || 'ALL';
+    const farmWrap = document.getElementById('analytics-farm-wrap');
+    if (farmWrap && currentUser) farmWrap.style.display = currentUser.role === 'ADMIN' ? '' : 'none';
     if (!state || !from || !to) return;
     if (from > to) {
         state.textContent = 'The start date must be on or before the end date.';
