@@ -1,9 +1,7 @@
 plugins {
-    
-    id("com.android.application") 
-    id("org.jetbrains.kotlin.plugin.compose") 
-    id("com.google.gms.google-services") 
-
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -55,8 +53,18 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Firebase project livestock-30e8d. Legacy API dependencies remain until
+    // equivalent Firebase workflows have passed web + Android parity tests.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-storage")
+    implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-database")
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    implementation("com.google.firebase:firebase-crashlytics")
+    implementation("com.google.firebase:firebase-perf")
+
+    debugImplementation("androidx.compose.ui:ui-tooling")
 }

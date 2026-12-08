@@ -1,0 +1,44 @@
+name: Firebase Foundation CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "firebase.json"
+      - ".firebaserc"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "storage.rules"
+      - "functions/**"
+      - ".github/workflows/firebase-foundation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "firebase.json"
+      - ".firebaserc"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "storage.rules"
+      - "functions/**"
+      - ".github/workflows/firebase-foundation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Install Functions dependencies
+        working-directory: functions
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Build Cloud Functions
+        working-directory: functions
+        run: npm run build
+      - name: Test Firestore and Storage rules in emulators
+        run: npx --yes firebase-tools@14.12.0 emulators:exec --project demo-livestock --only firestore,storage "npm --prefix functions test"
