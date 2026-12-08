@@ -29,6 +29,24 @@ interface LivestockApi {
     @GET("api/livestock/stats")
     suspend fun stats(): Map<String, Any?>
 
+    @GET("api/finance/transactions")
+    suspend fun financeTransactions(
+        @Query("from") from: String?,
+        @Query("to") to: String?,
+        @Query("category") category: String?,
+        @Query("type") type: String?,
+        @Query("farm_owner") farmOwner: String?
+    ): Map<String, Any?>
+
+    @POST("api/finance/transactions")
+    suspend fun createFinanceTransaction(@Body body: Map<String, Any?>): Map<String, Any?>
+
+    @PUT("api/finance/transactions/{id}")
+    suspend fun updateFinanceTransaction(@Path("id") id: String, @Body body: Map<String, Any?>): Map<String, Any?>
+
+    @DELETE("api/finance/transactions/{id}")
+    suspend fun deleteFinanceTransaction(@Path("id") id: String): Map<String, Any?>
+
     @GET("api/livestock/analytics")
     suspend fun herdAnalytics(
         @Query("from") from: String,
