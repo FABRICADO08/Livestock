@@ -293,6 +293,15 @@ public class LivestockController {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
 
+        boolean newlyListed = Boolean.TRUE.equals(animal.getForSale())
+                && !Boolean.TRUE.equals(existing.getForSale());
+        boolean beingMarkedSold = animal.getStatus() != null
+                && "SOLD".equals(normalizeStatus(animal.getStatus()))
+                && !"SOLD".equals(statusOrDefault(existing));
+        if (newlyListed || beingMarkedSold) {
+            assertNoActiveMedicationWithdrawal(existing.getId());
+        }
+
         Integer computedAge = calculateAgeFromDateOfBirth(animal.getDateOfBirth());
         if (computedAge == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -465,6 +474,18 @@ public class LivestockController {
     // The unique id_tag index protects against concurrent creates that both
     // pass the application-level check; translate the duplicate-key error
     // into the same 409 the check produces.
+
+    private void assertNoActiveMedicationWithdrawal(String livestockId) {
+        LocalDate today = LocalDate.now();
+        boolean active = medicationTreatmentRepository.findByLivestockId(livestockId).stream()
+                .anyMatch(t -> LocalDate.parse(t.getMeatReleaseDate()).isAfter(today)
+                        || LocalDate.parse(t.getMilkReleaseDate()).isAfter(today));
+        if (active) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This animal is within a medication withdrawal period and cannot be listed or marked sold until its release dates have passed");
+        }
+    }
+
     private void saveHandlingDuplicateIdTag(Livestock animal) {
         try {
             livestockRepository.save(animal);
