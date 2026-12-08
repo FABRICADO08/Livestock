@@ -1,5 +1,6 @@
 package com.livestock;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -30,6 +31,7 @@ public class PurchaseController {
 
     private final PurchaseRequestRepository purchaseRepository;
     private final LivestockRepository livestockRepository;
+    private final HealthRecordRepository healthRecordRepository;
     private final UserRepository userRepository;
     private final AuthSupport auth;
     private final EmailSupport email;
@@ -38,6 +40,7 @@ public class PurchaseController {
 
     public PurchaseController(PurchaseRequestRepository purchaseRepository,
                               LivestockRepository livestockRepository,
+                              HealthRecordRepository healthRecordRepository,
                               UserRepository userRepository,
                               AuthSupport auth,
                               EmailSupport email,
@@ -45,6 +48,7 @@ public class PurchaseController {
                               RateLimitSupport rateLimits) {
         this.purchaseRepository = purchaseRepository;
         this.livestockRepository = livestockRepository;
+        this.healthRecordRepository = healthRecordRepository;
         this.userRepository = userRepository;
         this.auth = auth;
         this.email = email;
@@ -75,6 +79,7 @@ public class PurchaseController {
 
         Livestock animal = livestockRepository.findById(body.livestockId.trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Animal not found"));
+        ensureMeatWithdrawalClear(animal.getId());
 
         String status = animal.getStatus() == null || animal.getStatus().isBlank()
                 ? "ACTIVE" : animal.getStatus().trim().toUpperCase();
@@ -224,6 +229,7 @@ public class PurchaseController {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "The animal record no longer exists");
             }
             Livestock animal = found.get();
+            ensureMeatWithdrawalClear(animal.getId());
             String animalStatus = animal.getStatus() == null || animal.getStatus().isBlank()
                     ? "ACTIVE" : animal.getStatus().trim().toUpperCase();
             if (!"ACTIVE".equals(animalStatus)) {
@@ -278,6 +284,27 @@ public class PurchaseController {
                         + request.getAnimalSummary() + ".",
                 "marketplace");
         return success("Purchase request declined");
+    }
+
+    private void ensureMeatWithdrawalClear(String livestockId) {
+        LocalDate today = LocalDate.now();
+        for (HealthRecord record : healthRecordRepository.findByLivestockId(livestockId)) {
+            if (record.getMeatWithdrawalDays() == null || record.getMeatWithdrawalDays() <= 0
+                    || record.getMeatReleaseDate() == null || record.getMeatReleaseDate().isBlank()) {
+                continue;
+            }
+            LocalDate releaseDate;
+            try {
+                releaseDate = LocalDate.parse(record.getMeatReleaseDate());
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (!today.isAfter(releaseDate)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This animal is under a meat withdrawal period until " + releaseDate
+                                + ". It cannot be listed for sale or sold before that date.");
+            }
+        }
     }
 
     private void notifyOwnerNewRequest(PurchaseRequest request) {
