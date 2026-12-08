@@ -256,7 +256,8 @@ public class LivestockController {
             String summary = (animal.getSpecies() == null ? "Animal" : animal.getSpecies())
                     + (animal.getIdTag() != null && !animal.getIdTag().isBlank()
                             ? " (" + animal.getIdTag() + ")" : "");
-            notifications.notifyVaccinationDue(ownerEmail, summary, "health?livestockId=" + animal.getId());
+            notifications.notifyHealthTaskDue(ownerEmail, summary, record.getType(),
+                    "health?livestockId=" + animal.getId() + "&recordId=" + record.getId());
         }
         return due;
     }

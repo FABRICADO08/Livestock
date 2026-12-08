@@ -135,16 +135,18 @@ Set these environment variables in the Render dashboard:
 - `GET /api/livestock/photos/{photoId}` – download a photo (any signed-in user)
 - `DELETE /api/livestock/{id}/photos/{photoId}` – remove a photo (owner or ADMIN)
 - `GET /api/livestock/vaccinations-due` – vaccination records due within 30 days or overdue for the signed-in user's animals (all animals for ADMIN); also creates in-app reminder notifications
-- `GET /api/livestock/{id}/health-records` – list health records for an animal (any signed-in user)
-- `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Treatment/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date` (owner or ADMIN)
-- `DELETE /api/livestock/{id}/health-records/{recordId}` – delete a health record (owner or ADMIN)
+- `GET /api/livestock/{id}/health-records` – list private health records for an animal (owner or ADMIN)
+- `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Deworming/Treatment/Diagnosis/Vet Visit/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date` (owner or ADMIN)
+- `PUT /api/livestock/{id}/health-records/{recordId}` – edit a health record and write before/after audit snapshots (owner or ADMIN)
+- `GET /api/livestock/{id}/health-records/{recordId}/history` – read the immutable audit history (owner or ADMIN)
+- `DELETE /api/livestock/{id}/health-records/{recordId}` – delete a health record and retain its audit history (owner or ADMIN)
 - `GET /api/notifications/` – the signed-in user's in-app notifications (newest first, max 50)
 - `GET /api/notifications/unread-count` – unread notification count for the navbar badge
 - `PUT /api/notifications/{id}/read` – mark one of your notifications as read
 - `PUT /api/notifications/read-all` – mark all your notifications as read
 - `GET /actuator/health` – liveness/readiness probe (no authentication required)
 
-Record IDs are strings. Imported legacy MongoDB ObjectId values are retained as strings; new records receive UUID string IDs.
+Record IDs are strings; new records receive UUID string IDs. The configured Neon database is a fresh start, so legacy MongoDB records and GridFS photos are intentionally not imported.
 
 
 ## Android application

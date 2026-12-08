@@ -1,6 +1,6 @@
 -- PostgreSQL baseline schema for the Livestock application.
--- IDs remain strings to preserve existing Mongo ObjectId values during import.
--- Apply with Flyway only after the Mongo-to-PostgreSQL import has been planned.
+-- IDs are strings; new application records use UUID string identifiers.
+-- Fresh installs start with an empty Neon PostgreSQL database; Flyway creates the schema at startup.
 
 CREATE TABLE users (
   id varchar(64) PRIMARY KEY,
@@ -91,7 +91,7 @@ CREATE INDEX breeding_records_livestock_date_idx ON breeding_records (livestock_
 CREATE INDEX breeding_records_due_idx ON breeding_records (event_type, expected_birth_date);
 
 -- Replaces Mongo GridFS for new uploads. Existing GridFS blobs must be imported
--- before switching photo reads to this table; keep old GridFS data untouched during migration.
+-- Animal photos uploaded after the fresh-database cutover are stored in this table.
 CREATE TABLE animal_photos (
   id varchar(64) PRIMARY KEY, livestock_id varchar(64) NOT NULL REFERENCES livestock(id) ON DELETE CASCADE,
   content_type varchar(80) NOT NULL, file_name varchar(255), image_data bytea NOT NULL,

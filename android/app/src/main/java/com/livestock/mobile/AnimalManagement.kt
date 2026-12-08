@@ -179,11 +179,13 @@ fun HealthRecordsDialog(
     val scope = rememberCoroutineScope()
     var records by remember(animal.id) { mutableStateOf<List<HealthRecordItem>>(emptyList()) }
     var type by remember { mutableStateOf("Vaccination") }
+    var editingRecordId by remember { mutableStateOf<String?>(null) }
     var recordDate by remember { mutableStateOf("") }
     var vet by remember { mutableStateOf("") }
     var nextDue by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
+    var auditEntries by remember { mutableStateOf<List<Map<String, Any?>>?>(null) }
 
     suspend fun refresh() {
         records = ApiClient.api.healthRecords(animal.id)
@@ -213,17 +215,34 @@ fun HealthRecordsDialog(
                         record.vet?.takeIf { it.isNotBlank() }?.let { Text("Veterinarian: $it") }
                         record.next_due_date?.takeIf { it.isNotBlank() }?.let { Text("Next due: $it") }
                         record.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                        TextButton(onClick = {
-                            scope.launch {
-                                runCatching { ApiClient.api.deleteHealthRecord(animal.id, record.id) }
+                        Row {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    runCatching { ApiClient.api.healthRecordHistory(animal.id, record.id) }
+                                        .onSuccess { auditEntries = it }
+                                        .onFailure { onError(it.message ?: "Could not load audit history") }
+                                }
+                            }) { Text("History") }
+                            TextButton(onClick = {
+                                editingRecordId = record.id
+                                type = record.type ?: "Checkup"
+                                recordDate = record.record_date.orEmpty()
+                                vet = record.vet.orEmpty()
+                                nextDue = record.next_due_date.orEmpty()
+                                notes = record.notes.orEmpty()
+                            }) { Text("Edit") }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    runCatching { ApiClient.api.deleteHealthRecord(animal.id, record.id) }
                                     .onSuccess { runCatching { refresh() }.onFailure { e -> onError(e.message ?: "Refresh failed") } }
                                     .onFailure { onError(it.message ?: "Could not delete record") }
                             }
-                        }) { Text("Delete record") }
+                            }) { Text("Delete record") }
+                        }
                     }
                 }
-                Text("Add a health record", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Treatment or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Text(if (editingRecordId == null) "Add a health record" else "Edit health record", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(recordDate, { recordDate = it }, label = { Text("Record date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(vet, { vet = it }, label = { Text("Veterinarian") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(nextDue, { nextDue = it }, label = { Text("Next due date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -233,21 +252,22 @@ fun HealthRecordsDialog(
         confirmButton = {
             Button(
                 enabled = recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-                    type.lowercase() in listOf("vaccination", "treatment", "checkup"),
+                    type.lowercase() in listOf("vaccination", "deworming", "treatment", "diagnosis", "vet visit", "checkup"),
                 onClick = {
                     scope.launch {
                         runCatching {
-                            ApiClient.api.createHealthRecord(
-                                animal.id,
-                                SaveHealthRecordRequest(
+                            val request = SaveHealthRecordRequest(
                                     type = type.trim(),
                                     record_date = recordDate.trim(),
                                     vet = vet.trim().ifBlank { null },
                                     next_due_date = nextDue.trim().ifBlank { null },
                                     notes = notes.trim().ifBlank { null }
                                 )
-                            )
+                            if (editingRecordId == null) ApiClient.api.createHealthRecord(animal.id, request)
+                            else ApiClient.api.updateHealthRecord(animal.id, editingRecordId!!, request)
                         }.onSuccess {
+                            editingRecordId = null
+                            type = "Vaccination"
                             recordDate = ""
                             vet = ""
                             nextDue = ""
@@ -256,10 +276,29 @@ fun HealthRecordsDialog(
                         }.onFailure { onError(it.message ?: "Could not save health record") }
                     }
                 }
-            ) { Text("Add record") }
+            ) { Text(if (editingRecordId == null) "Add record" else "Update record") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+    auditEntries?.let { entries ->
+        AlertDialog(
+            onDismissRequest = { auditEntries = null },
+            title = { Text("Health record change history") },
+            text = {
+                Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
+                    if (entries.isEmpty()) Text("No history available.")
+                    entries.forEach { entry ->
+                        Text("${entry["action"] ?: "CHANGE"} · ${entry["changed_at"] ?: ""}", style = MaterialTheme.typography.titleSmall)
+                        Text("${entry["type"] ?: ""} · ${entry["record_date"] ?: ""}")
+                        Text("By: ${entry["changed_by_email"] ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
+                        (entry["notes"] as? String)?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { auditEntries = null }) { Text("Close") } }
+        )
+    }
 }
 
 

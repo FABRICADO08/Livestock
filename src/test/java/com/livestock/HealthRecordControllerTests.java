@@ -3,6 +3,7 @@ package com.livestock;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,6 +29,9 @@ class HealthRecordControllerTests {
 
     @MockitoBean
     private HealthRecordRepository healthRecordRepository;
+
+    @MockitoBean
+    private HealthRecordAuditRepository auditRepository;
 
     @MockitoBean
     private LivestockRepository livestockRepository;
@@ -71,6 +75,48 @@ class HealthRecordControllerTests {
                 .andExpect(jsonPath("$[0].id", is("h1")))
                 .andExpect(jsonPath("$[0].type", is("Vaccination")))
                 .andExpect(jsonPath("$[0].next_due_date", is("2027-09-01")));
+    }
+
+    @Test
+    void listRejectsOtherUsersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("intruder@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("owner@example.com")));
+        mockMvc.perform(get("/api/livestock/a1/health-records").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void listSortsTimelineNewestFirst() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecord older = new HealthRecord();
+        older.setId("older");
+        older.setLivestockId("a1");
+        older.setType("Treatment");
+        older.setRecordDate("2026-08-01");
+        HealthRecord newer = new HealthRecord();
+        newer.setId("newer");
+        newer.setLivestockId("a1");
+        newer.setType("Vet Visit");
+        newer.setRecordDate("2026-10-01");
+        when(healthRecordRepository.findByLivestockId("a1")).thenReturn(List.of(older, newer));
+
+        mockMvc.perform(get("/api/livestock/a1/health-records").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id", is("newer")))
+                .andExpect(jsonPath("$[1].id", is("older")));
+    }
+
+    @Test
+    void updateRejectsOtherUsersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("intruder@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("owner@example.com")));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                        "/api/livestock/a1/health-records/h1")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"Diagnosis\",\"record_date\":\"2026-10-02\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -120,7 +166,7 @@ class HealthRecordControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", is("Type must be Vaccination, Treatment or Checkup")));
+                .andExpect(jsonPath("$.error", is("Type must be Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup")));
     }
 
     @Test
@@ -167,6 +213,61 @@ class HealthRecordControllerTests {
                 .andExpect(status().isForbidden());
     }
 
+
+    @Test
+    void updateSavesChangesAndAuditSnapshot() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecord existing = new HealthRecord();
+        existing.setId("h1");
+        existing.setLivestockId("a1");
+        existing.setType("Checkup");
+        existing.setRecordDate("2026-09-01");
+        when(healthRecordRepository.findById("h1")).thenReturn(Optional.of(existing));
+        when(healthRecordRepository.save(any(HealthRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                        "/api/livestock/a1/health-records/h1")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"Diagnosis\",\"record_date\":\"2026-10-02\",\"vet\":\"Dr Vet\",\"notes\":\"Follow-up\",\"next_due_date\":\"2026-11-02\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.record.type", is("Diagnosis")));
+        verify(auditRepository, times(2)).save(any(HealthRecordAudit.class));
+        org.assertj.core.api.Assertions.assertThat(existing.getRecordDate()).isEqualTo("2026-10-02");
+    }
+
+    @Test
+    void buyerCannotReadAuditHistory() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        when(auth.requireEmail(session)).thenReturn("buyer@example.com");
+        when(auth.currentUserRole(session)).thenReturn("BUYER");
+        mockMvc.perform(get("/api/livestock/a1/health-records/h1/history").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void historyReturnsSnapshotsForOwnedAnimal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        HealthRecordAudit entry = new HealthRecordAudit();
+        entry.setId("audit-1");
+        entry.setRecordId("h1");
+        entry.setLivestockId("a1");
+        entry.setAction("UPDATED");
+        entry.setChangedByEmail("user@example.com");
+        entry.setChangedAt(new java.util.Date());
+        entry.setType("Diagnosis");
+        entry.setRecordDate("2026-10-02");
+        when(auditRepository.findByRecordIdOrderByChangedAtDesc("h1")).thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/livestock/a1/health-records/h1/history").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].action", is("UPDATED")))
+                .andExpect(jsonPath("$[0].type", is("Diagnosis")));
+    }
+
     @Test
     void reminderCandidateLogic() {
         HealthRecord due = new HealthRecord();
@@ -194,6 +295,6 @@ class HealthRecordControllerTests {
         HealthRecord treatment = new HealthRecord();
         treatment.setType(HealthRecord.TYPE_TREATMENT);
         treatment.setNextDueDate(java.time.LocalDate.now().toString());
-        org.assertj.core.api.Assertions.assertThat(HealthRecordController.isReminderCandidate(treatment)).isFalse();
+        org.assertj.core.api.Assertions.assertThat(HealthRecordController.isReminderCandidate(treatment)).isTrue();
     }
 }
