@@ -186,9 +186,11 @@ fun HealthRecordsDialog(
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var auditEntries by remember { mutableStateOf<List<Map<String, Any?>>?>(null) }
+    var withdrawalStatus by remember(animal.id) { mutableStateOf<Map<String, Any?>?>(null) }
 
     suspend fun refresh() {
         records = ApiClient.api.healthRecords(animal.id)
+        withdrawalStatus = ApiClient.api.animalWithdrawalStatus(animal.id)
         loading = false
     }
     LaunchedEffect(animal.id) {
@@ -207,6 +209,19 @@ fun HealthRecordsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (loading) Text("Loading records…")
+                if (withdrawalStatus?.get("on_withdrawal") == true) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Medication withdrawal active", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                            val warnings = withdrawalStatus?.get("warnings") as? List<Map<String, Any?>> ?: emptyList()
+                            warnings.forEach { warning ->
+                                Text("Meat release: ${warning["meat_release_date"] ?: "—"}")
+                                Text("Milk release: ${warning["milk_release_date"] ?: "—"}")
+                            }
+                            Text("Sale is blocked until the applicable withdrawal dates have passed.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 if (records.isEmpty() && !loading) Text("No health records have been added yet.")
                 records.forEach { record ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
