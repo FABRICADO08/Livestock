@@ -16,7 +16,7 @@ CREATE INDEX medication_stock_owner_idx ON medication_stock (owner_email);
 CREATE INDEX medication_stock_expiry_idx ON medication_stock (expiry_date);
 
 ALTER TABLE health_records
-  ADD COLUMN medication_id varchar(64),
+  ADD COLUMN medication_id varchar(64) REFERENCES medication_stock(id) ON DELETE RESTRICT,
   ADD COLUMN medication_name varchar(180),
   ADD COLUMN medication_batch varchar(100),
   ADD COLUMN quantity_used double precision,
@@ -38,3 +38,11 @@ ALTER TABLE health_record_audit
   ADD COLUMN milk_withdrawal_days integer,
   ADD COLUMN meat_release_date varchar(10),
   ADD COLUMN milk_release_date varchar(10);
+
+ALTER TABLE health_records
+  ADD CONSTRAINT health_records_quantity_used_nonnegative
+    CHECK (quantity_used IS NULL OR quantity_used >= 0),
+  ADD CONSTRAINT health_records_meat_withdrawal_nonnegative
+    CHECK (meat_withdrawal_days IS NULL OR meat_withdrawal_days >= 0),
+  ADD CONSTRAINT health_records_milk_withdrawal_nonnegative
+    CHECK (milk_withdrawal_days IS NULL OR milk_withdrawal_days >= 0);
