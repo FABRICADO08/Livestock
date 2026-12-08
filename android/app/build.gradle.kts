@@ -56,4 +56,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-firestore")
 }
