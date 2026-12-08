@@ -11,7 +11,7 @@ CREATE TABLE medication_products (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT medication_products_expiry_format CHECK (
-        expiry_date IS NULL OR expiry_date ~ '^\\d{4}-\\d{2}-\\d{2}$'
+        expiry_date IS NULL OR expiry_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
     )
 );
 CREATE INDEX medication_products_owner_name_idx
