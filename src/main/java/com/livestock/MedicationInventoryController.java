@@ -24,10 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/medications")
 public class MedicationInventoryController {
     private final MedicationProductRepository repository;
+    private final MedicationTreatmentRepository treatments;
     private final AuthSupport auth;
 
-    public MedicationInventoryController(MedicationProductRepository repository, AuthSupport auth) {
+    public MedicationInventoryController(MedicationProductRepository repository, MedicationTreatmentRepository treatments, AuthSupport auth) {
         this.repository = repository;
+        this.treatments = treatments;
         this.auth = auth;
     }
 
@@ -82,6 +84,10 @@ public class MedicationInventoryController {
         String role = auth.currentUserRole(session);
         requireStaff(role);
         MedicationProduct existing = ownedProduct(id, email, role);
+        if (treatments.existsByProductId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This product has treatment history and cannot be deleted; set its stock to zero instead");
+        }
         repository.delete(existing);
         return Map.of("status", "success", "message", "Medication product deleted");
     }
