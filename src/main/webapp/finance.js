@@ -10,10 +10,7 @@
             VIEW_TITLES.finance = ['Farm Finances', 'Track income, expenses and farm transactions'];
         }
         document.querySelectorAll('[data-view="finance"]').forEach(link => {
-            link.addEventListener('click', () => {
-                if (typeof switchView === 'function') switchView('finance');
-                loadFinance();
-            });
+            link.addEventListener('click', loadFinance);
         });
         document.getElementById('finance-apply')?.addEventListener('click', loadFinance);
         document.getElementById('finance-form')?.addEventListener('submit', saveTransaction);
