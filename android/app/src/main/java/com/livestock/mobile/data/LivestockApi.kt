@@ -29,6 +29,13 @@ interface LivestockApi {
     @GET("api/livestock/stats")
     suspend fun stats(): Map<String, Any?>
 
+    @GET("api/livestock/analytics")
+    suspend fun herdAnalytics(
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("farm_owner") farmOwner: String? = null
+    ): Map<String, Any?>
+
     @GET("api/livestock/vaccinations-due")
     suspend fun vaccinationsDue(): List<Map<String, Any?>>
 
