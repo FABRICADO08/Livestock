@@ -61,11 +61,8 @@ private fun LivestockApp() {
     var livestockSpecies by remember { mutableStateOf("All") }
     var livestockStatus by remember { mutableStateOf("ACTIVE") }
     var archivedAnimals by remember { mutableStateOf<List<LivestockItem>>(emptyList()) }
-    var stats by remember { mutableStateOf<Map<String, Any?>>(emptyMap()) }
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var vaccinationsDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
-    var breedingDue by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
     var showMedicationEditor by remember { mutableStateOf(false) }
     var editingMedication by remember { mutableStateOf<MedicationStockItem?>(null) }
@@ -84,11 +81,7 @@ private fun LivestockApp() {
 
     suspend fun loadTab() {
         when (tab) {
-            0 -> {
-                stats = ApiClient.api.stats()
-                vaccinationsDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.vaccinationsDue()
-                breedingDue = if (user?.role == "BUYER") emptyList() else ApiClient.api.breedingDue()
-            }
+            0 -> Unit
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
             5 -> notifications = ApiClient.api.notifications()
