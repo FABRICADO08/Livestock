@@ -540,6 +540,7 @@ function openHealthRecordModal(livestockId) {
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-clipboard2-pulse"></i> Save Record';
     document.getElementById('hr-type').value = 'Vaccination';
     document.getElementById('hr-medication-id').value = '';
+    document.getElementById('hr-medication-name').value = '';
     document.getElementById('hr-quantity-used').value = '';
     document.getElementById('hr-meat-withdrawal').value = '0';
     document.getElementById('hr-milk-withdrawal').value = '0';
@@ -590,6 +591,7 @@ function editHealthRecord(livestockId, record) {
     document.getElementById('hr-vet').value = record.vet || '';
     document.getElementById('hr-notes').value = record.notes || '';
     document.getElementById('hr-medication-id').value = record.medication_id || '';
+    document.getElementById('hr-medication-name').value = record.medication_name || '';
     document.getElementById('hr-quantity-used').value = record.quantity_used ?? '';
     document.getElementById('hr-meat-withdrawal').value = record.meat_withdrawal_days ?? 0;
     document.getElementById('hr-milk-withdrawal').value = record.milk_withdrawal_days ?? 0;
@@ -623,6 +625,7 @@ async function saveHealthRecord() {
             notes: document.getElementById('hr-notes').value,
             next_due_date: document.getElementById('hr-next-due').value || null,
             medication_id: document.getElementById('hr-medication-id').value || null,
+            medication_name: document.getElementById('hr-medication-name').value.trim() || null,
             quantity_used: document.getElementById('hr-quantity-used').value ? Number(document.getElementById('hr-quantity-used').value) : null,
             meat_withdrawal_days: Number(document.getElementById('hr-meat-withdrawal').value || 0),
             milk_withdrawal_days: Number(document.getElementById('hr-milk-withdrawal').value || 0)
