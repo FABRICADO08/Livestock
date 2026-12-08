@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -287,14 +285,14 @@ fun HealthRecordsDialog(
             onDismissRequest = { auditEntries = null },
             title = { Text("Health record change history") },
             text = {
-                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
                     if (entries.isEmpty()) Text("No history available.")
                     entries.forEach { entry ->
                         Text("${entry["action"] ?: "CHANGE"} · ${entry["changed_at"] ?: ""}", style = MaterialTheme.typography.titleSmall)
                         Text("${entry["type"] ?: ""} · ${entry["record_date"] ?: ""}")
                         Text("By: ${entry["changed_by_email"] ?: "Unknown"}", style = MaterialTheme.typography.bodySmall)
                         (entry["notes"] as? String)?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                        HorizontalDivider()
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             },
