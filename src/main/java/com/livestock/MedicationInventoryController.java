@@ -121,6 +121,10 @@ public class MedicationInventoryController {
                 || product.getLowStockThreshold() == null || product.getLowStockThreshold().signum() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity and low-stock threshold must be zero or greater");
         }
+        if (product.getQuantity().stripTrailingZeros().scale() > 3
+                || product.getLowStockThreshold().stripTrailingZeros().scale() > 3) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock quantities support at most three decimal places");
+        }
         if (product.getExpiryDate() != null && !product.getExpiryDate().isBlank()) {
             try { LocalDate.parse(product.getExpiryDate().trim()); }
             catch (DateTimeParseException e) {
