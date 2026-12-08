@@ -53,7 +53,7 @@ public class HealthRecordController {
 
     @GetMapping({"", "/"})
     public List<Map<String, Object>> list(@PathVariable("livestockId") String livestockId, HttpSession session) {
-        auth.requireEmail(session);
+        String email = auth.requireEmail(session);
         requireNonBuyer(session);
         requireOwnedAnimal(livestockId, session, email);
         return healthRecordRepository.findByLivestockId(livestockId).stream()
