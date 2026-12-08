@@ -54,6 +54,7 @@
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
                     <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule-pill"></i>Medication Stock</button>
+                    <button class="nav-link-item" data-view="inventory"><i class="bi bi-box-seam"></i>Farm Inventory</button>
                     <button class="nav-link-item" data-view="finance"><i class="bi bi-cash-stack"></i>Farm Finances</button>
                     <button class="nav-link-item" data-view="reports"><i class="bi bi-bar-chart"></i>Reports</button>
                     <button class="nav-link-item" data-view="users"><i class="bi bi-people"></i>Users</button>
@@ -643,6 +644,23 @@
                 </div>
             </section>
 
+            <section id="view-inventory" style="display:none">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="h5 mb-1">Feed &amp; consumable inventory</h2>
+                        <p class="text-muted mb-0">Movement-led stock for feed and non-medicinal farm supplies. Medicine batches remain in Medication Stock.</p>
+                    </div>
+                    <button class="btn btn-primary" id="add-inventory-item"><i class="bi bi-plus-lg me-1"></i>Add inventory item</button>
+                </div>
+                <div id="inventory-alert-summary" class="mb-3"></div>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Type</th><th>Item</th><th>Batch</th><th>Current stock</th><th>Reorder level</th><th>Supplier</th><th>Expiry</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+                        <tbody id="farm-inventory-rows"><tr><td colspan="9" class="text-muted text-center py-4">Loading farm inventory…</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
             <section id="view-health" style="display:none">
                 <div class="panel-card">
                     <div class="panel-header">
@@ -1152,5 +1170,6 @@
     <script src="medication-views.js"></script>
     <script src="main.js"></script>
     <script src="finance.js"></script>
+    <script src="inventory-views.js"></script>
 </body>
 </html>
