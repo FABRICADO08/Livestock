@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,7 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
  * reminders on the dashboard and in-app notifications.
  */
 @RestController
-@Transactional
 @RequestMapping("/api/livestock/{livestockId}/health-records")
 public class HealthRecordController {
 
