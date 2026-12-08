@@ -241,7 +241,7 @@ public class HerdAnalyticsController {
             if (!"ADMIN".equalsIgnoreCase(role) && !owner.equalsIgnoreCase(email)) continue;
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("email", owner);
-            item.put("name", animal.getCreatedBy() == null ? owner : animal.getCreatedBy());
+            item.put("name", owner);
             options.putIfAbsent(owner, item);
         }
         if (!"ADMIN".equalsIgnoreCase(role) && !options.containsKey(email)) {
