@@ -74,6 +74,7 @@ public class FarmTransactionController {
         response.put("totals_by_currency", totalsByCurrency(filtered));
         response.put("transaction_count", filtered.size());
         response.put("categories", categories);
+        response.put("farm_options", farmOptions(email, role));
         response.put("filters", Map.of(
                 "from", fromDate == null ? "" : fromDate.toString(),
                 "to", toDate == null ? "" : toDate.toString(),
@@ -224,6 +225,34 @@ public class FarmTransactionController {
 
     private ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private List<Map<String, Object>> farmOptions(String email, String role) {
+        Map<String, Map<String, Object>> options = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        if ("ADMIN".equals(role)) {
+            for (Livestock animal : livestock.findAll()) {
+                String owner = animal.getCreatedByEmail() != null ? animal.getCreatedByEmail() : animal.getCreatedBy();
+                if (owner == null || owner.isBlank()) continue;
+                Map<String, Object> option = new LinkedHashMap<>();
+                option.put("email", owner);
+                option.put("name", owner);
+                options.putIfAbsent(owner, option);
+            }
+            for (FarmTransaction transaction : transactions.findAll()) {
+                String owner = transaction.getOwnerEmail();
+                if (owner == null || owner.isBlank()) continue;
+                Map<String, Object> option = new LinkedHashMap<>();
+                option.put("email", owner);
+                option.put("name", owner);
+                options.putIfAbsent(owner, option);
+            }
+        } else {
+            Map<String, Object> option = new LinkedHashMap<>();
+            option.put("email", email);
+            option.put("name", email);
+            options.put(email, option);
+        }
+        return new java.util.ArrayList<>(options.values());
     }
 
     private Map<String, Object> totalsByCurrency(List<FarmTransaction> values) {
