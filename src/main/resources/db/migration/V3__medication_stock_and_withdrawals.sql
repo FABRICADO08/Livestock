@@ -46,3 +46,5 @@ ALTER TABLE health_records
     CHECK (meat_withdrawal_days IS NULL OR meat_withdrawal_days >= 0),
   ADD CONSTRAINT health_records_milk_withdrawal_nonnegative
     CHECK (milk_withdrawal_days IS NULL OR milk_withdrawal_days >= 0);
+
+ALTER TABLE medication_stock ADD COLUMN version integer NOT NULL DEFAULT 0;
