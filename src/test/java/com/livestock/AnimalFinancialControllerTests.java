@@ -1,6 +1,7 @@
 package com.livestock;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -107,7 +108,7 @@ class AnimalFinancialControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actual_transactions.length()", is(0)))
                 .andExpect(jsonPath("$.estimated_valuations.length()", is(0)))
-                .andExpect(jsonPath("$.latest_valuation").doesNotExist());
+                .andExpect(jsonPath("$.latest_valuation").value(nullValue()));
     }
 
     @Test
