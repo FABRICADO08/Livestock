@@ -53,6 +53,8 @@
                     <button class="nav-link-item" data-view="sales"><i class="bi bi-cart3"></i>Sales</button>
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
+                    <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule-pill"></i>Medication Stock</button>
+                    <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule-pill"></i>Medication Stock</button>
                     <button class="nav-link-item" data-view="reports"><i class="bi bi-bar-chart"></i>Reports</button>
                     <button class="nav-link-item" data-view="users"><i class="bi bi-people"></i>Users</button>
                     <button class="nav-link-item" data-view="settings"><i class="bi bi-gear"></i>Settings</button>
@@ -542,6 +544,25 @@
             </section>
 
             <!-- ===================== HEALTH VIEW ===================== -->
+            <section id="view-medications" style="display:none">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="h5 mb-1">Medication inventory</h2>
+                        <p class="text-muted mb-0">Track batches, quantities, expiry dates and withdrawal guidance</p>
+                    </div>
+                    <button class="btn btn-primary" id="add-medication-btn"><i class="bi bi-plus-lg me-1"></i>Add medication</button>
+                </div>
+                <div class="alert alert-info" role="note">
+                    Use veterinary medicines only as directed by a veterinarian and the product label. Always confirm meat and milk withdrawal periods for the exact product and batch before treating animals.
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Product</th><th>Batch</th><th>Quantity</th><th>Expiry</th><th>Supplier</th><th>Status</th><th></th></tr></thead>
+                        <tbody id="medication-stock-rows"><tr><td colspan="7" class="text-muted text-center py-4">Loading medication stock…</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
             <section id="view-health" style="display:none">
                 <div class="panel-card">
                     <div class="panel-header">
@@ -812,6 +833,33 @@
     </div>
 
     <!-- Health record modal -->
+    <div class="modal fade" id="medicationModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add medication stock</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="medication-id">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label" for="medication-name">Product name *</label><input class="form-control" id="medication-name" maxlength="180" required></div>
+                        <div class="col-md-6"><label class="form-label" for="medication-batch">Batch number *</label><input class="form-control" id="medication-batch" maxlength="100" required></div>
+                        <div class="col-md-4"><label class="form-label" for="medication-quantity">Quantity *</label><input class="form-control" id="medication-quantity" type="number" min="0" step="0.01" required></div>
+                        <div class="col-md-4"><label class="form-label" for="medication-unit">Unit *</label><input class="form-control" id="medication-unit" maxlength="32" placeholder="ml, tablets, g…" required></div>
+                        <div class="col-md-4"><label class="form-label" for="medication-threshold">Low-stock threshold</label><input class="form-control" id="medication-threshold" type="number" min="0" step="0.01" value="0"></div>
+                        <div class="col-md-6"><label class="form-label" for="medication-expiry">Expiry date *</label><input class="form-control" id="medication-expiry" type="date" required></div>
+                        <div class="col-md-6"><label class="form-label" for="medication-supplier">Supplier</label><input class="form-control" id="medication-supplier" maxlength="255"></div>
+                    </div>
+                    <p class="small text-muted mt-3 mb-0">Do not use expired products. Set a low-stock threshold to receive a visible warning when inventory reaches that level.</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary" id="save-medication-btn">Save medication</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="healthRecordModal" tabindex="-1">
         <div class="modal-dialog modal-fullscreen-sm-down">
             <div class="modal-content">
@@ -957,6 +1005,7 @@
     <script src="notifications-marketplace.js"></script>
     <script src="management-views.js"></script>
     <script src="dashboard.js"></script>
+    <script src="medication-views.js"></script>
     <script src="main.js"></script>
 </body>
 </html>
