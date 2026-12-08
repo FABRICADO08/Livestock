@@ -63,6 +63,9 @@ public class MedicationStock {
     @Column(name = "updated_at", nullable = false)
     private Date updatedAt;
 
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
     @Version
     @Column(name = "version", nullable = false)
     private long version;
