@@ -527,7 +527,6 @@ private fun LivestockApp() {
                                         ApiClient.clearSession()
                                         user = null
                                         animals = emptyList()
-                                        stats = emptyMap()
                                         purchases = emptyList()
                                         notifications = emptyList()
                                         tab = 0
@@ -554,7 +553,6 @@ private fun LivestockApp() {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
                         archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
-                        stats = ApiClient.api.stats()
                     }
                         .onFailure { error = it.message ?: "Saved, but refresh failed." }
                 }
@@ -615,7 +613,6 @@ private fun LivestockApp() {
                     runCatching {
                         animals = ApiClient.api.livestock()
                         allAnimals = ApiClient.api.livestockByStatus("ALL")
-                        breedingDue = ApiClient.api.breedingDue()
                     }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
