@@ -462,9 +462,22 @@ async function loadHealthRecordsIntoDetail(animal) {
             return;
         }
         const records = await response.json();
+        const withdrawalResponse = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/withdrawal-status`);
+        const withdrawal = withdrawalResponse.ok ? await withdrawalResponse.json() : null;
         container.innerHTML = '';
+        if (withdrawal && withdrawal.on_withdrawal) {
+            const warning = document.createElement('div');
+            warning.className = 'alert alert-warning py-2 mb-2';
+            const dates = (withdrawal.warnings || []).map(item =>
+                `Meat release: ${item.meat_release_date}; milk release: ${item.milk_release_date}`
+            ).join(' · ');
+            warning.textContent = 'Medication withdrawal period active. ' + dates + ' — sale is blocked until the applicable release dates.';
+            container.appendChild(warning);
+        }
         if (records.length === 0) {
-            container.textContent = 'No health records recorded yet.';
+            const empty = document.createElement('div');
+            empty.textContent = 'No health records recorded yet.';
+            container.appendChild(empty);
             return;
         }
         records.forEach(record => {
