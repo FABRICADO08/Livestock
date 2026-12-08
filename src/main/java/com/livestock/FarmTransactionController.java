@@ -192,6 +192,7 @@ public class FarmTransactionController {
 
     private String resolveFarmOwner(String requested, String email, String role, String existingOwner) {
         String requestedOwner = blankToNull(requested);
+        if (requestedOwner != null && "ALL".equalsIgnoreCase(requestedOwner)) requestedOwner = null;
         if (!"ADMIN".equals(role)) {
             if (requestedOwner != null && !requestedOwner.equalsIgnoreCase(email)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only manage your own farm's transactions");
