@@ -25,6 +25,9 @@ public class HealthRecord {
     public static final String TYPE_VACCINATION = "Vaccination";
     public static final String TYPE_TREATMENT = "Treatment";
     public static final String TYPE_CHECKUP = "Checkup";
+    public static final String TYPE_DEWORMING = "Deworming";
+    public static final String TYPE_DIAGNOSIS = "Diagnosis";
+    public static final String TYPE_VET_VISIT = "Vet Visit";
 
     @Id
     @Column(name = "id", length = 64)
