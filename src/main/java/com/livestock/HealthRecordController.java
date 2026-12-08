@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,15 +34,18 @@ public class HealthRecordController {
     private static final int REMINDER_WINDOW_DAYS = 30;
 
     private final HealthRecordRepository healthRecordRepository;
+    private final HealthRecordAuditRepository auditRepository;
     private final LivestockRepository livestockRepository;
     private final AuthSupport auth;
     private final NotificationSupport notifications;
 
     public HealthRecordController(HealthRecordRepository healthRecordRepository,
+                                  HealthRecordAuditRepository auditRepository,
                                   LivestockRepository livestockRepository,
                                   AuthSupport auth,
                                   NotificationSupport notifications) {
         this.healthRecordRepository = healthRecordRepository;
+        this.auditRepository = auditRepository;
         this.livestockRepository = livestockRepository;
         this.auth = auth;
         this.notifications = notifications;
@@ -77,6 +81,7 @@ public class HealthRecordController {
         record.setCreatedByEmail(email);
         record.setCreatedAt(new Date());
         healthRecordRepository.save(record);
+        audit(record, "CREATED", email);
 
         // A vaccination records the animal as vaccinated right away
         if (isVaccination(record.getType())) {
@@ -105,8 +110,76 @@ public class HealthRecordController {
         if (!livestockId.equals(record.getLivestockId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found for this animal");
         }
+        audit(record, "DELETED", email);
         healthRecordRepository.delete(record);
         return Map.of("status", "success", "message", "Health record deleted");
+    }
+
+    @PutMapping("/{recordId}")
+    public Map<String, Object> update(@PathVariable("livestockId") String livestockId,
+                                      @PathVariable("recordId") String recordId,
+                                      @RequestBody HealthRecord input,
+                                      HttpSession session) {
+        String email = auth.requireEmail(session);
+        requireNonBuyer(session);
+        Livestock animal = requireOwnedAnimal(livestockId, session, email);
+        HealthRecord existing = healthRecordRepository.findById(recordId)
+                .filter(record -> livestockId.equals(record.getLivestockId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
+        validate(input);
+        existing.setType(input.getType());
+        existing.setRecordDate(input.getRecordDate());
+        existing.setVet(input.getVet());
+        existing.setNotes(input.getNotes());
+        existing.setNextDueDate(input.getNextDueDate());
+        healthRecordRepository.save(existing);
+        audit(existing, "UPDATED", email);
+        if (isVaccination(existing.getType())) {
+            animal.setVaccinationStatus("Vaccinated");
+            animal.setUpdatedAt(new Date());
+            livestockRepository.save(animal);
+        }
+        return Map.of("status", "success", "message", "Health record updated", "record", toJson(existing));
+    }
+
+    @GetMapping("/{recordId}/history")
+    public List<Map<String, Object>> history(@PathVariable("livestockId") String livestockId,
+                                              @PathVariable("recordId") String recordId,
+                                              HttpSession session) {
+        String email = auth.requireEmail(session);
+        requireOwnedAnimal(livestockId, session, email);
+        if (healthRecordRepository.findById(recordId)
+                .filter(record -> livestockId.equals(record.getLivestockId())).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found");
+        }
+        return auditRepository.findByRecordIdOrderByChangedAtDesc(recordId).stream().map(entry -> {
+            Map<String, Object> json = new LinkedHashMap<>();
+            json.put("id", entry.getId());
+            json.put("action", entry.getAction());
+            json.put("changed_by_email", entry.getChangedByEmail());
+            json.put("changed_at", entry.getChangedAt());
+            json.put("type", entry.getType());
+            json.put("record_date", entry.getRecordDate());
+            json.put("vet", entry.getProvider());
+            json.put("notes", entry.getNotes());
+            json.put("next_due_date", entry.getNextDueDate());
+            return json;
+        }).toList();
+    }
+
+    private void audit(HealthRecord record, String action, String email) {
+        HealthRecordAudit entry = new HealthRecordAudit();
+        entry.setRecordId(record.getId());
+        entry.setLivestockId(record.getLivestockId());
+        entry.setAction(action);
+        entry.setChangedByEmail(email);
+        entry.setChangedAt(new Date());
+        entry.setType(record.getType());
+        entry.setRecordDate(record.getRecordDate());
+        entry.setProvider(record.getVet());
+        entry.setNotes(record.getNotes());
+        entry.setNextDueDate(record.getNextDueDate());
+        auditRepository.save(entry);
     }
 
     private void validate(HealthRecord record) {
