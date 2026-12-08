@@ -73,7 +73,18 @@ data class HealthRecordItem(
     val record_date: String? = null,
     val vet: String? = null,
     val notes: String? = null,
-    val next_due_date: String? = null
+    val next_due_date: String? = null,
+    val medication_id: String? = null,
+    val medication_name: String? = null,
+    val medication_batch: String? = null,
+    val quantity_used: Double? = null,
+    val quantity_unit: String? = null,
+    val meat_withdrawal_days: Int? = null,
+    val milk_withdrawal_days: Int? = null,
+    val meat_release_date: String? = null,
+    val milk_release_date: String? = null,
+    val meat_withdrawal_active: Boolean = false,
+    val milk_withdrawal_active: Boolean = false
 )
 
 data class SaveHealthRecordRequest(
@@ -81,7 +92,37 @@ data class SaveHealthRecordRequest(
     val record_date: String,
     val vet: String? = null,
     val notes: String? = null,
-    val next_due_date: String? = null
+    val next_due_date: String? = null,
+    val medication_id: String? = null,
+    val quantity_used: Double? = null,
+    val meat_withdrawal_days: Int? = null,
+    val milk_withdrawal_days: Int? = null
+)
+
+
+data class MedicationStockItem(
+    val id: String,
+    val product_name: String,
+    val batch_number: String,
+    val quantity: Double,
+    val unit: String,
+    val expiry_date: String,
+    val supplier: String? = null,
+    val low_stock_threshold: Double = 0.0,
+    val status: String = "OK",
+    val is_expired: Boolean = false,
+    val is_expiring_soon: Boolean = false,
+    val is_low_stock: Boolean = false
+)
+
+data class SaveMedicationStockRequest(
+    val product_name: String,
+    val batch_number: String,
+    val quantity: Double,
+    val unit: String,
+    val expiry_date: String,
+    val supplier: String? = null,
+    val low_stock_threshold: Double = 0.0
 )
 
 
