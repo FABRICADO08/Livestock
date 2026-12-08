@@ -53,6 +53,7 @@
                     <button class="nav-link-item" data-view="sales"><i class="bi bi-cart3"></i>Sales</button>
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
+                    <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule"></i>Medication Stock</button>
                     <button class="nav-link-item" data-view="reports"><i class="bi bi-bar-chart"></i>Reports</button>
                     <button class="nav-link-item" data-view="users"><i class="bi bi-people"></i>Users</button>
                     <button class="nav-link-item" data-view="settings"><i class="bi bi-gear"></i>Settings</button>
@@ -578,6 +579,60 @@
                 </div>
             </section>
 
+            <!-- ===================== MEDICATION INVENTORY VIEW ===================== -->
+            <section id="view-medications" style="display:none">
+                <div class="panel-card mb-3">
+                    <div class="panel-header">
+                        <span><i class="bi bi-capsule me-2"></i>Medication inventory</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <small id="medication-status" class="text-muted">Loading…</small>
+                            <button class="btn btn-sm btn-outline-secondary" id="medication-refresh"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                        </div>
+                    </div>
+                    <div class="panel-body">
+                        <form id="medication-product-form" class="row g-3">
+                            <input type="hidden" id="medication-id">
+                            <div class="col-12 col-md-4"><label class="form-label" for="medication-name">Product name *</label><input id="medication-name" class="form-control" maxlength="180" required></div>
+                            <div class="col-6 col-md-2"><label class="form-label" for="medication-batch">Batch</label><input id="medication-batch" class="form-control" maxlength="120"></div>
+                            <div class="col-6 col-md-2"><label class="form-label" for="medication-quantity">Quantity *</label><input id="medication-quantity" type="number" min="0" step="0.001" class="form-control" required></div>
+                            <div class="col-6 col-md-2"><label class="form-label" for="medication-unit">Unit *</label><input id="medication-unit" class="form-control" maxlength="40" placeholder="ml, tablets…" required></div>
+                            <div class="col-6 col-md-2"><label class="form-label" for="medication-threshold">Low-stock alert</label><input id="medication-threshold" type="number" min="0" step="0.001" value="0" class="form-control"></div>
+                            <div class="col-6 col-md-3"><label class="form-label" for="medication-expiry">Expiry date</label><input id="medication-expiry" type="date" class="form-control"></div>
+                            <div class="col-6 col-md-5"><label class="form-label" for="medication-supplier">Supplier</label><input id="medication-supplier" class="form-control" maxlength="180"></div>
+                            <div class="col-12 d-flex gap-2"><button id="medication-save" type="submit" class="btn btn-primary">Add product</button><button id="medication-product-cancel" type="button" class="btn btn-outline-secondary d-none">Cancel edit</button></div>
+                        </form>
+                        <hr>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light"><tr><th>Product</th><th>Batch</th><th>Stock</th><th>Expiry</th><th>Supplier</th><th>Status</th><th>Actions</th></tr></thead>
+                                <tbody id="medication-table-body"><tr><td colspan="7" class="text-muted text-center">Loading inventory…</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel-card mb-3">
+                    <div class="panel-header"><span><i class="bi bi-prescription2 me-2"></i>Record a treatment</span></div>
+                    <div class="panel-body">
+                        <form id="medication-treatment-form" class="row g-3">
+                            <div class="col-12 col-md-6"><label class="form-label" for="treatment-product">Medication *</label><select id="treatment-product" class="form-select" required><option value="">Select medication</option></select></div>
+                            <div class="col-12 col-md-6"><label class="form-label" for="treatment-animal">Animal *</label><select id="treatment-animal" class="form-select" required><option value="">Select animal</option></select></div>
+                            <div class="col-6 col-md-3"><label class="form-label" for="treatment-date">Treatment date *</label><input id="treatment-date" type="date" class="form-control" required></div>
+                            <div class="col-6 col-md-3"><label class="form-label" for="treatment-quantity">Quantity used *</label><input id="treatment-quantity" type="number" min="0.001" step="0.001" class="form-control" required></div>
+                            <div class="col-6 col-md-3"><label class="form-label" for="treatment-meat-days">Meat withdrawal (days) *</label><input id="treatment-meat-days" type="number" min="0" max="3650" value="0" class="form-control" required></div>
+                            <div class="col-6 col-md-3"><label class="form-label" for="treatment-milk-days">Milk withdrawal (days) *</label><input id="treatment-milk-days" type="number" min="0" max="3650" value="0" class="form-control" required></div>
+                            <div class="col-12 col-md-4"><label class="form-label" for="treatment-vet">Veterinarian</label><input id="treatment-vet" class="form-control" maxlength="255"></div>
+                            <div class="col-12 col-md-8"><label class="form-label" for="treatment-notes">Notes</label><input id="treatment-notes" class="form-control" maxlength="4000"></div>
+                            <div class="col-12"><button type="submit" class="btn btn-success">Record treatment and deduct stock</button><p id="treatment-result" class="small mt-2 mb-0" role="status"></p></div>
+                        </form>
+                        <div class="alert alert-info mt-3 mb-0"><strong>Important:</strong> Enter withdrawal periods from the veterinarian's instructions and the product label. The application calculates release dates but does not replace veterinary advice.</div>
+                    </div>
+                </div>
+                <div class="panel-card">
+                    <div class="panel-header"><span>Active meat and milk withdrawal warnings</span></div>
+                    <div class="panel-body" id="medication-withdrawal-warnings">Loading withdrawal status…</div>
+                </div>
+            </section>
+
             <!-- ===================== REPORTS VIEW (ADMIN) ===================== -->
             <section id="view-reports" style="display:none">
                 <div class="row g-3 mb-4">
@@ -958,5 +1013,6 @@
     <script src="management-views.js"></script>
     <script src="dashboard.js"></script>
     <script src="main.js"></script>
+    <script src="medication-inventory.js"></script>
 </body>
 </html>
