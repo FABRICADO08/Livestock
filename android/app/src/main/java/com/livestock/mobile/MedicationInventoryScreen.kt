@@ -36,6 +36,7 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
     var products by remember { mutableStateOf<List<MedicationProductItem>>(emptyList()) }
     var warnings by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var editingProductId by remember { mutableStateOf<String?>(null) }
     var productName by remember { mutableStateOf("") }
     var batch by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("") }
@@ -89,12 +90,24 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
                     if (product.expired) Text("EXPIRED — do not use", color = MaterialTheme.colorScheme.error)
                     else if (product.expiring_soon) Text("Expiring within 30 days", color = MaterialTheme.colorScheme.error)
                     if (product.low_stock) Text("Low stock threshold reached", color = MaterialTheme.colorScheme.error)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        editingProductId = product.id
+                        productName = product.product_name
+                        batch = product.batch_number.orEmpty()
+                        quantity = product.quantity.toString()
+                        unit = product.unit
+                        expiry = product.expiry_date.orEmpty()
+                        supplier = product.supplier.orEmpty()
+                        threshold = product.low_stock_threshold.toString()
+                    }) { Text("Edit") }
                     TextButton(onClick = {
                         scope.launch {
                             runCatching { ApiClient.api.deleteMedicationProduct(product.id); refresh() }
                                 .onFailure { onError(it.message ?: "Could not delete product") }
                         }
                     }) { Text("Delete product") }
+                    }
                 }
             }
         }
@@ -114,8 +127,7 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
                     onClick = {
                         scope.launch {
                             runCatching {
-                                ApiClient.api.createMedicationProduct(
-                                    SaveMedicationProductRequest(
+                                val payload = SaveMedicationProductRequest(
                                         product_name = productName.trim(),
                                         batch_number = batch.trim().ifBlank { null },
                                         quantity = quantity.toDouble(),
@@ -124,13 +136,15 @@ fun MedicationInventoryScreen(onError: (String) -> Unit) {
                                         supplier = supplier.trim().ifBlank { null },
                                         low_stock_threshold = threshold.toDoubleOrNull() ?: 0.0
                                     )
-                                )
+                                if (editingProductId == null) ApiClient.api.createMedicationProduct(payload)
+                                else ApiClient.api.updateMedicationProduct(editingProductId!!, payload)
+                                editingProductId = null
                                 productName = ""; batch = ""; quantity = ""; expiry = ""; supplier = ""; threshold = "0"
                                 refresh()
                             }.onFailure { onError(it.message ?: "Could not save product") }
                         }
                     }
-                ) { Text("Save product") }
+                ) { Text(if (editingProductId == null) "Save product" else "Update product") }
             }
         }
 
