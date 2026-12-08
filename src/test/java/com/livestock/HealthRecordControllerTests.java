@@ -123,7 +123,7 @@ class HealthRecordControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error", is("Type must be Vaccination, Treatment or Checkup")));
+                .andExpect(jsonPath("$.error", is("Type must be Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup")));
     }
 
     @Test
