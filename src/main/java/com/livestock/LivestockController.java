@@ -78,6 +78,24 @@ public class LivestockController {
         return value != null && value.toLowerCase(Locale.ROOT).contains(search);
     }
 
+    private void ensureMeatWithdrawalClear(String livestockId) {
+        LocalDate today = LocalDate.now();
+        for (HealthRecord record : healthRecordRepository.findByLivestockId(livestockId)) {
+            if (record.getMeatWithdrawalDays() == null || record.getMeatWithdrawalDays() <= 0
+                    || record.getMeatReleaseDate() == null || record.getMeatReleaseDate().isBlank()) continue;
+            try {
+                LocalDate releaseDate = LocalDate.parse(record.getMeatReleaseDate());
+                if (!today.isAfter(releaseDate)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "This animal is under a meat withdrawal period until " + releaseDate
+                                    + " and cannot be listed for sale before that date.");
+                }
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // Invalid legacy dates do not block unrelated animal updates.
+            }
+        }
+    }
+
     private void ensureIdTagAvailable(String idTag, String excludeId) {
         if (idTag == null || idTag.isBlank()) {
             return;
@@ -365,6 +383,9 @@ public class LivestockController {
         // The ID tag is immutable once the record exists, so an update never
         // changes it and never re-checks it for uniqueness.
         existing.setNotes(animal.getNotes());
+        if (Boolean.TRUE.equals(animal.getForSale())) {
+            ensureMeatWithdrawalClear(existing.getId());
+        }
         if (animal.getForSale() != null) {
             existing.setForSale(animal.getForSale());
         }
