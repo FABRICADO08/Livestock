@@ -94,6 +94,7 @@ data class SaveHealthRecordRequest(
     val notes: String? = null,
     val next_due_date: String? = null,
     val medication_id: String? = null,
+    val medication_name: String? = null,
     val quantity_used: Double? = null,
     val meat_withdrawal_days: Int? = null,
     val milk_withdrawal_days: Int? = null
