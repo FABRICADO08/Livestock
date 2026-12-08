@@ -204,9 +204,9 @@ private fun LivestockApp() {
                                 }
                                 if (user?.role != "BUYER") {
                                     Spacer(Modifier.height(12.dp))
-                                    Text("Vaccinations due", style = MaterialTheme.typography.titleLarge)
+                                    Text("Health tasks due", style = MaterialTheme.typography.titleLarge)
                                     if (vaccinationsDue.isEmpty()) {
-                                        Text("No vaccinations are due in the next 30 days.")
+                                        Text("No health tasks are due in the next 30 days.")
                                     } else {
                                         LazyColumn(Modifier.height(170.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             items(vaccinationsDue) { reminder ->
