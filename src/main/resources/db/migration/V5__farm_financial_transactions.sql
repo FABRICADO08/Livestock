@@ -4,7 +4,7 @@ CREATE TABLE farm_transactions (
     transaction_type VARCHAR(10) NOT NULL,
     transaction_date VARCHAR(10) NOT NULL,
     amount NUMERIC(14, 2) NOT NULL,
-    currency CHAR(3) NOT NULL DEFAULT 'ZAR',
+    currency VARCHAR(3) NOT NULL DEFAULT 'ZAR',
     category VARCHAR(80) NOT NULL,
     description TEXT,
     payment_method VARCHAR(80),
