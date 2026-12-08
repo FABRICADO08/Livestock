@@ -108,6 +108,27 @@ interface LivestockApi {
         @Path("recordId") recordId: String
     ): Map<String, Any?>
 
+    @GET("api/medications/")
+    suspend fun medicationProducts(): List<MedicationProductItem>
+
+    @POST("api/medications/")
+    suspend fun createMedicationProduct(@Body body: SaveMedicationProductRequest): MedicationProductItem
+
+    @PUT("api/medications/{id}")
+    suspend fun updateMedicationProduct(@Path("id") id: String, @Body body: SaveMedicationProductRequest): MedicationProductItem
+
+    @DELETE("api/medications/{id}")
+    suspend fun deleteMedicationProduct(@Path("id") id: String): Map<String, Any?>
+
+    @POST("api/medications/{productId}/treatments")
+    suspend fun recordMedicationTreatment(@Path("productId") productId: String, @Body body: MedicationTreatmentRequest): Map<String, Any?>
+
+    @GET("api/medications/withdrawals")
+    suspend fun medicationWithdrawals(): List<Map<String, Any?>>
+
+    @GET("api/livestock/{id}/withdrawal-status")
+    suspend fun animalWithdrawalStatus(@Path("id") id: String): Map<String, Any?>
+
     @POST("api/purchases")
     suspend fun requestPurchase(@Body body: CreatePurchaseRequest): Map<String, Any?>
 
