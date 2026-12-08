@@ -3,6 +3,7 @@ package com.livestock;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -190,7 +191,7 @@ class HealthRecordControllerTests {
                         .content("{\"type\":\"Diagnosis\",\"record_date\":\"2026-10-02\",\"vet\":\"Dr Vet\",\"notes\":\"Follow-up\",\"next_due_date\":\"2026-11-02\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.record.type", is("Diagnosis")));
-        verify(auditRepository).save(any(HealthRecordAudit.class));
+        verify(auditRepository, times(2)).save(any(HealthRecordAudit.class));
         org.assertj.core.api.Assertions.assertThat(existing.getRecordDate()).isEqualTo("2026-10-02");
     }
 
