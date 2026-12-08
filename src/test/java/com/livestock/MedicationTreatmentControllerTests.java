@@ -57,7 +57,7 @@ class MedicationTreatmentControllerTests {
     @Test
     void treatmentConsumesStockAndCalculatesMeatAndMilkReleaseDates() throws Exception {
         MockHttpSession session = userSession();
-        when(products.findById("med-1")).thenReturn(Optional.of(product()));
+        when(products.findByIdForUpdate("med-1")).thenReturn(Optional.of(product()));
         when(livestock.findById("animal-1")).thenReturn(Optional.of(animal()));
         when(healthRecords.save(any(HealthRecord.class))).thenAnswer(invocation -> {
             HealthRecord record = invocation.getArgument(0);
