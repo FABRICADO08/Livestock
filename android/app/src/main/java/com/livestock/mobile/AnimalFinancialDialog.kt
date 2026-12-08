@@ -25,13 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.livestock.mobile.data.ApiClient
+import com.livestock.mobile.data.LivestockItem
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 
 @Composable
-fun AnimalFinancialDialog(animal: Livestock, onDismiss: () -> Unit, onError: (String) -> Unit) {
+fun AnimalFinancialDialog(animal: LivestockItem, onDismiss: () -> Unit, onError: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -109,7 +110,7 @@ fun AnimalFinancialDialog(animal: Livestock, onDismiss: () -> Unit, onError: (St
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Animal financials · ${animal.idTag.ifBlank { animal.id }}") },
+        title = { Text("Animal financials · ${(animal.id_tag ?: animal.id)}") },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
