@@ -187,7 +187,9 @@ public class HerdAnalyticsController {
             pregnancy.put("confirmation_date", confirmedDate.toString());
             pregnancy.put("expected_birth_date", latestConfirmation.getExpectedBirthDate());
             pregnancy.put("sire_id", latestConfirmation.getSireId());
-            pregnancies.add(pregnancy);
+            if (!confirmedDate.isBefore(from) && !confirmedDate.isAfter(to)) {
+                pregnancies.add(pregnancy);
+            }
 
             LocalDate expected = parseOptional(latestConfirmation.getExpectedBirthDate());
             if (expected != null && !expected.isBefore(from) && !expected.isAfter(to)) {
