@@ -7,5 +7,6 @@ public interface MedicationTreatmentRepository extends JpaRepository<MedicationT
     List<MedicationTreatment> findByLivestockId(String livestockId);
     boolean existsByHealthRecordId(String healthRecordId);
     boolean existsByProductId(String productId);
+    boolean existsByLivestockId(String livestockId);
     List<MedicationTreatment> findByOwnerEmailIgnoreCase(String ownerEmail);
 }
