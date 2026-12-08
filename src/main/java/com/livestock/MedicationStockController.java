@@ -79,6 +79,7 @@ public class MedicationStockController {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
         MedicationStock existing = requireOwned(id, email, session);
+        if (!existing.isActive()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived medication stock cannot be edited");
         validate(input);
         BigDecimal current = movementSupport.medicationBalance(existing);
         BigDecimal requested = BigDecimal.valueOf(input.getQuantity()).setScale(3, java.math.RoundingMode.HALF_UP);
@@ -133,6 +134,7 @@ public class MedicationStockController {
         String email = auth.requireEmail(session);
         requireNonBuyer(session);
         MedicationStock item = requireOwned(id, email, session);
+        if (!item.isActive()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Archived medication stock cannot receive movements");
         validateMovement(input);
         validateAnimalOwner(input.livestock_id(), item.getOwnerEmail());
         BigDecimal balance = movementSupport.recordMedicationMovement(item, input.movement_type(),
@@ -179,6 +181,12 @@ public class MedicationStockController {
         try { LocalDate.parse(input.getExpiryDate()); }
         catch (DateTimeParseException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiry date must use YYYY-MM-DD");
+        }
+        try {
+            BigDecimal.valueOf(input.getQuantity()).setScale(3, java.math.RoundingMode.UNNECESSARY);
+            BigDecimal.valueOf(input.getLowStockThreshold()).setScale(3, java.math.RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Medication quantities support at most three decimal places");
         }
     }
 
