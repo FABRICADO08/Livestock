@@ -209,7 +209,7 @@ class FarmTransactionControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
                                 + "\"amount\":100,\"category\":\"Feed\",\"livestock_id\":\"animal-1\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden());
 
         mvc.perform(put("/api/finance/transactions/tx-allocated").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
