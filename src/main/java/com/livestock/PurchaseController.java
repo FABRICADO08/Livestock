@@ -1,5 +1,6 @@
 package com.livestock;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -35,6 +36,7 @@ public class PurchaseController {
     private final EmailSupport email;
     private final NotificationSupport notifications;
     private final RateLimitSupport rateLimits;
+    private final MedicationTreatmentRepository medicationTreatments;
 
     public PurchaseController(PurchaseRequestRepository purchaseRepository,
                               LivestockRepository livestockRepository,
@@ -42,7 +44,8 @@ public class PurchaseController {
                               AuthSupport auth,
                               EmailSupport email,
                               NotificationSupport notifications,
-                              RateLimitSupport rateLimits) {
+                              RateLimitSupport rateLimits,
+                              MedicationTreatmentRepository medicationTreatments) {
         this.purchaseRepository = purchaseRepository;
         this.livestockRepository = livestockRepository;
         this.userRepository = userRepository;
@@ -50,6 +53,7 @@ public class PurchaseController {
         this.email = email;
         this.notifications = notifications;
         this.rateLimits = rateLimits;
+        this.medicationTreatments = medicationTreatments;
     }
 
     public static class CreateRequest {
@@ -78,6 +82,7 @@ public class PurchaseController {
 
         String status = animal.getStatus() == null || animal.getStatus().isBlank()
                 ? "ACTIVE" : animal.getStatus().trim().toUpperCase();
+        assertNoActiveWithdrawal(animal.getId());
         if (!"ACTIVE".equals(status) || Boolean.FALSE.equals(animal.getForSale())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This animal is no longer available for sale");
         }
@@ -224,6 +229,7 @@ public class PurchaseController {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "The animal record no longer exists");
             }
             Livestock animal = found.get();
+            assertNoActiveWithdrawal(animal.getId());
             String animalStatus = animal.getStatus() == null || animal.getStatus().isBlank()
                     ? "ACTIVE" : animal.getStatus().trim().toUpperCase();
             if (!"ACTIVE".equals(animalStatus)) {
@@ -278,6 +284,22 @@ public class PurchaseController {
                         + request.getAnimalSummary() + ".",
                 "marketplace");
         return success("Purchase request declined");
+    }
+
+
+    private void assertNoActiveWithdrawal(String livestockId) {
+        LocalDate today = LocalDate.now();
+        List<MedicationTreatment> active = medicationTreatments.findByLivestockId(livestockId).stream()
+                .filter(t -> LocalDate.parse(t.getMeatReleaseDate()).isAfter(today)
+                        || LocalDate.parse(t.getMilkReleaseDate()).isAfter(today))
+                .toList();
+        if (!active.isEmpty()) {
+            String releases = active.stream()
+                    .map(t -> "meat " + t.getMeatReleaseDate() + ", milk " + t.getMilkReleaseDate())
+                    .collect(Collectors.joining("; "));
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This animal is within a medication withdrawal period and cannot be listed for sale or marked sold. Release dates: " + releases);
+        }
     }
 
     private void notifyOwnerNewRequest(PurchaseRequest request) {
