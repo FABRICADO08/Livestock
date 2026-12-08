@@ -63,6 +63,24 @@ public class NotificationSupport {
         }
     }
 
+    /** Stores a deduplicated reminder for any health task with a due date. */
+    public void notifyHealthTaskDue(String recipientEmail, String animalSummary, String taskType, String link) {
+        if (recipientEmail == null || recipientEmail.isBlank()) return;
+        try {
+            boolean exists = notificationRepository.existsByRecipientEmailIgnoreCaseAndTypeAndReadFalseAndLink(
+                    recipientEmail.trim(), Notification.TYPE_VACCINATION_DUE, link);
+            if (!exists) {
+                String label = taskType == null || taskType.isBlank() ? "Health task" : taskType;
+                notify(recipientEmail, Notification.TYPE_VACCINATION_DUE,
+                        label + " due: " + animalSummary,
+                        label + " for " + animalSummary + " is due or overdue.",
+                        link);
+            }
+        } catch (Exception e) {
+            log.warn("Could not store health task reminder for {}: {}", recipientEmail, e.getMessage());
+        }
+    }
+
     /** Stores one unread expected-birth reminder per animal and expected date. */
     public void notifyBreedingDue(String recipientEmail, String animalSummary, String expectedDate, String link) {
         if (recipientEmail == null || recipientEmail.isBlank()) return;
