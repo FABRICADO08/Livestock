@@ -1,19 +1,25 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * A health event for one animal: a vaccination, treatment or checkup.
  * Records with a next_due_date drive the due/overdue vaccination reminders
  * on the dashboard and in notifications.
  */
-@Document(collection = "health_records")
+@Entity
+@Table(name = "health_records")
 public class HealthRecord {
 
     public static final String TYPE_VACCINATION = "Vaccination";
@@ -21,36 +27,41 @@ public class HealthRecord {
     public static final String TYPE_CHECKUP = "Checkup";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
-    @Indexed
-    @JsonProperty("livestock_id")
-    @Field("livestock_id")
+        @JsonProperty("livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
 
     // Vaccination, Treatment or Checkup
+    @Column(name = "type", length = 80)
     private String type;
 
     // Date the event happened, YYYY-MM-DD
     @JsonProperty("record_date")
-    @Field("record_date")
+    @Column(name = "record_date", length = 32)
     private String recordDate;
 
     @JsonAlias("vet")
+    @Column(name = "vet", length = 255)
     private String vet;
 
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
 
     // Optional follow-up date (YYYY-MM-DD) used for vaccination reminders
     @JsonProperty("next_due_date")
-    @Field("next_due_date")
+    @Column(name = "next_due_date", length = 32)
     private String nextDueDate;
 
     @JsonAlias("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
 
-    @Field("created_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     public String getId() {
@@ -123,5 +134,11 @@ public class HealthRecord {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }

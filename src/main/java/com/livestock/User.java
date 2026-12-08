@@ -1,33 +1,47 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
-@Document(collection = "users")
+@Entity
+@Table(name = "users")
 public class User {
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
-    @Indexed
+    @Column(name = "email", nullable = false, length = 320)
     private String email;
 
+    @Column(name = "name", length = 255)
     private String name;
 
+    @Column(name = "phone", length = 80)
     private String phone;
 
-    @Field("google_id")
+    @Column(name = "google_id", length = 255)
     private String googleId;
 
+    @Column(name = "role", nullable = false, length = 32)
     private String role = "USER";
 
-    @Field("created_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+
+    @Column(name = "created_at")
     private Date createdAt;
 
-    @Field("last_login")
+    @Convert(converter = UtcDateTimeConverter.class)
+
+    @Column(name = "last_login")
     private Date lastLogin;
 
     public String getId() {
@@ -92,5 +106,11 @@ public class User {
 
     public void setLastLogin(Date lastLogin) {
         this.lastLogin = lastLogin;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }

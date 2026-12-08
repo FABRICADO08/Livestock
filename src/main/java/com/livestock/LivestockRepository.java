@@ -1,6 +1,6 @@
 package com.livestock;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface LivestockRepository extends MongoRepository<Livestock, String> {
+public interface LivestockRepository extends JpaRepository<Livestock, String> {
 }

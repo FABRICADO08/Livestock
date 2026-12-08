@@ -1,14 +1,23 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
-@Document(collection = "breeding_records")
+@Entity
+@Table(name = "breeding_records")
 public class BreedingRecord {
     public static final String HEAT = "HEAT";
     public static final String MATING = "MATING";
@@ -17,35 +26,41 @@ public class BreedingRecord {
     public static final String BIRTH = "BIRTH";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
     @JsonProperty("livestock_id")
-    @Field("livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
     @JsonProperty("event_type")
-    @Field("event_type")
+    @Column(name = "event_type", nullable = false, length = 40)
     private String eventType;
     @JsonProperty("event_date")
-    @Field("event_date")
+    @Column(name = "event_date", nullable = false, length = 32)
     private String eventDate;
     @JsonProperty("expected_birth_date")
-    @Field("expected_birth_date")
+    @Column(name = "expected_birth_date", length = 32)
     private String expectedBirthDate;
     @JsonProperty("sire_id")
-    @Field("sire_id")
+    @Column(name = "sire_id", length = 64)
     private String sireId;
+    @Column(name = "outcome", length = 40)
     private String outcome;
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
     @JsonProperty("offspring_ids")
-    @Field("offspring_ids")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "offspring_ids", columnDefinition = "jsonb", nullable = false)
     private List<String> offspringIds = new ArrayList<>();
     @JsonProperty("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
     @JsonProperty("created_at")
-    @Field("created_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+    @Column(name = "created_at")
     private Date createdAt;
     @JsonProperty("updated_at")
-    @Field("updated_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+    @Column(name = "updated_at")
     private Date updatedAt;
 
     public String getId() { return id; }
@@ -72,4 +87,10 @@ public class BreedingRecord {
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
     public Date getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
+    }
 }

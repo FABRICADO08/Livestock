@@ -1,72 +1,90 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * A dated animal weight measurement. Edits and removals are retained in the
  * change history; normal list responses exclude soft-deleted measurements.
  */
-@Document(collection = "weight_records")
+@Entity
+@Table(name = "weight_records")
 public class WeightRecord {
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
     @JsonProperty("livestock_id")
-    @Field("livestock_id")
+    @Column(name = "livestock_id", nullable = false, length = 64)
     private String livestockId;
 
     private Double weight;
 
+    @Column(name = "unit", length = 12)
     private String unit = "kg";
 
     @JsonProperty("weight_kg")
-    @Field("weight_kg")
+    @Column(name = "weight_kg")
     private Double weightKg;
 
     @JsonProperty("measured_at")
-    @Field("measured_at")
+    @Column(name = "measured_at", length = 32)
     private String measuredAt;
 
+    @Column(name = "notes", columnDefinition = "text")
     private String notes;
 
+    @Column(name = "source", length = 120)
     private String source;
 
     @JsonProperty("created_by_email")
-    @Field("created_by_email")
+    @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
 
     @JsonProperty("created_at")
-    @Field("created_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     @JsonProperty("updated_by_email")
-    @Field("updated_by_email")
+    @Column(name = "updated_by_email", length = 320)
     private String updatedByEmail;
 
     @JsonProperty("updated_at")
-    @Field("updated_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+    @Column(name = "updated_at")
     private Date updatedAt;
 
+    @Column(name = "deleted", nullable = false)
     private Boolean deleted = false;
 
     @JsonProperty("deleted_by_email")
-    @Field("deleted_by_email")
+    @Column(name = "deleted_by_email", length = 320)
     private String deletedByEmail;
 
     @JsonProperty("deleted_at")
-    @Field("deleted_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+    @Column(name = "deleted_at")
     private Date deletedAt;
 
     @JsonProperty("change_history")
-    @Field("change_history")
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "change_history", columnDefinition = "jsonb", nullable = false)
     private List<Map<String, Object>> changeHistory = new ArrayList<>();
 
     public String getId() { return id; }
@@ -102,5 +120,11 @@ public class WeightRecord {
     public List<Map<String, Object>> getChangeHistory() { return changeHistory; }
     public void setChangeHistory(List<Map<String, Object>> changeHistory) {
         this.changeHistory = changeHistory == null ? new ArrayList<>() : changeHistory;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }

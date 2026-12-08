@@ -1,8 +1,8 @@
 package com.livestock;
 
 import java.util.List;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface BreedingRecordRepository extends MongoRepository<BreedingRecord, String> {
+public interface BreedingRecordRepository extends JpaRepository<BreedingRecord, String> {
     List<BreedingRecord> findByLivestockId(String livestockId);
 }

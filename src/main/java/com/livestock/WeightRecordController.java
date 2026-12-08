@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,16 +33,16 @@ public class WeightRecordController {
     private final WeightRecordRepository weightRecordRepository;
     private final LivestockRepository livestockRepository;
     private final AuthSupport auth;
-    private final MongoTemplate mongoTemplate;
+    private final UserRepository userRepository;
 
     public WeightRecordController(WeightRecordRepository weightRecordRepository,
                                   LivestockRepository livestockRepository,
                                   AuthSupport auth,
-                                  MongoTemplate mongoTemplate) {
+                                  UserRepository userRepository) {
         this.weightRecordRepository = weightRecordRepository;
         this.livestockRepository = livestockRepository;
         this.auth = auth;
-        this.mongoTemplate = mongoTemplate;
+        this.userRepository = userRepository;
     }
 
     @GetMapping({"", "/"})
@@ -207,7 +206,7 @@ public class WeightRecordController {
         String role = auth.currentUserRole(session);
         String ownerEmail = animal.getCreatedByEmail() != null
                 ? animal.getCreatedByEmail()
-                : UserDisplayNameSupport.resolve(mongoTemplate, animal.getCreatedBy());
+                : UserDisplayNameSupport.resolve(userRepository, animal.getCreatedBy());
         if (!"ADMIN".equalsIgnoreCase(role) && (ownerEmail == null || !ownerEmail.equalsIgnoreCase(email))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "You can only manage weight records for your own animals");

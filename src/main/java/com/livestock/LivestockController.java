@@ -9,16 +9,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import jakarta.servlet.http.HttpSession;
-import org.bson.types.ObjectId;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,23 +36,21 @@ public class LivestockController {
     private final PurchaseRequestRepository purchaseRepository;
     private final HealthRecordRepository healthRecordRepository;
     private final NotificationSupport notifications;
-    private final MongoTemplate mongoTemplate;
-    private final GridFsTemplate gridFsTemplate;
+    private final AnimalPhotoStorage photoStorage;
     private final AuthSupport auth;
 
     public LivestockController(LivestockRepository livestockRepository, UserRepository userRepository,
                                PurchaseRequestRepository purchaseRepository,
                                HealthRecordRepository healthRecordRepository,
                                NotificationSupport notifications,
-                               MongoTemplate mongoTemplate, GridFsTemplate gridFsTemplate,
+                                AnimalPhotoStorage photoStorage,
                                AuthSupport auth) {
         this.livestockRepository = livestockRepository;
         this.userRepository = userRepository;
         this.purchaseRepository = purchaseRepository;
         this.healthRecordRepository = healthRecordRepository;
         this.notifications = notifications;
-        this.mongoTemplate = mongoTemplate;
-        this.gridFsTemplate = gridFsTemplate;
+        this.photoStorage = photoStorage;
         this.auth = auth;
     }
 
@@ -79,6 +72,10 @@ public class LivestockController {
 
     private boolean isActive(Livestock animal) {
         return "ACTIVE".equals(statusOrDefault(animal));
+    }
+
+    private boolean containsIgnoreCase(String value, String search) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(search);
     }
 
     private void ensureIdTagAvailable(String idTag, String excludeId) {
@@ -135,45 +132,34 @@ public class LivestockController {
         String role = auth.currentUserRole(session);
         if ("BUYER".equalsIgnoreCase(role)) return List.of();
 
-        Query query = new Query();
-        if (q != null && !q.trim().isEmpty()) {
-            Pattern pattern = Pattern.compile(Pattern.quote(q.trim()), Pattern.CASE_INSENSITIVE);
-            query.addCriteria(new Criteria().orOperator(
-                    Criteria.where("species").regex(pattern),
-                    Criteria.where("breed").regex(pattern),
-                    Criteria.where("id_tag").regex(pattern),
-                    Criteria.where("rfid_tag").regex(pattern),
-                    Criteria.where("color_markings").regex(pattern)));
-        }
-        if (species != null && !species.isBlank()) {
-            query.addCriteria(Criteria.where("species").is(species.trim()));
-        }
-        if (breed != null && !breed.isBlank()) {
-            query.addCriteria(Criteria.where("breed").regex(Pattern.compile(Pattern.quote(breed.trim()), Pattern.CASE_INSENSITIVE)));
-        }
-        if (gender != null && !gender.isBlank()) {
-            query.addCriteria(Criteria.where("gender").is(gender.trim()));
-        }
-        if ("healthy".equalsIgnoreCase(filter)) {
-            query.addCriteria(Criteria.where("health_status").is("Healthy"));
-        } else if ("sick".equalsIgnoreCase(filter)) {
-            query.addCriteria(Criteria.where("health_status").ne("Healthy"));
-        }
+        String search = q == null || q.isBlank() ? null : q.trim().toLowerCase(Locale.ROOT);
+        String speciesFilter = species == null || species.isBlank() ? null : species.trim();
+        String breedFilter = breed == null || breed.isBlank() ? null : breed.trim().toLowerCase(Locale.ROOT);
+        String genderFilter = gender == null || gender.isBlank() ? null : gender.trim();
+        String statusFilter = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
 
-        // By default the list only shows live (ACTIVE) animals; Sold/Dead are
-        // separated out and only returned when explicitly requested.
-        String statusFilter = status == null ? "" : status.trim().toUpperCase();
-        if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter) || "ARCHIVED".equals(statusFilter)) {
-            query.addCriteria(Criteria.where("status").is(statusFilter));
-        } else if (!"ALL".equals(statusFilter)) {
-            query.addCriteria(new Criteria().orOperator(
-                    Criteria.where("status").is("ACTIVE"),
-                    Criteria.where("status").exists(false),
-                    Criteria.where("status").is(null),
-                    Criteria.where("status").is("")));
-        }
-
-        List<Livestock> all = mongoTemplate.find(query, Livestock.class);
+        List<Livestock> all = livestockRepository.findAll().stream()
+                .filter(animal -> search == null
+                        || containsIgnoreCase(animal.getSpecies(), search)
+                        || containsIgnoreCase(animal.getBreed(), search)
+                        || containsIgnoreCase(animal.getIdTag(), search)
+                        || containsIgnoreCase(animal.getRfidTag(), search)
+                        || containsIgnoreCase(animal.getColorMarkings(), search))
+                .filter(animal -> speciesFilter == null || speciesFilter.equals(animal.getSpecies()))
+                .filter(animal -> breedFilter == null || containsIgnoreCase(animal.getBreed(), breedFilter))
+                .filter(animal -> genderFilter == null || genderFilter.equals(animal.getGender()))
+                .filter(animal -> !"healthy".equalsIgnoreCase(filter)
+                        || "Healthy".equalsIgnoreCase(animal.getHealthStatus()))
+                .filter(animal -> !"sick".equalsIgnoreCase(filter)
+                        || !"Healthy".equalsIgnoreCase(animal.getHealthStatus()))
+                .filter(animal -> {
+                    if ("SOLD".equals(statusFilter) || "DEAD".equals(statusFilter)
+                            || "ARCHIVED".equals(statusFilter)) {
+                        return statusFilter.equalsIgnoreCase(statusOrDefault(animal));
+                    }
+                    return "ALL".equals(statusFilter) || isActive(animal);
+                })
+                .collect(Collectors.toList());
         Comparator<Livestock> comparator = comparatorFor(sort);
         if (comparator != null) {
             all.sort(comparator);
@@ -189,9 +175,8 @@ public class LivestockController {
     @GetMapping("/marketplace")
     public List<Map<String, Object>> marketplace(HttpSession session) {
         String email = auth.requireEmail(session);
-        Query query = new Query();
-        query.addCriteria(Criteria.where("for_sale").ne(Boolean.FALSE));
-        return mongoTemplate.find(query, Livestock.class).stream()
+        return livestockRepository.findAll().stream()
+                .filter(animal -> !Boolean.FALSE.equals(animal.getForSale()))
                 .filter(this::isActive)
                 .map(animal -> {
                     Map<String, Object> json = toMarketplaceJson(animal);
@@ -316,7 +301,7 @@ public class LivestockController {
         // An admin must assign the animal to a seller (a USER account); everyone
         // else owns the records they create.
         String creatorEmail = email;
-        String creatorName = UserDisplayNameSupport.resolve(mongoTemplate, email);
+        String creatorName = UserDisplayNameSupport.resolve(userRepository, email);
         if ("ADMIN".equalsIgnoreCase(auth.currentUserRole(session))) {
             User seller = requireSeller(animal.getOwnerEmail());
             creatorEmail = seller.getEmail();
@@ -407,7 +392,7 @@ public class LivestockController {
                     ? seller.getName() : seller.getEmail());
         }
 
-        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(userRepository, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         saveHandlingDuplicateIdTag(existing);
@@ -437,7 +422,7 @@ public class LivestockController {
         }
 
         existing.setStatus(normalized);
-        existing.setUpdatedBy(UserDisplayNameSupport.resolve(mongoTemplate, email));
+        existing.setUpdatedBy(UserDisplayNameSupport.resolve(userRepository, email));
         existing.setUpdatedByEmail(email);
         existing.setUpdatedAt(new Date());
         livestockRepository.save(existing);
@@ -459,9 +444,7 @@ public class LivestockController {
             if (existing.getPhotoUrls() != null) {
                 for (String photoUrl : existing.getPhotoUrls()) {
                     String photoId = photoUrl == null ? "" : photoUrl.substring(photoUrl.lastIndexOf('/') + 1);
-                    if (ObjectId.isValid(photoId)) {
-                        gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
-                    }
+                    if (!photoId.isBlank()) photoStorage.delete(photoId);
                 }
             }
         } catch (Exception e) {
@@ -477,9 +460,9 @@ public class LivestockController {
     private void saveHandlingDuplicateIdTag(Livestock animal) {
         try {
             livestockRepository.save(animal);
-        } catch (org.springframework.dao.DuplicateKeyException e) {
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
             String detail = e.getMessage() == null ? "" : e.getMessage();
-            if (detail.contains("rfid_tag_normalized_unique_idx")) {
+            if (detail.contains("livestock_rfid_tag_normalized_uq") || detail.contains("rfid_tag_normalized")) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "An animal with RFID tag '" + (animal.getRfidTag() == null ? "" : animal.getRfidTag().trim())
                                 + "' already exists. RFID tags must be unique.");
@@ -497,7 +480,7 @@ public class LivestockController {
         String createdBy = animal.getCreatedBy();
         if (createdBy == null) return false;
         return createdBy.equalsIgnoreCase(email)
-                || createdBy.equalsIgnoreCase(UserDisplayNameSupport.resolve(mongoTemplate, email));
+                || createdBy.equalsIgnoreCase(UserDisplayNameSupport.resolve(userRepository, email));
     }
 
     private Map<String, Object> ownershipEvent(String from, String to, Date changedAt,

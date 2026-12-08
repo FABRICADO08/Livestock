@@ -1,7 +1,5 @@
 package com.livestock;
 
-import com.mongodb.client.gridfs.model.GridFSFile;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -9,12 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import org.bson.types.ObjectId;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.gridfs.GridFsResource;
-import org.springframework.data.mongodb.gridfs.GridFsTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,7 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Animal photo uploads stored in MongoDB GridFS. Photos belong to a livestock
+ * Animal photo uploads stored through the configured photo-storage adapter. Photos belong to a livestock
  * record: only the record owner (or an admin) can add or remove them. Photos
  * are visible to authenticated farm users; buyers can view photos only for active marketplace listings.
  */
@@ -45,14 +38,14 @@ public class PhotoController {
             "image/webp", MediaType.valueOf("image/webp"),
             "image/gif", MediaType.IMAGE_GIF);
 
-    private final GridFsTemplate gridFsTemplate;
+    private final AnimalPhotoStorage photoStorage;
     private final LivestockRepository livestockRepository;
     private final AuthSupport auth;
 
-    public PhotoController(GridFsTemplate gridFsTemplate,
+    public PhotoController(AnimalPhotoStorage photoStorage,
                            LivestockRepository livestockRepository,
                            AuthSupport auth) {
-        this.gridFsTemplate = gridFsTemplate;
+        this.photoStorage = photoStorage;
         this.livestockRepository = livestockRepository;
         this.auth = auth;
     }
@@ -84,12 +77,9 @@ public class PhotoController {
                     "An animal can have at most " + MAX_PHOTOS_PER_ANIMAL + " photos - remove one first");
         }
 
-        Object photoId;
-        try (ByteArrayInputStream data = new ByteArrayInputStream(imageBytes)) {
-            // Never trust a user-supplied filename or MIME type when storing uploads.
-            photoId = gridFsTemplate.store(data, "livestock-photo", contentType);
-        }
-        photos.add("/api/livestock/photos/" + photoId.toString());
+        // Never trust a user-supplied filename or MIME type when storing uploads.
+        String photoId = photoStorage.store(animal.getId(), imageBytes, contentType, email);
+        photos.add("/api/livestock/photos/" + photoId);
         animal.setPhotoUrls(photos);
         livestockRepository.save(animal);
 
@@ -102,13 +92,8 @@ public class PhotoController {
     public ResponseEntity<byte[]> download(@PathVariable("photoId") String photoId, HttpSession session)
             throws IOException {
         auth.requireEmail(session);
-        if (!ObjectId.isValid(photoId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
-        }
-        GridFSFile file = gridFsTemplate.findOne(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
-        if (file == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
-        }
+        AnimalPhotoStorage.StoredAnimalPhoto photo = photoStorage.findById(photoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
         Livestock animal = livestockRepository.findAll().stream()
                 .filter(candidate -> candidate.getPhotoUrls() != null
                         && candidate.getPhotoUrls().stream().anyMatch(url -> url != null && url.endsWith("/" + photoId)))
@@ -120,17 +105,14 @@ public class PhotoController {
         if ("BUYER".equalsIgnoreCase(role) && !publicListing) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Buyers can access photos for active marketplace listings only");
         }
-        GridFsResource resource = gridFsTemplate.getResource(file);
-        String contentType = file.getMetadata() != null && file.getMetadata().containsKey("_contentType")
-                ? String.valueOf(file.getMetadata().get("_contentType")) : "image/jpeg";
-        MediaType mediaType = ALLOWED_TYPES.getOrDefault(contentType.toLowerCase(Locale.ROOT),
+        MediaType mediaType = ALLOWED_TYPES.getOrDefault(photo.contentType().toLowerCase(Locale.ROOT),
                 MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok()
                 .contentType(mediaType)
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Disposition", "inline")
-                .contentLength(resource.contentLength())
-                .body(resource.getInputStream().readAllBytes());
+                .contentLength(photo.imageBytes().length)
+                .body(photo.imageBytes());
     }
 
     @DeleteMapping("/{id}/photos/{photoId}")
@@ -148,9 +130,7 @@ public class PhotoController {
         }
         animal.setPhotoUrls(photos);
         livestockRepository.save(animal);
-        if (ObjectId.isValid(photoId)) {
-            gridFsTemplate.delete(new Query(Criteria.where("_id").is(new ObjectId(photoId))));
-        }
+        photoStorage.delete(photoId);
         return Map.of("status", "success", "photo_urls", photos, "message", "Photo removed");
     }
 

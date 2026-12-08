@@ -1,11 +1,14 @@
 package com.livestock;
 
 import java.util.List;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface NotificationRepository extends MongoRepository<Notification, String> {
+public interface NotificationRepository extends JpaRepository<Notification, String> {
 
     List<Notification> findByRecipientEmailIgnoreCaseOrderByCreatedAtDesc(String recipientEmail);
 
     long countByRecipientEmailIgnoreCaseAndReadFalse(String recipientEmail);
+
+    boolean existsByRecipientEmailIgnoreCaseAndTypeAndReadFalseAndLink(
+            String recipientEmail, String type, String link);
 }

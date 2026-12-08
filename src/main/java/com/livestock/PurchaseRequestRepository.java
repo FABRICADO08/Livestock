@@ -1,9 +1,9 @@
 package com.livestock;
 
 import java.util.List;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface PurchaseRequestRepository extends MongoRepository<PurchaseRequest, String> {
+public interface PurchaseRequestRepository extends JpaRepository<PurchaseRequest, String> {
 
     List<PurchaseRequest> findByStatus(String status);
 

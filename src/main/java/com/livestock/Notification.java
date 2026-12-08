@@ -1,19 +1,23 @@
 package com.livestock;
 
+import jakarta.persistence.Column;
+import com.livestock.persistence.converter.UtcDateTimeConverter;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import java.util.UUID;
 import java.util.Date;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
 
 /**
  * An in-app notification for a user (purchase request events, vaccination
  * reminders). Rendered in the dashboard notification bell so users stay
  * informed even when email delivery is unavailable.
  */
-@Document(collection = "notifications")
-@CompoundIndex(name = "recipient_read_idx", def = "{'recipient_email': 1, 'read_flag': 1}")
+@Entity
+@Table(name = "notifications")
 public class Notification {
 
     public static final String TYPE_PURCHASE_CREATED = "PURCHASE_CREATED";
@@ -25,25 +29,30 @@ public class Notification {
     public static final String TYPE_BREEDING_DUE = "BREEDING_DUE";
 
     @Id
+    @Column(name = "id", length = 64)
     private String id;
 
-    @Indexed
-    @Field("recipient_email")
+    @Column(name = "recipient_email", nullable = false, length = 320)
     private String recipientEmail;
 
+    @Column(name = "type", length = 80)
     private String type;
 
+    @Column(name = "title", length = 500)
     private String title;
 
+    @Column(name = "message", columnDefinition = "text")
     private String message;
 
-    @Field("link")
+    @Column(name = "link", columnDefinition = "text")
     private String link;
 
-    @Field("read_flag")
+    @Column(name = "read_flag", nullable = false)
     private boolean read = false;
 
-    @Field("created_at")
+    @Convert(converter = UtcDateTimeConverter.class)
+
+    @Column(name = "created_at")
     private Date createdAt = new Date();
 
     public String getId() {
@@ -108,5 +117,11 @@ public class Notification {
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+    @PrePersist
+    void assignIdWhenMissing() {
+        if (id == null || id.isBlank()) {
+            id = UUID.randomUUID().toString();
+        }
     }
 }
