@@ -125,8 +125,13 @@ public class MedicationInventoryController {
                 || product.getLowStockThreshold().stripTrailingZeros().scale() > 3) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock quantities support at most three decimal places");
         }
-        if (product.getExpiryDate() != null && !product.getExpiryDate().isBlank()) {
-            try { LocalDate.parse(product.getExpiryDate().trim()); }
+        product.setProductName(product.getProductName().trim());
+        product.setUnit(product.getUnit().trim());
+        product.setBatchNumber(blankToNull(product.getBatchNumber()));
+        product.setSupplier(blankToNull(product.getSupplier()));
+        product.setExpiryDate(blankToNull(product.getExpiryDate()));
+        if (product.getExpiryDate() != null) {
+            try { product.setExpiryDate(LocalDate.parse(product.getExpiryDate()).toString()); }
             catch (DateTimeParseException e) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expiry date must use YYYY-MM-DD");
             }
