@@ -46,8 +46,8 @@ Animal photos uploaded after cutover are stored in PostgreSQL `bytea`. JSONB is 
 7. Repeat those workflows from Android and confirm both clients see the same records.
 8. Confirm a web-created record is visible in Android and an Android-created record is visible in web.
 
-## Legacy importer (not used for this deployment)
+## Data scope
 
-The Python importer under `tools/migration/` is retained for reference only. It is not required to deploy or initialize the new database. Do not configure MongoDB migration credentials or run the importer unless a separate, explicit data-migration decision is made in the future.
+The new Neon database starts empty. Historical MongoDB records and GridFS photos are not imported. The legacy importer and its workflow have been removed. Schema initialization remains managed by the checked-in Flyway migrations.
 
-No MongoDB source or Neon database was contacted by the repository changes themselves, and no historical data was modified.
+No MongoDB source or Neon database is contacted by repository changes themselves.

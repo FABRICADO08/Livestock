@@ -1,6 +1,6 @@
-# Historical MongoDB persistence inventory and conversion status
+# Historical MongoDB persistence inventory
 
-This file records the original MongoDB persistence footprint and its PostgreSQL replacement. It is retained as migration evidence and is not a description of the current application runtime on the Neon migration branch.
+This document records the original MongoDB persistence footprint and its PostgreSQL replacement. It is retained as historical architecture evidence only; MongoDB is not part of the current application runtime and no MongoDB-to-Neon data import is planned.
 
 ## Original collection mapping
 
@@ -24,13 +24,9 @@ This file records the original MongoDB persistence footprint and its PostgreSQL 
 - User display-name resolution uses case-insensitive JPA lookup.
 - Livestock, purchase, weight, health, and breeding queries use JPA repositories.
 - Photo API upload/download/delete uses `AnimalPhotoStorage` and PostgreSQL `bytea`.
-- Mongo `IndexInitializer`, MongoGridFsAnimalPhotoStorage, Mongo annotations, Spring Data MongoDB dependency, and Mongo configuration were removed from application runtime.
+- Mongo-specific persistence adapters, annotations, Spring Data MongoDB dependency, and runtime configuration were removed.
 - Flyway owns schema and index creation; Hibernate validates the schema.
 
-## Mongo-only migration tooling
+## Current database decision
 
-The isolated Python utility under `tools/migration/` still uses PyMongo, BSON ObjectId and GridFS because it must read the legacy source database. These are migration-tool dependencies only; they are not part of the Spring Boot application runtime.
-
-## Safety status
-
-The migration importer has not been run against the user's actual source and Neon databases. No source or target data has been modified. Production/default branch cutover remains blocked until a verified source backup, dry-run report, import, reconciliation, Neon smoke test, and rollback exercise are complete.
+The application uses a new, empty Neon PostgreSQL database. Historical MongoDB records and GridFS photos will not be imported. The legacy importer and its workflow have been removed to avoid retaining unused MongoDB dependencies and credentials. No source or target database was contacted or modified by this repository cleanup.

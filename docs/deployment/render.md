@@ -50,6 +50,6 @@ Set the Render **Health Check Path** to `/actuator/health`. Verify a database-ba
 - Google token validation timeouts mean the server could not reach Google's token validation endpoint. Retry after checking outbound HTTPS connectivity; do not weaken token validation.
 - A missing `favicon.ico` is a static asset warning and does not explain database or authentication failures.
 
-## Legacy MongoDB tooling
+## Database scope
 
-MongoDB is not an application runtime dependency and is not part of the fresh-database deployment. The isolated importer under `tools/migration/` is retained only as optional archival tooling; do not run it for this deployment.
+This deployment starts with a fresh Neon PostgreSQL database. Historical MongoDB records and GridFS photos are not imported; the legacy importer and its workflow have been removed.
