@@ -74,6 +74,7 @@ private fun LivestockApp() {
     var healthAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var weightAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var breedingAnimal by remember { mutableStateOf<LivestockItem?>(null) }
+    var financialAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var photoAnimal by remember { mutableStateOf<LivestockItem?>(null) }
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
@@ -350,6 +351,9 @@ private fun LivestockApp() {
                                                             Button(onClick = { breedingAnimal = animal }) { Text("Breeding history") }
                                                         }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
+                                                        if (user?.role != "BUYER") {
+                                                            Button(onClick = { financialAnimal = animal }) { Text("Financials") }
+                                                        }
                                                         Button(onClick = {
                                                             scope.launch {
                                                                 runCatching { ApiClient.api.deleteLivestock(animal.id) }
@@ -618,6 +622,13 @@ private fun LivestockApp() {
                     }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
+            onError = { error = it }
+        )
+    }
+    financialAnimal?.let { selected ->
+        AnimalFinancialDialog(
+            animal = selected,
+            onDismiss = { financialAnimal = null },
             onError = { error = it }
         )
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.livestock.mobile.data.ApiClient
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 
@@ -53,6 +55,9 @@ fun FinanceScreen(isAdmin: Boolean) {
     var error by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
+    var allocationTransaction by remember { mutableStateOf<Map<String, Any?>?>(null) }
+    var allocationRows by remember { mutableStateOf(listOf(AllocationDraft())) }
+    var allocationError by remember { mutableStateOf<String?>(null) }
 
     var formType by remember { mutableStateOf("EXPENSE") }
     var transactionDate by remember { mutableStateOf(LocalDate.now().toString()) }
@@ -238,6 +243,23 @@ fun FinanceScreen(isAdmin: Boolean) {
                     Text("Supplier/customer: ${transaction["supplier"] ?: "—"} · Animal: ${transaction["livestock_id"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
                     if (isAdmin) Text("Farm: ${transaction["owner_email"] ?: "—"}", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (transaction["livestock_id"] == null) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    val id = transaction["id"]?.toString() ?: return@launch
+                                    runCatching { ApiClient.api.getTransactionAllocations(id) }
+                                        .onSuccess { response ->
+                                            val existing = asFinanceList(response["allocations"])
+                                            allocationRows = existing.map { row ->
+                                                AllocationDraft(row["livestock_id"]?.toString().orEmpty(), row["amount"]?.toString().orEmpty())
+                                            }.ifEmpty { listOf(AllocationDraft()) }
+                                            allocationError = null
+                                            allocationTransaction = transaction
+                                        }
+                                        .onFailure { error = it.message ?: "Could not load allocations" }
+                                }
+                            }) { Text("Allocate") }
+                        }
                         TextButton(onClick = {
                             editingId = transaction["id"]?.toString()
                             formType = transaction["type"]?.toString() ?: "EXPENSE"
@@ -257,6 +279,71 @@ fun FinanceScreen(isAdmin: Boolean) {
             }
         }
         Spacer(Modifier.height(20.dp))
+    }
+
+    if (allocationTransaction != null) {
+        val tx = allocationTransaction!!
+        val txAmount = tx["amount"]?.toString()?.toBigDecimalOrNull() ?: BigDecimal.ZERO
+        val allocatedTotal = allocationRows.mapNotNull { it.amount.toBigDecimalOrNull() }
+            .fold(BigDecimal.ZERO) { total, value -> total.add(value) }
+        AlertDialog(
+            onDismissRequest = { allocationTransaction = null },
+            title = { Text("Allocate transaction to animals") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Transaction: ${tx["currency"]} ${financeMoney(tx["amount"])}")
+                    allocationRows.forEachIndexed { index, row ->
+                        Text("Animal allocation ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                        OutlinedTextField(
+                            row.animalId,
+                            { value -> allocationRows = allocationRows.toMutableList().also { it[index] = row.copy(animalId = value) } },
+                            label = { Text("Animal ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                        )
+                        OutlinedTextField(
+                            row.amount,
+                            { value -> allocationRows = allocationRows.toMutableList().also { it[index] = row.copy(amount = value) } },
+                            label = { Text("Allocated amount") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                        )
+                        TextButton(onClick = { allocationRows = allocationRows.filterIndexed { rowIndex, _ -> rowIndex != index } }) {
+                            Text("Remove allocation")
+                        }
+                    }
+                    TextButton(onClick = { allocationRows = allocationRows + AllocationDraft() }) { Text("Add another animal") }
+                    Text("Allocated: ${tx["currency"]} ${financeMoney(allocatedTotal)}")
+                    Text("Unallocated: ${tx["currency"]} ${financeMoney(txAmount.subtract(allocatedTotal))}")
+                    allocationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = tx["id"]?.toString()
+                    val entries = allocationRows.filter { it.animalId.isNotBlank() && it.amount.isNotBlank() }
+                    val values = entries.mapNotNull { it.amount.toBigDecimalOrNull() }
+                    val duplicate = entries.map { it.animalId.trim() }.distinct().size != entries.size
+                    when {
+                        id == null -> allocationError = "Transaction ID is missing"
+                        entries.size != values.size -> allocationError = "Enter a valid amount for each animal"
+                        entries.any { it.animalId.isBlank() } -> allocationError = "Each allocation needs an animal ID"
+                        duplicate -> allocationError = "An animal can only be allocated once"
+                        values.any { it.signum() <= 0 } -> allocationError = "Allocations must be greater than zero"
+                        values.any { runCatching { it.setScale(2, RoundingMode.UNNECESSARY) }.isFailure } ->
+                            allocationError = "Allocations support at most two decimal places"
+                        values.fold(BigDecimal.ZERO) { total, value -> total.add(value) } > txAmount ->
+                            allocationError = "Allocated total cannot exceed the transaction amount"
+                        else -> scope.launch {
+                            val payload = mapOf("allocations" to entries.map { row ->
+                                mapOf("livestock_id" to row.animalId.trim(), "amount" to row.amount.toBigDecimal())
+                            })
+                            runCatching { ApiClient.api.replaceTransactionAllocations(id, payload) }
+                                .onSuccess { allocationTransaction = null; load() }
+                                .onFailure { allocationError = it.message ?: "Could not save allocations" }
+                        }
+                    }
+                }) { Text("Save allocations") }
+            },
+            dismissButton = { TextButton(onClick = { allocationTransaction = null }) { Text("Cancel") } }
+        )
     }
 
     if (deleteId != null) {
@@ -289,3 +376,5 @@ private fun asFinanceList(value: Any?): List<Map<String, Any?>> =
 private fun financeMoney(value: Any?): String =
     runCatching { java.math.BigDecimal(value?.toString() ?: "0").setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() }
         .getOrDefault("0.00")
+
+private data class AllocationDraft(val animalId: String = "", val amount: String = "")

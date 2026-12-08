@@ -29,6 +29,7 @@ class FarmTransactionControllerTests {
     @MockitoBean FarmTransactionRepository transactions;
     @MockitoBean LivestockRepository livestock;
     @MockitoBean UserRepository users;
+    @MockitoBean FarmTransactionAllocationRepository allocations;
     @MockitoBean AuthSupport auth;
 
     private MockHttpSession session(String email, String role) {
@@ -181,6 +182,40 @@ class FarmTransactionControllerTests {
                         .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
                                 + "\"amount\":10,\"category\":\"Feed\","
                                 + "\"farm_owner\":\"farm-b@example.com\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void transactionEditsCannotDoubleCountOrInvalidateExistingAllocations() throws Exception {
+        MockHttpSession session = session("farm@example.com", "USER");
+        FarmTransaction own = transaction("tx-allocated", "farm@example.com", "EXPENSE",
+                "2026-12-01", "100.00", "ZAR", "Feed");
+        FarmTransactionAllocation allocation = new FarmTransactionAllocation();
+        allocation.setId("allocation-1");
+        allocation.setTransactionId("tx-allocated");
+        allocation.setLivestockId("animal-1");
+        allocation.setOwnerEmail("farm@example.com");
+        allocation.setAllocatedAmount(new BigDecimal("60.00"));
+        when(transactions.findById("tx-allocated")).thenReturn(Optional.of(own));
+        when(allocations.findByTransactionIdOrderByCreatedAtAsc("tx-allocated")).thenReturn(List.of(allocation));
+
+        mvc.perform(put("/api/finance/transactions/tx-allocated").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
+                                + "\"amount\":50,\"category\":\"Feed\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/finance/transactions/tx-allocated").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
+                                + "\"amount\":100,\"category\":\"Feed\",\"livestock_id\":\"animal-1\"}"))
+                .andExpect(status().isConflict());
+
+        mvc.perform(put("/api/finance/transactions/tx-allocated").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"EXPENSE\",\"transaction_date\":\"2026-12-01\","
+                                + "\"amount\":100,\"category\":\"Feed\","
+                                + "\"farm_owner\":\"other@example.com\"}"))
                 .andExpect(status().isForbidden());
     }
 

@@ -22,13 +22,16 @@ public class FarmTransactionController {
     private final FarmTransactionRepository transactions;
     private final LivestockRepository livestock;
     private final UserRepository users;
+    private final FarmTransactionAllocationRepository allocations;
     private final AuthSupport auth;
 
     public FarmTransactionController(FarmTransactionRepository transactions,
-            LivestockRepository livestock, UserRepository users, AuthSupport auth) {
+            LivestockRepository livestock, UserRepository users,
+            FarmTransactionAllocationRepository allocations, AuthSupport auth) {
         this.transactions = transactions;
         this.livestock = livestock;
         this.users = users;
+        this.allocations = allocations;
         this.auth = auth;
     }
 
@@ -109,7 +112,24 @@ public class FarmTransactionController {
         String role = requireStaff(session);
         FarmTransaction existing = ownedTransaction(id, email, role);
         validate(input);
+        List<FarmTransactionAllocation> existingAllocations = allocations.findByTransactionIdOrderByCreatedAtAsc(id);
+        if (!existingAllocations.isEmpty()) {
+            if (blankToNull(input.livestock_id()) != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Remove group allocations before assigning the transaction directly to one animal");
+            }
+            BigDecimal allocatedTotal = existingAllocations.stream()
+                    .map(FarmTransactionAllocation::getAllocatedAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (allocatedTotal.compareTo(input.amount()) > 0) {
+                throw badRequest("Transaction amount cannot be lower than its existing animal allocations");
+            }
+        }
         String owner = resolveFarmOwner(input.farm_owner(), email, role, existing.getOwnerEmail());
+        if (!existingAllocations.isEmpty() && !existing.getOwnerEmail().equalsIgnoreCase(owner)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A transaction with animal allocations cannot be moved to another farm");
+        }
         validateAnimalOwner(input.livestock_id(), owner);
         applyInput(existing, input);
         existing.setOwnerEmail(owner);
