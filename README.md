@@ -28,6 +28,7 @@ A responsive web application for managing livestock records with Neon PostgreSQL
 - CRUD dashboard with search/filter/statistics
 - Herd analytics dashboard with species/status/sex counts, recent activity, upcoming/overdue health tasks, confirmed pregnancies, expected births, and weight trends from recorded measurements; date-range and administrator farm-owner filters
 - Farm finance workspace for dated income/expense transactions, categories, supplier/payment details, optional animal references, and decimal-safe totals grouped by currency
+- Animal profitability with direct or partially allocated transaction costs/income, estimated valuation history, actual realized net results, and separate actual-versus-estimated financial reports
 
 ## Technology Stack
 
