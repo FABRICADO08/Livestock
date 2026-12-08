@@ -58,7 +58,7 @@ public class HealthRecordAudit {
     private String milkReleaseDate;
 
     @PrePersist
-    void assignId() { if (id == null || id.isBlank()) id = UUID.randomUUID().toString(); }
+    void assignIdWhenMissing() { if (id == null || id.isBlank()) id = UUID.randomUUID().toString(); }
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     public String getRecordId() { return recordId; }
