@@ -1,5 +1,5 @@
 -- PostgreSQL baseline schema for the Livestock application.
--- IDs remain strings to preserve existing Mongo ObjectId values during import.
+-- IDs are strings; new application records use UUID string identifiers.
 -- Fresh installs start with an empty Neon PostgreSQL database; Flyway creates the schema at startup.
 
 CREATE TABLE users (
