@@ -229,6 +229,7 @@ const VIEW_TITLES = {
     sales: ['Sales', 'Livestock currently listed for sale'],
     requests: ['Purchase Requests', 'Approve or decline buyer purchase requests'],
     health: ['Health Records', 'Health and vaccination status of your herd'],
+    medications: ['Medication Stock', 'Track veterinary product batches, expiry and available stock'],
     reports: ['Reports', 'Reports and analytics'],
     settings: ['Settings', 'Application settings'],
     purchases: ['My Purchases', 'Your purchase requests and their approval status']
@@ -264,6 +265,7 @@ function switchView(view) {
     if (view === 'sales') loadLivestock().then(renderSales);
     if (view === 'requests') loadPurchaseRequests();
     if (view === 'health') loadLivestock().then(renderHealth);
+    if (view === 'medications') loadMedicationStock();
     if (view === 'reports') loadLivestock().then(renderReports);
     if (view === 'settings') renderSettings();
     if (view === 'purchases') renderPurchases();

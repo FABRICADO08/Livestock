@@ -136,10 +136,18 @@ Set these environment variables in the Render dashboard:
 - `DELETE /api/livestock/{id}/photos/{photoId}` – remove a photo (owner or ADMIN)
 - `GET /api/livestock/vaccinations-due` – vaccination records due within 30 days or overdue for the signed-in user's animals (all animals for ADMIN); also creates in-app reminder notifications
 - `GET /api/livestock/{id}/health-records` – list private health records for an animal (owner or ADMIN)
-- `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Deworming/Treatment/Diagnosis/Vet Visit/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date` (owner or ADMIN)
+- `POST /api/livestock/{id}/health-records` – add a health record: `type` (Vaccination/Deworming/Treatment/Diagnosis/Vet Visit/Checkup), `record_date`, optional `vet`, `notes`, `next_due_date`, `medication_id`, `quantity_used`, `meat_withdrawal_days`, and `milk_withdrawal_days` (owner or ADMIN)
 - `PUT /api/livestock/{id}/health-records/{recordId}` – edit a health record and write before/after audit snapshots (owner or ADMIN)
 - `GET /api/livestock/{id}/health-records/{recordId}/history` – read the immutable audit history (owner or ADMIN)
 - `DELETE /api/livestock/{id}/health-records/{recordId}` – delete a health record and retain its audit history (owner or ADMIN)
+- `GET /api/medications` – list medication batches owned by the signed-in farm user (admins can view all).
+- `POST /api/medications` – add a batch with `product_name`, `batch_number`, `quantity`, `unit`, `expiry_date`, optional `supplier`, and `low_stock_threshold`.
+- `PUT /api/medications/{id}` – update a medication batch and its low-stock threshold.
+- `DELETE /api/medications/{id}` – delete an unused batch; batches referenced by treatment history cannot be deleted.
+- Treatment and deworming records can consume a quantity from a selected batch. The API calculates meat/milk release dates from the treatment date and supplied withdrawal-day values. Active meat withdrawal blocks purchase requests and sale approval; animal health history displays meat/milk warnings.
+- Expired products cannot be used for new treatment entries. Expiring-soon, expired, and low-stock states are exposed in the inventory API and web/mobile inventory screens.
+- **Veterinary guidance:** treatment choices and withdrawal periods must follow the veterinarian's instructions and the exact product label. The app calculates and displays dates; it does not recommend medication or dosage.
+
 - `GET /api/notifications/` – the signed-in user's in-app notifications (newest first, max 50)
 - `GET /api/notifications/unread-count` – unread notification count for the navbar badge
 - `PUT /api/notifications/{id}/read` – mark one of your notifications as read
@@ -169,7 +177,7 @@ gradle -p android :app:assembleDebug
 
 For local development, place the Google web client ID in your user-level Gradle properties or pass it as `-PGOOGLE_WEB_CLIENT_ID=...`; do not commit it. The Android CI workflow builds the APK on changes under `android/`.
 
-The Android client authenticates with Google Credential Manager and uses the existing API session cookie. The session cookie is encrypted at rest with an Android Keystore AES-GCM key, restored and validated with the server when the app starts, and removed locally on sign-out or when the server rejects the session. The Android app does not store the Google ID token for session restoration. It supports herd overview with vaccination reminders, livestock create/edit/delete, animal photos, health records, marketplace search by species/breed/tag/location, gender filters and price/age sorting, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
+The Android client authenticates with Google Credential Manager and uses the existing API session cookie. The session cookie is encrypted at rest with an Android Keystore AES-GCM key, restored and validated with the server when the app starts, and removed locally on sign-out or when the server rejects the session. The Android app does not store the Google ID token for session restoration. It supports herd overview with health-task reminders, livestock create/edit/delete, animal photos, health records, medication inventory, marketplace search by species/breed/tag/location, gender filters and price/age sorting, marketplace purchase requests, buyer purchase tracking, notifications, and (for administrators) account role management. It connects to `https://livestock-m7q4.onrender.com/` by default; override `API_BASE_URL` for another environment. XLSX reporting and some of the web dashboard's advanced filtering and analytics are not yet available in the Android client.
 
 ### Production security configuration
 

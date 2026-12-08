@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Per-animal health records (vaccinations, treatments, checkups). Records
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
  * reminders on the dashboard and in-app notifications.
  */
 @RestController
+@Transactional
 @RequestMapping("/api/livestock/{livestockId}/health-records")
 public class HealthRecordController {
 
@@ -36,17 +38,20 @@ public class HealthRecordController {
     private final HealthRecordRepository healthRecordRepository;
     private final HealthRecordAuditRepository auditRepository;
     private final LivestockRepository livestockRepository;
+    private final MedicationStockRepository medicationStockRepository;
     private final AuthSupport auth;
     private final NotificationSupport notifications;
 
     public HealthRecordController(HealthRecordRepository healthRecordRepository,
                                   HealthRecordAuditRepository auditRepository,
                                   LivestockRepository livestockRepository,
+                                  MedicationStockRepository medicationStockRepository,
                                   AuthSupport auth,
                                   NotificationSupport notifications) {
         this.healthRecordRepository = healthRecordRepository;
         this.auditRepository = auditRepository;
         this.livestockRepository = livestockRepository;
+        this.medicationStockRepository = medicationStockRepository;
         this.auth = auth;
         this.notifications = notifications;
     }
@@ -77,6 +82,7 @@ public class HealthRecordController {
         record.setLivestockId(animal.getId());
         record.setCreatedByEmail(email);
         record.setCreatedAt(new Date());
+        applyMedicationStock(record, email, session);
         healthRecordRepository.save(record);
         audit(record, "CREATED", email);
 
@@ -109,6 +115,7 @@ public class HealthRecordController {
         }
         boolean wasVaccination = isVaccination(record.getType());
         audit(record, "DELETED", email);
+        restoreMedicationStock(record, email, session);
         healthRecordRepository.delete(record);
         if (wasVaccination) {
             refreshVaccinationStatus(animal);
@@ -128,13 +135,25 @@ public class HealthRecordController {
                 .filter(record -> livestockId.equals(record.getLivestockId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Health record not found"));
         validate(input);
+        validateMedicationStockInput(input, existing, email, session);
         boolean vaccinationChanged = isVaccination(existing.getType()) || isVaccination(input.getType());
         audit(existing, "UPDATED_BEFORE", email);
+        restoreMedicationStock(existing, email, session);
+        applyMedicationStock(input, email, session);
         existing.setType(input.getType());
         existing.setRecordDate(input.getRecordDate());
         existing.setVet(input.getVet());
         existing.setNotes(input.getNotes());
         existing.setNextDueDate(input.getNextDueDate());
+        existing.setMedicationId(input.getMedicationId());
+        existing.setMedicationName(input.getMedicationName());
+        existing.setMedicationBatch(input.getMedicationBatch());
+        existing.setQuantityUsed(input.getQuantityUsed());
+        existing.setQuantityUnit(input.getQuantityUnit());
+        existing.setMeatWithdrawalDays(input.getMeatWithdrawalDays());
+        existing.setMilkWithdrawalDays(input.getMilkWithdrawalDays());
+        existing.setMeatReleaseDate(input.getMeatReleaseDate());
+        existing.setMilkReleaseDate(input.getMilkReleaseDate());
         healthRecordRepository.save(existing);
         audit(existing, "UPDATED_AFTER", email);
         if (vaccinationChanged) {
@@ -166,6 +185,15 @@ public class HealthRecordController {
             json.put("vet", entry.getProvider());
             json.put("notes", entry.getNotes());
             json.put("next_due_date", entry.getNextDueDate());
+            json.put("medication_id", entry.getMedicationId());
+            json.put("medication_name", entry.getMedicationName());
+            json.put("medication_batch", entry.getMedicationBatch());
+            json.put("quantity_used", entry.getQuantityUsed());
+            json.put("quantity_unit", entry.getQuantityUnit());
+            json.put("meat_withdrawal_days", entry.getMeatWithdrawalDays());
+            json.put("milk_withdrawal_days", entry.getMilkWithdrawalDays());
+            json.put("meat_release_date", entry.getMeatReleaseDate());
+            json.put("milk_release_date", entry.getMilkReleaseDate());
             return json;
         }).toList();
     }
@@ -182,6 +210,15 @@ public class HealthRecordController {
         entry.setProvider(record.getVet());
         entry.setNotes(record.getNotes());
         entry.setNextDueDate(record.getNextDueDate());
+        entry.setMedicationId(record.getMedicationId());
+        entry.setMedicationName(record.getMedicationName());
+        entry.setMedicationBatch(record.getMedicationBatch());
+        entry.setQuantityUsed(record.getQuantityUsed());
+        entry.setQuantityUnit(record.getQuantityUnit());
+        entry.setMeatWithdrawalDays(record.getMeatWithdrawalDays());
+        entry.setMilkWithdrawalDays(record.getMilkWithdrawalDays());
+        entry.setMeatReleaseDate(record.getMeatReleaseDate());
+        entry.setMilkReleaseDate(record.getMilkReleaseDate());
         auditRepository.save(entry);
     }
 
@@ -206,6 +243,106 @@ public class HealthRecordController {
                 && !isValidDate(record.getNextDueDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Next due date must be a valid date (YYYY-MM-DD)");
+        }
+        if ((record.getMeatWithdrawalDays() != null && record.getMeatWithdrawalDays() < 0)
+                || (record.getMilkWithdrawalDays() != null && record.getMilkWithdrawalDays() < 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Withdrawal days cannot be negative");
+        }
+    }
+
+    private void validateMedicationStockInput(HealthRecord input, HealthRecord existing,
+                                              String email, HttpSession session) {
+        if (input.getMedicationId() == null || input.getMedicationId().isBlank()) return;
+        if (!HealthRecord.TYPE_TREATMENT.equalsIgnoreCase(input.getType())
+                && !HealthRecord.TYPE_DEWORMING.equalsIgnoreCase(input.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Medication stock can only be used on treatment or deworming records");
+        }
+        double used = input.getQuantityUsed() == null ? 0 : input.getQuantityUsed();
+        if (!Double.isFinite(used) || used <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity used must be greater than zero");
+        }
+        MedicationStock stock = medicationStockRepository.findById(input.getMedicationId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication stock item not found"));
+        requireMedicationOwner(stock, email, session);
+        if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(input.getRecordDate()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
+        }
+        double available = stock.getQuantity();
+        if (existing != null && input.getMedicationId().equals(existing.getMedicationId())
+                && existing.getQuantityUsed() != null) {
+            available += existing.getQuantityUsed();
+        }
+        if (available < used) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Insufficient medication stock. Available: " + available + " " + stock.getUnit());
+        }
+    }
+
+    private void applyMedicationStock(HealthRecord record, String email, HttpSession session) {
+        String medicationId = record.getMedicationId();
+        if (medicationId != null && !medicationId.isBlank()) {
+            if (!HealthRecord.TYPE_TREATMENT.equalsIgnoreCase(record.getType())
+                    && !HealthRecord.TYPE_DEWORMING.equalsIgnoreCase(record.getType())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Medication stock can only be used on treatment or deworming records");
+            }
+            MedicationStock stock = medicationStockRepository.findById(medicationId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Medication stock item not found"));
+            requireMedicationOwner(stock, email, session);
+            double used = record.getQuantityUsed() == null ? 0 : record.getQuantityUsed();
+            if (!Double.isFinite(used) || used <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity used must be greater than zero");
+            }
+            if (stock.getExpiryDate() != null && LocalDate.parse(stock.getExpiryDate()).isBefore(LocalDate.parse(record.getRecordDate()))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Expired medication cannot be used for a treatment");
+            }
+            if (stock.getQuantity() < used) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Insufficient medication stock. Available: " + stock.getQuantity() + " " + stock.getUnit());
+            }
+            stock.setQuantity(stock.getQuantity() - used);
+            stock.setUpdatedAt(new Date());
+            medicationStockRepository.save(stock);
+            record.setMedicationName(stock.getProductName());
+            record.setMedicationBatch(stock.getBatchNumber());
+            record.setQuantityUnit(stock.getUnit());
+        }
+        int meatDays = record.getMeatWithdrawalDays() == null ? 0 : record.getMeatWithdrawalDays();
+        int milkDays = record.getMilkWithdrawalDays() == null ? 0 : record.getMilkWithdrawalDays();
+        record.setMeatWithdrawalDays(meatDays);
+        record.setMilkWithdrawalDays(milkDays);
+        record.setMeatReleaseDate(meatDays > 0
+                ? LocalDate.parse(record.getRecordDate()).plusDays(meatDays).toString() : null);
+        record.setMilkReleaseDate(milkDays > 0
+                ? LocalDate.parse(record.getRecordDate()).plusDays(milkDays).toString() : null);
+    }
+
+    private void restoreMedicationStock(HealthRecord record, String email, HttpSession session) {
+        if (record.getMedicationId() == null || record.getMedicationId().isBlank()
+                || record.getQuantityUsed() == null || record.getQuantityUsed() <= 0) return;
+        MedicationStock stock = medicationStockRepository.findById(record.getMedicationId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Linked medication stock is missing; cannot safely restore inventory"));
+        requireMedicationOwner(stock, email, session);
+        stock.setQuantity(stock.getQuantity() + record.getQuantityUsed());
+        stock.setUpdatedAt(new Date());
+        medicationStockRepository.save(stock);
+    }
+
+    private void requireMedicationOwner(MedicationStock stock, String email, HttpSession session) {
+        if (!"ADMIN".equalsIgnoreCase(auth.currentUserRole(session))
+                && (stock.getOwnerEmail() == null || !stock.getOwnerEmail().equalsIgnoreCase(email))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only use your own medication stock");
+        }
+    }
+
+    public static boolean isWithdrawalActive(String releaseDate) {
+        if (releaseDate == null || releaseDate.isBlank()) return false;
+        try {
+            return !LocalDate.now().isAfter(LocalDate.parse(releaseDate));
+        } catch (DateTimeParseException ex) {
+            return false;
         }
     }
 
@@ -269,6 +406,17 @@ public class HealthRecordController {
         json.put("vet", r.getVet());
         json.put("notes", r.getNotes());
         json.put("next_due_date", r.getNextDueDate());
+        json.put("medication_id", r.getMedicationId());
+        json.put("medication_name", r.getMedicationName());
+        json.put("medication_batch", r.getMedicationBatch());
+        json.put("quantity_used", r.getQuantityUsed());
+        json.put("quantity_unit", r.getQuantityUnit());
+        json.put("meat_withdrawal_days", r.getMeatWithdrawalDays());
+        json.put("milk_withdrawal_days", r.getMilkWithdrawalDays());
+        json.put("meat_release_date", r.getMeatReleaseDate());
+        json.put("milk_release_date", r.getMilkReleaseDate());
+        json.put("meat_withdrawal_active", isWithdrawalActive(r.getMeatReleaseDate()));
+        json.put("milk_withdrawal_active", isWithdrawalActive(r.getMilkReleaseDate()));
         json.put("created_by_email", r.getCreatedByEmail());
         json.put("created_at", r.getCreatedAt());
         return json;

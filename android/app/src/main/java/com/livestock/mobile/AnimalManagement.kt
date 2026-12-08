@@ -36,6 +36,8 @@ import com.livestock.mobile.data.ApiClient
 import com.livestock.mobile.data.BreedingRecordItem
 import com.livestock.mobile.data.SaveBreedingRecordRequest
 import com.livestock.mobile.data.HealthRecordItem
+import com.livestock.mobile.data.MedicationStockItem
+import com.livestock.mobile.data.SaveMedicationStockRequest
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.SaveHealthRecordRequest
 import com.livestock.mobile.data.SaveLivestockRequest
@@ -178,6 +180,12 @@ fun HealthRecordsDialog(
 ) {
     val scope = rememberCoroutineScope()
     var records by remember(animal.id) { mutableStateOf<List<HealthRecordItem>>(emptyList()) }
+    var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
+    var medicationId by remember { mutableStateOf("") }
+    var medicationName by remember { mutableStateOf("") }
+    var quantityUsed by remember { mutableStateOf("") }
+    var meatWithdrawalDays by remember { mutableStateOf("0") }
+    var milkWithdrawalDays by remember { mutableStateOf("0") }
     var type by remember { mutableStateOf("Vaccination") }
     var editingRecordId by remember { mutableStateOf<String?>(null) }
     var recordDate by remember { mutableStateOf("") }
@@ -189,6 +197,7 @@ fun HealthRecordsDialog(
 
     suspend fun refresh() {
         records = ApiClient.api.healthRecords(animal.id)
+        medicationStocks = ApiClient.api.medications()
         loading = false
     }
     LaunchedEffect(animal.id) {
@@ -214,6 +223,9 @@ fun HealthRecordsDialog(
                         Text("Recorded: ${record.record_date ?: "—"}")
                         record.vet?.takeIf { it.isNotBlank() }?.let { Text("Veterinarian: $it") }
                         record.next_due_date?.takeIf { it.isNotBlank() }?.let { Text("Next due: $it") }
+                        record.medication_name?.let { Text("Medication: $it · batch ${record.medication_batch.orEmpty()}") }
+                        if (record.meat_withdrawal_active) Text("Meat withdrawal active until ${record.meat_release_date}", color = MaterialTheme.colorScheme.error)
+                        if (record.milk_withdrawal_active) Text("Milk withdrawal active until ${record.milk_release_date}", color = MaterialTheme.colorScheme.error)
                         record.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
                         Row {
                             TextButton(onClick = {
@@ -230,6 +242,11 @@ fun HealthRecordsDialog(
                                 vet = record.vet.orEmpty()
                                 nextDue = record.next_due_date.orEmpty()
                                 notes = record.notes.orEmpty()
+                                medicationId = record.medication_id.orEmpty()
+                                medicationName = record.medication_name.orEmpty()
+                                quantityUsed = record.quantity_used?.toString().orEmpty()
+                                meatWithdrawalDays = record.meat_withdrawal_days?.toString() ?: "0"
+                                milkWithdrawalDays = record.milk_withdrawal_days?.toString() ?: "0"
                             }) { Text("Edit") }
                             TextButton(onClick = {
                                 scope.launch {
@@ -244,6 +261,20 @@ fun HealthRecordsDialog(
                 Text(if (editingRecordId == null) "Add a health record" else "Edit health record", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(recordDate, { recordDate = it }, label = { Text("Record date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (type.equals("Treatment", true) || type.equals("Deworming", true)) {
+                    Text("Medication (optional)", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(medicationName, { medicationName = it }, label = { Text("Medication name") }, modifier = Modifier.fillMaxWidth())
+                    Text("Medication stock batch (optional)", style = MaterialTheme.typography.titleSmall)
+                    medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
+                        TextButton(onClick = { medicationId = if (medicationId == item.id) "" else item.id }) {
+                            Text("${if (medicationId == item.id) "✓ " else ""}${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}")
+                        }
+                    }
+                    OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(meatWithdrawalDays, { meatWithdrawalDays = it }, label = { Text("Meat withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(milkWithdrawalDays, { milkWithdrawalDays = it }, label = { Text("Milk withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Text("Follow the veterinarian and product label. Do not sell or consume products before the calculated release date.", style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(vet, { vet = it }, label = { Text("Veterinarian") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(nextDue, { nextDue = it }, label = { Text("Next due date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -252,7 +283,9 @@ fun HealthRecordsDialog(
         confirmButton = {
             Button(
                 enabled = recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-                    type.lowercase() in listOf("vaccination", "deworming", "treatment", "diagnosis", "vet visit", "checkup"),
+                    type.lowercase() in listOf("vaccination", "deworming", "treatment", "diagnosis", "vet visit", "checkup") &&
+                    (medicationId.isBlank() || (quantityUsed.toDoubleOrNull()?.let { it > 0 } == true)) &&
+                    (meatWithdrawalDays.toIntOrNull() ?: -1) >= 0 && (milkWithdrawalDays.toIntOrNull() ?: -1) >= 0,
                 onClick = {
                     scope.launch {
                         runCatching {
@@ -261,7 +294,12 @@ fun HealthRecordsDialog(
                                     record_date = recordDate.trim(),
                                     vet = vet.trim().ifBlank { null },
                                     next_due_date = nextDue.trim().ifBlank { null },
-                                    notes = notes.trim().ifBlank { null }
+                                    notes = notes.trim().ifBlank { null },
+                                    medication_id = medicationId.ifBlank { null },
+                                    medication_name = medicationName.trim().ifBlank { null },
+                                    quantity_used = quantityUsed.toDoubleOrNull(),
+                                    meat_withdrawal_days = meatWithdrawalDays.toIntOrNull() ?: 0,
+                                    milk_withdrawal_days = milkWithdrawalDays.toIntOrNull() ?: 0
                                 )
                             if (editingRecordId == null) ApiClient.api.createHealthRecord(animal.id, request)
                             else ApiClient.api.updateHealthRecord(animal.id, editingRecordId!!, request)
@@ -272,6 +310,11 @@ fun HealthRecordsDialog(
                             vet = ""
                             nextDue = ""
                             notes = ""
+                            medicationId = ""
+                            medicationName = ""
+                            quantityUsed = ""
+                            meatWithdrawalDays = "0"
+                            milkWithdrawalDays = "0"
                             runCatching { refresh() }.onFailure { onError(it.message ?: "Could not refresh records") }
                         }.onFailure { onError(it.message ?: "Could not save health record") }
                     }
@@ -478,5 +521,73 @@ fun BreedingRecordsDialog(
             ) { Text(if (saving) "Saving…" else "Save event") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Close") } }
+    )
+}
+
+@Composable
+fun MedicationStockDialog(
+    item: MedicationStockItem?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    onError: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var productName by remember(item?.id) { mutableStateOf(item?.product_name.orEmpty()) }
+    var batchNumber by remember(item?.id) { mutableStateOf(item?.batch_number.orEmpty()) }
+    var quantity by remember(item?.id) { mutableStateOf(item?.quantity?.toString().orEmpty()) }
+    var unit by remember(item?.id) { mutableStateOf(item?.unit.orEmpty()) }
+    var expiryDate by remember(item?.id) { mutableStateOf(item?.expiry_date.orEmpty()) }
+    var supplier by remember(item?.id) { mutableStateOf(item?.supplier.orEmpty()) }
+    var threshold by remember(item?.id) { mutableStateOf(item?.low_stock_threshold?.toString() ?: "0") }
+    var saving by remember { mutableStateOf(false) }
+    val parsedQuantity = quantity.toDoubleOrNull()
+    val parsedThreshold = threshold.toDoubleOrNull()
+    val valid = productName.isNotBlank() && batchNumber.isNotBlank() && unit.isNotBlank()
+        && expiryDate.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+        && parsedQuantity != null && parsedQuantity.isFinite() && parsedQuantity >= 0
+        && parsedThreshold != null && parsedThreshold.isFinite() && parsedThreshold >= 0
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (item == null) "Add medication stock" else "Edit medication stock") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().height(520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(productName, { productName = it }, label = { Text("Product name *") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(batchNumber, { batchNumber = it }, label = { Text("Batch number *") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(quantity, { quantity = it }, label = { Text("Quantity *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(unit, { unit = it }, label = { Text("Unit * (ml, tablets, g)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(expiryDate, { expiryDate = it }, label = { Text("Expiry date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(supplier, { supplier = it }, label = { Text("Supplier") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(threshold, { threshold = it }, label = { Text("Low-stock threshold") }, modifier = Modifier.fillMaxWidth())
+                Text("Use veterinary medicines only as directed by a veterinarian and the product label. Never use expired products.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            Button(enabled = valid && !saving, onClick = {
+                val request = SaveMedicationStockRequest(
+                    product_name = productName.trim(),
+                    batch_number = batchNumber.trim(),
+                    quantity = parsedQuantity ?: 0.0,
+                    unit = unit.trim(),
+                    expiry_date = expiryDate.trim(),
+                    supplier = supplier.trim().ifBlank { null },
+                    low_stock_threshold = parsedThreshold ?: 0.0
+                )
+                scope.launch {
+                    saving = true
+                    runCatching {
+                        if (item == null) ApiClient.api.createMedication(request)
+                        else ApiClient.api.updateMedication(item.id, request)
+                    }.onSuccess {
+                        onSaved()
+                        onDismiss()
+                    }.onFailure { onError(it.message ?: "Could not save medication stock") }
+                    saving = false
+                }
+            }) { Text(if (saving) "Saving…" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
     )
 }

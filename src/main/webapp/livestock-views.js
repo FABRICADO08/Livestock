@@ -1,3 +1,7 @@
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('hr-type')?.addEventListener('change', toggleTreatmentFields);
+});
+
 async function loadLivestock() {
     if (!currentUser || currentUser.role === 'BUYER') return;
 
@@ -505,6 +509,15 @@ async function loadHealthRecordsIntoDetail(animal) {
             if (record.next_due_date) parts.push(`Next due: ${record.next_due_date}`);
             meta.textContent = parts.join(' · ') || ' ';
             item.appendChild(meta);
+            if (record.meat_withdrawal_active || record.milk_withdrawal_active) {
+                const warning = document.createElement('div');
+                warning.className = 'alert alert-warning py-2 mt-2 mb-0';
+                const messages = [];
+                if (record.meat_withdrawal_active) messages.push(`Meat withdrawal active until ${record.meat_release_date}`);
+                if (record.milk_withdrawal_active) messages.push(`Milk withdrawal active until ${record.milk_release_date}`);
+                warning.textContent = messages.join(' · ') + '. Do not sell or consume affected products before release.';
+                item.appendChild(warning);
+            }
             if (record.notes) {
                 const notes = document.createElement('div');
                 notes.textContent = record.notes;
@@ -526,11 +539,45 @@ function openHealthRecordModal(livestockId) {
     document.getElementById('healthRecordModal').querySelector('.modal-title').textContent = 'Add Health Record';
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-clipboard2-pulse"></i> Save Record';
     document.getElementById('hr-type').value = 'Vaccination';
+    document.getElementById('hr-medication-id').value = '';
+    document.getElementById('hr-medication-name').value = '';
+    document.getElementById('hr-quantity-used').value = '';
+    document.getElementById('hr-meat-withdrawal').value = '0';
+    document.getElementById('hr-milk-withdrawal').value = '0';
+    toggleTreatmentFields();
+    loadMedicationOptions();
     document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('hr-next-due').value = '';
     document.getElementById('hr-vet').value = '';
     document.getElementById('hr-notes').value = '';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
+}
+
+async function loadMedicationOptions() {
+    const select = document.getElementById('hr-medication-id');
+    if (!select) return;
+    try {
+        const response = await fetch('/api/medications');
+        const items = await response.json().catch(() => []);
+        if (!response.ok) throw new Error('Could not load medication stock');
+        select.innerHTML = '<option value="">No stock item selected</option>';
+        items.forEach(item => {
+            const option = document.createElement('option');
+            option.value = item.id;
+            option.textContent = `${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}${item.status === 'EXPIRED' ? ' · EXPIRED' : ''}`;
+            option.disabled = item.is_expired || item.quantity <= 0;
+            select.appendChild(option);
+        });
+    } catch (error) {
+        showAlert(error.message, 'warning');
+    }
+}
+
+function toggleTreatmentFields() {
+    const type = document.getElementById('hr-type')?.value;
+    const visible = ['Treatment', 'Deworming'].includes(type);
+    const panel = document.getElementById('hr-treatment-fields');
+    if (panel) panel.style.display = visible ? 'block' : 'none';
 }
 
 function editHealthRecord(livestockId, record) {
@@ -543,6 +590,13 @@ function editHealthRecord(livestockId, record) {
     document.getElementById('hr-next-due').value = record.next_due_date || '';
     document.getElementById('hr-vet').value = record.vet || '';
     document.getElementById('hr-notes').value = record.notes || '';
+    document.getElementById('hr-medication-id').value = record.medication_id || '';
+    document.getElementById('hr-medication-name').value = record.medication_name || '';
+    document.getElementById('hr-quantity-used').value = record.quantity_used ?? '';
+    document.getElementById('hr-meat-withdrawal').value = record.meat_withdrawal_days ?? 0;
+    document.getElementById('hr-milk-withdrawal').value = record.milk_withdrawal_days ?? 0;
+    toggleTreatmentFields();
+    loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-check2-circle"></i> Update Record';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
 }
@@ -569,7 +623,12 @@ async function saveHealthRecord() {
             record_date: document.getElementById('hr-date').value,
             vet: document.getElementById('hr-vet').value,
             notes: document.getElementById('hr-notes').value,
-            next_due_date: document.getElementById('hr-next-due').value || null
+            next_due_date: document.getElementById('hr-next-due').value || null,
+            medication_id: document.getElementById('hr-medication-id').value || null,
+            medication_name: document.getElementById('hr-medication-name').value.trim() || null,
+            quantity_used: document.getElementById('hr-quantity-used').value ? Number(document.getElementById('hr-quantity-used').value) : null,
+            meat_withdrawal_days: Number(document.getElementById('hr-meat-withdrawal').value || 0),
+            milk_withdrawal_days: Number(document.getElementById('hr-milk-withdrawal').value || 0)
         };
         const recordId = document.getElementById('hr-record-id').value;
         const response = await fetch(

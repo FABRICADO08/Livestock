@@ -38,9 +38,27 @@ public class HealthRecordAudit {
     private String notes;
     @Column(name = "next_due_date", length = 32)
     private String nextDueDate;
+    @Column(name = "medication_id", length = 64)
+    private String medicationId;
+    @Column(name = "medication_name", length = 180)
+    private String medicationName;
+    @Column(name = "medication_batch", length = 100)
+    private String medicationBatch;
+    @Column(name = "quantity_used")
+    private Double quantityUsed;
+    @Column(name = "quantity_unit", length = 32)
+    private String quantityUnit;
+    @Column(name = "meat_withdrawal_days")
+    private Integer meatWithdrawalDays;
+    @Column(name = "milk_withdrawal_days")
+    private Integer milkWithdrawalDays;
+    @Column(name = "meat_release_date", length = 10)
+    private String meatReleaseDate;
+    @Column(name = "milk_release_date", length = 10)
+    private String milkReleaseDate;
 
     @PrePersist
-    void assignId() { if (id == null || id.isBlank()) id = UUID.randomUUID().toString(); }
+    void assignIdWhenMissing() { if (id == null || id.isBlank()) id = UUID.randomUUID().toString(); }
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
     public String getRecordId() { return recordId; }
@@ -61,6 +79,25 @@ public class HealthRecordAudit {
     public void setProvider(String provider) { this.provider = provider; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
+    public String getMedicationId() { return medicationId; }
+    public void setMedicationId(String value) { medicationId = value; }
+    public String getMedicationName() { return medicationName; }
+    public void setMedicationName(String value) { medicationName = value; }
+    public String getMedicationBatch() { return medicationBatch; }
+    public void setMedicationBatch(String value) { medicationBatch = value; }
+    public Double getQuantityUsed() { return quantityUsed; }
+    public void setQuantityUsed(Double value) { quantityUsed = value; }
+    public String getQuantityUnit() { return quantityUnit; }
+    public void setQuantityUnit(String value) { quantityUnit = value; }
+    public Integer getMeatWithdrawalDays() { return meatWithdrawalDays; }
+    public void setMeatWithdrawalDays(Integer value) { meatWithdrawalDays = value; }
+    public Integer getMilkWithdrawalDays() { return milkWithdrawalDays; }
+    public void setMilkWithdrawalDays(Integer value) { milkWithdrawalDays = value; }
+    public String getMeatReleaseDate() { return meatReleaseDate; }
+    public void setMeatReleaseDate(String value) { meatReleaseDate = value; }
+    public String getMilkReleaseDate() { return milkReleaseDate; }
+    public void setMilkReleaseDate(String value) { milkReleaseDate = value; }
+
     public String getNextDueDate() { return nextDueDate; }
     public void setNextDueDate(String nextDueDate) { this.nextDueDate = nextDueDate; }
 }

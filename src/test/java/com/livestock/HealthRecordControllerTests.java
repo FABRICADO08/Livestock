@@ -17,11 +17,13 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(HealthRecordController.class)
+@Import(NoopTransactionManagerConfig.class)
 class HealthRecordControllerTests {
 
     @Autowired
@@ -32,6 +34,9 @@ class HealthRecordControllerTests {
 
     @MockitoBean
     private HealthRecordAuditRepository auditRepository;
+
+    @MockitoBean
+    private MedicationStockRepository medicationStockRepository;
 
     @MockitoBean
     private LivestockRepository livestockRepository;
@@ -117,6 +122,64 @@ class HealthRecordControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"Diagnosis\",\"record_date\":\"2026-10-02\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void treatmentConsumesStockAndCalculatesWithdrawalReleaseDates() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        MedicationStock stock = new MedicationStock();
+        stock.setId("m1");
+        stock.setOwnerEmail("user@example.com");
+        stock.setProductName("Oxytetracycline");
+        stock.setBatchNumber("B-01");
+        stock.setQuantity(10);
+        stock.setUnit("ml");
+        stock.setExpiryDate("2027-05-01");
+        when(medicationStockRepository.findById("m1")).thenReturn(Optional.of(stock));
+        when(medicationStockRepository.save(any(MedicationStock.class))).thenAnswer(call -> call.getArgument(0));
+        when(healthRecordRepository.save(any(HealthRecord.class))).thenAnswer(call -> {
+            HealthRecord record = call.getArgument(0);
+            record.setId("h-treatment");
+            return record;
+        });
+
+        mockMvc.perform(post("/api/livestock/a1/health-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"Treatment","record_date":"2026-12-01","medication_id":"m1",
+                                 "quantity_used":2.5,"meat_withdrawal_days":7,"milk_withdrawal_days":3}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.record.medication_name", is("Oxytetracycline")))
+                .andExpect(jsonPath("$.record.meat_release_date", is("2026-12-08")))
+                .andExpect(jsonPath("$.record.milk_release_date", is("2026-12-04")));
+        org.assertj.core.api.Assertions.assertThat(stock.getQuantity()).isEqualTo(7.5);
+    }
+
+    @Test
+    void treatmentCannotUseExpiredMedicationStock() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("user@example.com")));
+        MedicationStock stock = new MedicationStock();
+        stock.setId("m1");
+        stock.setOwnerEmail("user@example.com");
+        stock.setProductName("Expired medicine");
+        stock.setBatchNumber("B-OLD");
+        stock.setQuantity(10);
+        stock.setUnit("ml");
+        stock.setExpiryDate("2020-01-01");
+        when(medicationStockRepository.findById("m1")).thenReturn(Optional.of(stock));
+
+        mockMvc.perform(post("/api/livestock/a1/health-records").session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"Treatment","record_date":"2026-12-01","medication_id":"m1",
+                                 "quantity_used":1,"meat_withdrawal_days":0,"milk_withdrawal_days":0}
+                                """))
+                .andExpect(status().isConflict());
+        org.assertj.core.api.Assertions.assertThat(stock.getQuantity()).isEqualTo(10);
     }
 
     @Test

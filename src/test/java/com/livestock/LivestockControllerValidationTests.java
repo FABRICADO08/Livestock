@@ -174,6 +174,29 @@ class LivestockControllerValidationTests {
                 .andExpect(jsonPath("$.status", is("success")));
     }
 
+
+    @Test
+    void cannotListAnimalForSaleDuringMeatWithdrawal() throws Exception {
+        MockHttpSession session = sessionAs("user@example.com");
+        Livestock existing = new Livestock();
+        existing.setId("abc123");
+        existing.setCreatedByEmail("user@example.com");
+        existing.setDateOfBirth("2020-01-01");
+        when(livestockRepository.findById("abc123")).thenReturn(Optional.of(existing));
+        HealthRecord treatment = new HealthRecord();
+        treatment.setId("health-1");
+        treatment.setMeatWithdrawalDays(5);
+        treatment.setMeatReleaseDate(java.time.LocalDate.now().plusDays(3).toString());
+        when(healthRecordRepository.findByLivestockId("abc123")).thenReturn(java.util.List.of(treatment));
+
+        mockMvc.perform(put("/api/livestock/abc123")
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"for_sale\":true,\"date_of_birth\":\"2020-01-01\"}"))
+                .andExpect(status().isConflict());
+        org.mockito.Mockito.verify(livestockRepository, org.mockito.Mockito.never()).save(any(Livestock.class));
+    }
+
     @Test
     void getByIdReturnsRecord() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");

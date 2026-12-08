@@ -58,6 +58,34 @@ public class HealthRecord {
     @Column(name = "next_due_date", length = 32)
     private String nextDueDate;
 
+    @JsonProperty("medication_id")
+    @Column(name = "medication_id", length = 64)
+    private String medicationId;
+    @JsonProperty("medication_name")
+    @Column(name = "medication_name", length = 180)
+    private String medicationName;
+    @JsonProperty("medication_batch")
+    @Column(name = "medication_batch", length = 100)
+    private String medicationBatch;
+    @JsonProperty("quantity_used")
+    @Column(name = "quantity_used")
+    private Double quantityUsed;
+    @JsonProperty("quantity_unit")
+    @Column(name = "quantity_unit", length = 32)
+    private String quantityUnit;
+    @JsonProperty("meat_withdrawal_days")
+    @Column(name = "meat_withdrawal_days")
+    private Integer meatWithdrawalDays;
+    @JsonProperty("milk_withdrawal_days")
+    @Column(name = "milk_withdrawal_days")
+    private Integer milkWithdrawalDays;
+    @JsonProperty("meat_release_date")
+    @Column(name = "meat_release_date", length = 10)
+    private String meatReleaseDate;
+    @JsonProperty("milk_release_date")
+    @Column(name = "milk_release_date", length = 10)
+    private String milkReleaseDate;
+
     @JsonAlias("created_by_email")
     @Column(name = "created_by_email", length = 320)
     private String createdByEmail;
@@ -122,6 +150,25 @@ public class HealthRecord {
     public void setNextDueDate(String nextDueDate) {
         this.nextDueDate = nextDueDate;
     }
+
+    public String getMedicationId() { return medicationId; }
+    public void setMedicationId(String medicationId) { this.medicationId = medicationId; }
+    public String getMedicationName() { return medicationName; }
+    public void setMedicationName(String medicationName) { this.medicationName = medicationName; }
+    public String getMedicationBatch() { return medicationBatch; }
+    public void setMedicationBatch(String medicationBatch) { this.medicationBatch = medicationBatch; }
+    public Double getQuantityUsed() { return quantityUsed; }
+    public void setQuantityUsed(Double quantityUsed) { this.quantityUsed = quantityUsed; }
+    public String getQuantityUnit() { return quantityUnit; }
+    public void setQuantityUnit(String quantityUnit) { this.quantityUnit = quantityUnit; }
+    public Integer getMeatWithdrawalDays() { return meatWithdrawalDays; }
+    public void setMeatWithdrawalDays(Integer meatWithdrawalDays) { this.meatWithdrawalDays = meatWithdrawalDays; }
+    public Integer getMilkWithdrawalDays() { return milkWithdrawalDays; }
+    public void setMilkWithdrawalDays(Integer milkWithdrawalDays) { this.milkWithdrawalDays = milkWithdrawalDays; }
+    public String getMeatReleaseDate() { return meatReleaseDate; }
+    public void setMeatReleaseDate(String meatReleaseDate) { this.meatReleaseDate = meatReleaseDate; }
+    public String getMilkReleaseDate() { return milkReleaseDate; }
+    public void setMilkReleaseDate(String milkReleaseDate) { this.milkReleaseDate = milkReleaseDate; }
 
     public String getCreatedByEmail() {
         return createdByEmail;

@@ -63,6 +63,18 @@ interface LivestockApi {
     @retrofit2.http.DELETE("api/livestock/{id}/photos/{photoId}")
     suspend fun deletePhoto(@Path("id") id: String, @Path("photoId") photoId: String): Map<String, Any?>
 
+    @GET("api/medications")
+    suspend fun medications(): List<MedicationStockItem>
+
+    @POST("api/medications")
+    suspend fun createMedication(@Body body: SaveMedicationStockRequest): Map<String, Any?>
+
+    @PUT("api/medications/{id}")
+    suspend fun updateMedication(@Path("id") id: String, @Body body: SaveMedicationStockRequest): Map<String, Any?>
+
+    @DELETE("api/medications/{id}")
+    suspend fun deleteMedication(@Path("id") id: String): Map<String, Any?>
+
     @GET("api/livestock/{id}/health-records/")
     suspend fun healthRecords(@Path("id") id: String): List<HealthRecordItem>
 
