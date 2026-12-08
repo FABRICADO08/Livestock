@@ -825,7 +825,10 @@
                         <label for="hr-type" class="form-label fw-bold">Type</label>
                         <select class="form-select" id="hr-type">
                             <option value="Vaccination">Vaccination</option>
+                            <option value="Deworming">Deworming</option>
                             <option value="Treatment">Treatment</option>
+                            <option value="Diagnosis">Diagnosis</option>
+                            <option value="Vet Visit">Vet Visit</option>
                             <option value="Checkup">Checkup</option>
                         </select>
                     </div>
@@ -833,6 +836,7 @@
                         <div class="col-md-6 mb-3">
                             <label for="hr-date" class="form-label fw-bold">Date</label>
                             <input type="date" class="form-control" id="hr-date">
+                        <input type="hidden" id="hr-record-id">
                         </div>
                         <div class="col-md-6 mb-3">
                             <label for="hr-next-due" class="form-label fw-bold">Next Due Date</label>
