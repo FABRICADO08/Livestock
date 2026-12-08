@@ -53,6 +53,9 @@ public class MedicationTreatmentController {
         LocalDate treatmentDate = parseDate(request.record_date(), "Treatment date must use YYYY-MM-DD");
         BigDecimal quantity = request.quantity_used();
         if (quantity == null || quantity.signum() <= 0) throw badRequest("Quantity used must be greater than zero");
+        if (quantity.stripTrailingZeros().scale() > 3) {
+            throw badRequest("Quantity used supports at most three decimal places");
+        }
         int meatDays = nonNegative(request.meat_withdrawal_days());
         int milkDays = nonNegative(request.milk_withdrawal_days());
 
