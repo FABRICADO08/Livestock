@@ -45,7 +45,8 @@ public class FarmTransactionController {
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             throw badRequest("from must be on or before to");
         }
-        String farmOwner = resolveFarmOwner(farmOwnerValue, email, role, null);
+        String farmOwner = "ADMIN".equals(role)
+                ? blankToNull(farmOwnerValue) : resolveFarmOwner(farmOwnerValue, email, role, null);
         List<FarmTransaction> visible = "ADMIN".equals(role)
                 ? transactions.findAll().stream()
                     .filter(item -> farmOwner == null || item.getOwnerEmail().equalsIgnoreCase(farmOwner))
@@ -54,6 +55,10 @@ public class FarmTransactionController {
 
         String categoryFilter = blankToNull(category);
         String typeFilter = blankToNull(type);
+        if (typeFilter != null && !List.of("INCOME", "EXPENSE").contains(typeFilter.toUpperCase(Locale.ROOT))) {
+            throw badRequest("type must be INCOME or EXPENSE");
+        }
+        List<String> categories = visible.stream().map(FarmTransaction::getCategory).distinct().sorted().toList();
         List<FarmTransaction> filtered = visible.stream()
                 .filter(item -> fromDate == null || !LocalDate.parse(item.getTransactionDate()).isBefore(fromDate))
                 .filter(item -> toDate == null || !LocalDate.parse(item.getTransactionDate()).isAfter(toDate))
@@ -67,7 +72,7 @@ public class FarmTransactionController {
         response.put("transactions", filtered.stream().map(this::toJson).toList());
         response.put("totals_by_currency", totalsByCurrency(filtered));
         response.put("transaction_count", filtered.size());
-        response.put("categories", filtered.stream().map(FarmTransaction::getCategory).distinct().sorted().toList());
+        response.put("categories", categories);
         response.put("filters", Map.of(
                 "from", fromDate == null ? "" : fromDate.toString(),
                 "to", toDate == null ? "" : toDate.toString(),
