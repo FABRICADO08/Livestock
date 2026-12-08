@@ -4,6 +4,15 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
 
+interface UserProfile {
+  uid: string;
+  email?: unknown;
+  displayName?: unknown;
+  photoURL?: unknown;
+  role?: unknown;
+  [key: string]: unknown;
+}
+
 /** Authenticated connectivity probe used during the staged migration. */
 export const firebaseHealth = onCall({ enforceAppCheck: false }, (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign-in is required.");
@@ -26,7 +35,7 @@ export const provisionMyProfile = onCall({ enforceAppCheck: false }, async (requ
   const db = getFirestore();
   const profileRef = db.collection("users").doc(uid);
 
-  const profile = await db.runTransaction(async (transaction) => {
+  const profile: UserProfile = await db.runTransaction(async (transaction): Promise<UserProfile> => {
     const snapshot = await transaction.get(profileRef);
     if (snapshot.exists) {
       const existing = snapshot.data() ?? {};
