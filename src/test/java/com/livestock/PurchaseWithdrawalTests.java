@@ -61,7 +61,7 @@ class PurchaseWithdrawalTests {
 
         mockMvc.perform(post("/api/purchases").session(session)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"livestock_id\\":\\"animal-1\\",\\"price\\":12000}"))
+                        .content("{\"livestock_id\":\"animal-1\",\"price\":12000}"))
                 .andExpect(status().isConflict());
         verify(purchaseRepository, never()).save(any(PurchaseRequest.class));
     }
