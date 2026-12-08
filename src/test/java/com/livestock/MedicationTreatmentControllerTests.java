@@ -96,6 +96,25 @@ class MedicationTreatmentControllerTests {
     }
 
     @Test
+    void animalWithdrawalStatusReturnsActiveMeatAndMilkReleaseDates() throws Exception {
+        MockHttpSession session = userSession();
+        when(livestock.findById("animal-1")).thenReturn(Optional.of(animal()));
+        MedicationTreatment treatment = new MedicationTreatment();
+        treatment.setHealthRecordId("health-1");
+        treatment.setLivestockId("animal-1");
+        treatment.setProductId("med-1");
+        treatment.setMeatReleaseDate(java.time.LocalDate.now().plusDays(5).toString());
+        treatment.setMilkReleaseDate(java.time.LocalDate.now().plusDays(2).toString());
+        when(treatments.findByLivestockId("animal-1")).thenReturn(List.of(treatment));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/livestock/animal-1/withdrawal-status").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.on_withdrawal", is(true)))
+                .andExpect(jsonPath("$.warnings[0].health_record_id", is("health-1")));
+    }
+
+    @Test
     void treatmentRejectsExpiredMedication() throws Exception {
         MockHttpSession session = userSession();
         MedicationProduct expired = product();
