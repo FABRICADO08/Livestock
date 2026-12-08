@@ -78,6 +78,14 @@ class HealthRecordControllerTests {
     }
 
     @Test
+    void listRejectsOtherUsersAnimal() throws Exception {
+        MockHttpSession session = sessionAs("intruder@example.com");
+        when(livestockRepository.findById("a1")).thenReturn(Optional.of(ownedAnimal("owner@example.com")));
+        mockMvc.perform(get("/api/livestock/a1/health-records").session(session))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void createSavesRecordAndMarksVaccinated() throws Exception {
         MockHttpSession session = sessionAs("user@example.com");
         Livestock animal = ownedAnimal("user@example.com");
