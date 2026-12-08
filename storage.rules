@@ -1,0 +1,12 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Intentionally deny all client access during the staged migration.
+    // Animal-photo and document paths must receive authenticated owner/farm
+    // checks and content validation before any allow rule is introduced.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
