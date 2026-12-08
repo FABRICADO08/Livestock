@@ -28,6 +28,7 @@ class FarmTransactionControllerTests {
     @Autowired MockMvc mvc;
     @MockitoBean FarmTransactionRepository transactions;
     @MockitoBean LivestockRepository livestock;
+    @MockitoBean UserRepository users;
     @MockitoBean AuthSupport auth;
 
     private MockHttpSession session(String email, String role) {
