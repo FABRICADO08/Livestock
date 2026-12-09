@@ -133,3 +133,41 @@ test("FCM token documents cannot be read or written directly by clients",async()
  await assertFails(getDoc(tokenRef));
  await assertFails(setDoc(tokenRef,{token:"secret-token"}));
 });
+
+
+const weightRecord=(uid,extra={})=>({
+ createdByUid:uid,weight:450,unit:"kg",weightKg:450,measuredAt:"2026-12-09",
+ notes:null,source:"Scale",createdAt:new Date(),updatedAt:new Date(),
+ deleted:false,deletedAt:null,deletedByUid:null,...extra
+});
+test("animal owner can create, read, update and soft-delete weight records",async()=>{
+ const db=env.authenticatedContext("weight-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","weight-animal"),animal("weight-owner")));
+ const ref=doc(db,"animals","weight-animal","weightRecords","w1");
+ await assertSucceeds(setDoc(ref,weightRecord("weight-owner")));
+ await assertSucceeds(getDoc(ref));
+ await assertSucceeds(getDocs(collection(db,"animals","weight-animal","weightRecords")));
+ await assertSucceeds(updateDoc(ref,{weight:455,weightKg:455,updatedAt:new Date()}));
+ await assertSucceeds(updateDoc(ref,{deleted:true,deletedAt:new Date(),deletedByUid:"weight-owner",updatedAt:new Date()}));
+ await assertFails(updateDoc(ref,{deleted:false,deletedAt:null,deletedByUid:null,updatedAt:new Date()}));
+ await assertFails(deleteDoc(ref));
+});
+test("weight records are isolated by parent animal ownership",async()=>{
+ const ownerDb=env.authenticatedContext("weight-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","private-weight-animal"),animal("weight-owner")));
+ const otherDb=env.authenticatedContext("weight-other").firestore();
+ const ref=doc(otherDb,"animals","private-weight-animal","weightRecords","w1");
+ await assertFails(setDoc(ref,weightRecord("weight-other")));
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","private-weight-animal","weightRecords","owner-w"),weightRecord("weight-owner")));
+ await assertFails(getDoc(doc(otherDb,"animals","private-weight-animal","weightRecords","owner-w")));
+ await assertFails(getDocs(collection(otherDb,"animals","private-weight-animal","weightRecords")));
+});
+test("weight validation rejects invalid units, non-positive values and forged audit writes",async()=>{
+ const db=env.authenticatedContext("weight-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","weight-validation-animal"),animal("weight-owner")));
+ const records=collection(db,"animals","weight-validation-animal","weightRecords");
+ await assertFails(setDoc(doc(records,"bad-unit"),weightRecord("weight-owner",{unit:"stone"})));
+ await assertFails(setDoc(doc(records,"bad-weight"),weightRecord("weight-owner",{weight:0,weightKg:0})));
+ await assertFails(setDoc(doc(records,"forged"),weightRecord("other-user")));
+ await assertFails(setDoc(doc(db,"animals","weight-validation-animal","weightRecordAudit","forged"),{action:"CREATED",actorUid:"weight-owner"}));
+});
