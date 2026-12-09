@@ -19,15 +19,17 @@ async function assertAnimalOwner(animalId) {
 
 export async function listMyWeightRecords(animalId) {
     await assertAnimalOwner(animalId);
-    const records = await getDocs(collection(db, "animals", animalId, "weightRecords"));
-    return Promise.all(records.docs
+    const [records, audit] = await Promise.all([
+        getDocs(collection(db, "animals", animalId, "weightRecords")),
+        getDocs(query(
+            collection(db, "animals", animalId, "weightRecordAudit"),
+            orderBy("changedAt", "desc")
+        ))
+    ]);
+    return records.docs
         .filter(snapshot => snapshot.data().deleted !== true)
-        .map(async snapshot => {
+        .map(snapshot => {
             const data = snapshot.data();
-            const audit = await getDocs(query(
-                collection(db, "animals", animalId, "weightRecordAudit"),
-                orderBy("changedAt", "desc")
-            ));
             const changeHistory = audit.docs
                 .filter(entry => entry.data().recordId === snapshot.id)
                 .map(entry => {
@@ -52,7 +54,7 @@ export async function listMyWeightRecords(animalId) {
                 updated_at: data.updatedAt?.toDate?.().toISOString?.() || "",
                 change_history: changeHistory
             };
-        }));
+        });
 }
 
 export async function saveMyWeightRecord(animalId, recordId, input) {
