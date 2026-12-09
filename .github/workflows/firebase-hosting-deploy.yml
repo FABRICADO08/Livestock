@@ -57,6 +57,7 @@ jobs:
       - name: Generate browser configuration
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_VAPID_KEY: ${{ secrets.FIREBASE_VAPID_KEY }}
         run: node scripts/generate-firebase-config.mjs
       - name: Authenticate Firebase CLI
         env:
