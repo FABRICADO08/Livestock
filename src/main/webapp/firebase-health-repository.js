@@ -48,8 +48,8 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
     const recordDate = String(input.record_date || "").trim();
     const nextDueDate = nullable(input.next_due_date);
     if (!allowedTypes.has(type)) throw new Error("Choose a supported health record type.");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(recordDate)) throw new Error("Enter a valid record date.");
-    if (nextDueDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(nextDueDate)) throw new Error("Enter a valid next due date.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(recordDate)) throw new Error("Enter a valid record date.");
+    if (nextDueDate && !/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate)) throw new Error("Enter a valid next due date.");
     const meatDays = Number(input.meat_withdrawal_days ?? 0);
     const milkDays = Number(input.milk_withdrawal_days ?? 0);
     if (!Number.isInteger(meatDays) || meatDays < 0 || meatDays > 3650
