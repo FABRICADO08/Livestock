@@ -61,7 +61,7 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
     }
     if (["Treatment", "Deworming"].includes(type)) {
         const callableName = recordId ? "updateAnimalTreatment" : "recordAnimalTreatment";
-        const payload = {
+        const payload: Record<string, unknown> = {
             animalId,
             type,
             recordDate,
