@@ -308,12 +308,15 @@ fun HealthRecordsDialog(
                 if (type.equals("Treatment", true) || type.equals("Deworming", true)) {
                     Text(if (useFirebase) "Medication stock batch (optional; deduction is atomic)" else "Medication (optional)", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(medicationName, { medicationName = it }, label = { Text("Medication name") }, modifier = Modifier.fillMaxWidth())
-                    medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
-                        TextButton(onClick = { medicationId = if (medicationId == item.id) "" else item.id }) {
+                    if (editingRecordId == null) medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
+                        TextButton(onClick = {
+                            if (medicationId == item.id) { medicationId = ""; quantityUsed = "" }
+                            else medicationId = item.id
+                        }) {
                             Text("${if (medicationId == item.id) "✓ " else ""}${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}")
                         }
                     }
-                    OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used (required when a batch is selected)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used (required when a batch is selected)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !useFirebase || (medicationId.isNotBlank() && editingRecordId == null))
                     OutlinedTextField(meatWithdrawalDays, { meatWithdrawalDays = it }, label = { Text("Meat withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(milkWithdrawalDays, { milkWithdrawalDays = it }, label = { Text("Milk withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Text(if (useFirebase) "When a batch is selected, the backend deducts stock and calculates release dates in one transaction. Follow veterinary and product-label guidance." else "Follow the veterinarian and product label. Do not sell or consume products before the calculated release date.", style = MaterialTheme.typography.bodySmall)
