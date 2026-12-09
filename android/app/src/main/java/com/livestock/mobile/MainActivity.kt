@@ -598,6 +598,10 @@ private fun LivestockApp() {
                                 Button(onClick = {
                                     scope.launch {
                                         runCatching { ApiClient.api.logout() }
+                                        if (firebaseAnimalsEnabled) runCatching {
+                                            val token = FirebaseMessaging.getInstance().token.await()
+                                            firebaseAnimalRepository.unregisterMyFcmToken(token)
+                                        }
                                         FirebaseAuth.getInstance().signOut()
                                         ApiClient.clearSession()
                                         user = null
