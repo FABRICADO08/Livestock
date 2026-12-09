@@ -86,7 +86,7 @@ test("medication stock and movement documents are owner-readable and client-writ
  const otherDb=env.authenticatedContext("stock-other").firestore();
  await assertFails(getDoc(stock.withConverter(null)));
  await assertFails(getDoc(doc(otherDb,"medicationStocks","batch-1")));
- await assertFails(getDocs(query(collection(otherDb,"medicationStocks"),where("ownerUid","==","stock-other"))));
+ await assertFails(getDocs(query(collection(otherDb,"medicationStocks"),where("ownerUid","==","stock-owner"))));
 });
 
 test("stock-linked treatment records cannot be forged, altered or deleted by clients",async()=>{
