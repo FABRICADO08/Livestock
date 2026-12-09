@@ -32,7 +32,8 @@ const firebaseConfigReady = fetch("/firebase-config.json", { cache: "no-store" }
 
 self.addEventListener("notificationclick", event => {
     event.notification.close();
-    const target = event.notification.data?.targetPath || "/index.html";
+    const requestedTarget = event.notification.data?.targetPath || "/index.html";
+    const target = requestedTarget.startsWith("/index.html") ? requestedTarget : "/index.html";
     event.waitUntil(firebaseConfigReady.then(async () => {
         const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
         const existing = windows.find(client => "focus" in client);
