@@ -1,4 +1,4 @@
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { DocumentData, DocumentReference, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 function requireUid(request: { auth?: { uid: string } | null }): string {
@@ -152,7 +152,7 @@ export const recordAnimalTreatment = onCall({ enforceAppCheck: false }, async re
       throw new HttpsError("not-found", "Animal not found.");
     }
 
-    let stock: FirebaseFirestore.DocumentData | undefined;
+    let stock: DocumentData | undefined;
     if (stockRef) {
       const stockSnapshot = await transaction.get(stockRef);
       stock = stockSnapshot.data();
@@ -222,9 +222,9 @@ export const deleteAnimalHealthRecord = onCall({ enforceAppCheck: false }, async
     if (!recordSnapshot.exists || record?.createdByUid !== uid) throw new HttpsError("not-found", "Health record not found.");
 
     const stockId = typeof record.medicationId === "string" ? record.medicationId : null;
-    let stockRef: FirebaseFirestore.DocumentReference | null = null;
-    let movementRef: FirebaseFirestore.DocumentReference | null = null;
-    let stock: FirebaseFirestore.DocumentData | undefined;
+    let stockRef: DocumentReference | null = null;
+    let movementRef: DocumentReference | null = null;
+    let stock: DocumentData | undefined;
     if (stockId) {
       stockRef = db.collection("medicationStocks").doc(stockId);
       const stockSnapshot = await transaction.get(stockRef);
