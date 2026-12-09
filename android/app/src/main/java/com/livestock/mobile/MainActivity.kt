@@ -111,7 +111,7 @@ private fun LivestockApp() {
                 if (firebaseAnimalsEnabled) refreshOwnedAnimals()
                 else archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
             }
-            7 -> medicationStocks = ApiClient.api.medications()
+            7 -> medicationStocks = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyMedicationStocks() else ApiClient.api.medications()
             8 -> Unit
             else -> {
                 if (tab == 1 && firebaseAnimalsEnabled) refreshOwnedAnimals()
@@ -554,8 +554,8 @@ private fun LivestockApp() {
                                                 item.supplier?.let { Text("Supplier: $it") }
                                                 Text("Status: ${item.status.replace('_', ' ')}")
                                                 Row {
-                                                    Button(onClick = { editingMedication = item; showMedicationEditor = true }) { Text("Edit") }
-                                                    TextButton(onClick = {
+                                                    Button(onClick = { editingMedication = item; showMedicationEditor = true }) { Text("Edit / movements") }
+                                                    if (!firebaseAnimalsEnabled) TextButton(onClick = {
                                                         scope.launch {
                                                             runCatching { ApiClient.api.deleteMedication(item.id) }
                                                                 .onSuccess { medicationStocks = ApiClient.api.medications(); error = "Medication stock deleted." }
@@ -619,10 +619,14 @@ private fun LivestockApp() {
     if (showMedicationEditor) {
         MedicationStockDialog(
             item = editingMedication,
+            useFirebase = firebaseAnimalsEnabled,
             onDismiss = { showMedicationEditor = false; editingMedication = null },
             onSaved = {
                 scope.launch {
-                    runCatching { medicationStocks = ApiClient.api.medications() }
+                    runCatching {
+                        medicationStocks = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyMedicationStocks()
+                        else ApiClient.api.medications()
+                    }
                         .onFailure { error = it.message ?: "Saved, but medication stock refresh failed." }
                 }
                 error = "Medication stock saved."
