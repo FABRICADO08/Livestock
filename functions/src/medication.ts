@@ -83,6 +83,32 @@ export const createMedicationStock = onCall({ enforceAppCheck: false }, async re
   return { id: stockRef.id };
 });
 
+/** Updates batch metadata without allowing clients to overwrite the balance. */
+export const updateMedicationStock = onCall({ enforceAppCheck: false }, async request => {
+  const uid = requireUid(request);
+  const data = request.data ?? {};
+  const stockId = text(data.stockId, "Stock ID", 128);
+  const productName = text(data.productName, "Product name");
+  const batchNumber = text(data.batchNumber, "Batch number", 100);
+  const unit = text(data.unit, "Unit", 32);
+  const expiryDate = isoDate(data.expiryDate, "Expiry date");
+  const lowStockThreshold = data.lowStockThreshold == null ? 0 : number(data.lowStockThreshold, "Low-stock threshold");
+  const supplier = optionalText(data.supplier, 255);
+  const db = getFirestore();
+  const stockRef = db.collection("medicationStocks").doc(stockId);
+  await db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(stockRef);
+    if (!snapshot.exists || snapshot.data()?.ownerUid !== uid) {
+      throw new HttpsError("not-found", "Medication stock not found.");
+    }
+    transaction.update(stockRef, {
+      productName, batchNumber, unit, expiryDate, lowStockThreshold, supplier,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+  });
+  return { ok: true };
+});
+
 /** Applies a receipt, adjustment or wastage without allowing a negative balance. */
 export const adjustMedicationStock = onCall({ enforceAppCheck: false }, async request => {
   const uid = requireUid(request);
