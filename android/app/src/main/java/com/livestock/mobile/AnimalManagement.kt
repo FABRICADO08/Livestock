@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -678,7 +679,7 @@ fun MedicationStockDialog(
                 OutlinedTextField(supplier, { supplier = it }, label = { Text("Supplier") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(threshold, { threshold = it }, label = { Text("Low-stock threshold") }, modifier = Modifier.fillMaxWidth())
                 if (useFirebase && item != null) {
-                    Divider()
+                    HorizontalDivider()
                     Text("Record a stock movement", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(movementType, { movementType = it.trim().uppercase() }, label = { Text("Type: RECEIPT, ADJUSTMENT or WASTAGE") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(movementQuantity, { movementQuantity = it }, label = { Text("Quantity change *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
