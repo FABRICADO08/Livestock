@@ -13,6 +13,7 @@ const config = {
     storageBucket: "livestock-30e8d.firebasestorage.app",
     messagingSenderId: "1083066632992",
     appId: "1:1083066632992:web:ddec1cea2fe8eb6b4c2545",
+    vapidKey: process.env.FIREBASE_VAPID_KEY?.trim() || "",
 };
 
 const output = resolve("src/main/webapp/firebase-config.json");

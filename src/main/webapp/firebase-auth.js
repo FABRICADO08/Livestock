@@ -31,7 +31,15 @@ export async function establishFirebaseIdentity(googleIdToken) {
 }
 
 export async function clearFirebaseIdentity() {
-    if (auth.currentUser) await signOut(auth);
+    if (auth.currentUser) {
+        try {
+            const notifications = await import("./firebase-notification-repository.js");
+            await notifications.unregisterMyWebFcmToken();
+        } catch (error) {
+            console.info("Could not unregister the Web Push token during sign-out:", error.message);
+        }
+        await signOut(auth);
+    }
 }
 
 window.livestockFirebaseSignOut = clearFirebaseIdentity;
