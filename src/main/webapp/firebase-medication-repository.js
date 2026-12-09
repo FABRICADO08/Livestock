@@ -86,6 +86,7 @@ export async function listMyMedicationMovements(stockId) {
     uid();
     const result = await getDocs(query(
         collection(db, "medicationStocks", stockId, "movements"),
+        where("ownerUid", "==", uid()),
         orderBy("changedAt", "desc")
     ));
     return result.docs.map(snapshot => {
