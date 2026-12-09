@@ -67,6 +67,9 @@ export async function saveMyWeightRecord(animalId, recordId, input) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(measuredAt) || new Date(`${measuredAt}T00:00:00.000Z`).toISOString().slice(0, 10) !== measuredAt) {
         throw new Error("Measurement date must be a valid YYYY-MM-DD date.");
     }
+    if (measuredAt > new Date().toISOString().slice(0, 10)) {
+        throw new Error("Measurement date cannot be in the future.");
+    }
     const weightKg = unit === "kg" ? weight : weight * 0.45359237;
     const ref = recordId
         ? doc(db, "animals", animalId, "weightRecords", recordId)
