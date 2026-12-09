@@ -24,7 +24,7 @@ function isoDate(value: unknown, label: string): string {
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) fail(`${label} is not a real calendar date.`);
   return date;
 }
-function amountMinor(value: unknown): number {
+export function amountMinor(value: unknown): number {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
   if (!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(raw)) fail("Amount must be a positive value with at most two decimal places.");
   const [whole, fraction = ""] = raw.split(".");
@@ -134,6 +134,7 @@ export const replaceFarmTransactionAllocations = onCall({ enforceAppCheck: false
   if (!Number.isSafeInteger(total)) fail("Allocation total exceeds the supported limit.");
   const db = getFirestore();
   const transactionRef = db.collection("financeTransactions").doc(transactionId);
+  let unallocatedMinor = 0;
   await db.runTransaction(async transaction => {
     const [transactionSnapshot, existingSnapshot] = await Promise.all([
       transaction.get(transactionRef),
@@ -143,6 +144,7 @@ export const replaceFarmTransactionAllocations = onCall({ enforceAppCheck: false
     if (!transactionSnapshot.exists || existing?.ownerUid !== uid) throw new HttpsError("not-found", "Transaction not found.");
     if (existing.livestockId) throw new HttpsError("failed-precondition", "This transaction is already linked directly to an animal.");
     if (total > Number(existing.amountMinor)) fail("Total animal allocations cannot exceed the transaction amount.");
+    unallocatedMinor = Number(existing.amountMinor) - total;
     const animalRefs = normalized.map(item => db.collection("animals").doc(item.livestockId));
     const animalSnapshots = await Promise.all(animalRefs.map(ref => transaction.get(ref)));
     animalSnapshots.forEach((snapshot, index) => {
@@ -161,7 +163,7 @@ export const replaceFarmTransactionAllocations = onCall({ enforceAppCheck: false
     });
     transaction.update(transactionRef, { updatedAt: FieldValue.serverTimestamp() });
   });
-  return { allocatedTotalMinor: total, unallocatedMinor: null };
+  return { allocatedTotalMinor: total, unallocatedMinor };
 });
 
 export const createAnimalValuation = onCall({ enforceAppCheck: false }, async request => {
