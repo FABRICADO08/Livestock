@@ -1,0 +1,74 @@
+name: Firebase Hosting deployment
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/firebase-hosting-deploy.yml"
+      - "scripts/generate-firebase-config.mjs"
+      - "firebase.json"
+      - "src/main/webapp/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Validate generated browser configuration
+        env:
+          FIREBASE_API_KEY: ci-placeholder-not-a-real-key
+        run: |
+          node scripts/generate-firebase-config.mjs
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const config = JSON.parse(fs.readFileSync("src/main/webapp/firebase-config.json", "utf8"));
+            for (const key of ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"]) {
+              if (typeof config[key] !== "string" || !config[key]) throw new Error("Missing " + key);
+            }
+            if (config.projectId !== "livestock-30e8d") throw new Error("Unexpected Firebase project");
+          '
+          rm src/main/webapp/firebase-config.json
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Validate deployment credentials
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$FIREBASE_API_KEY" || { echo "::error::Repository secret FIREBASE_API_KEY is missing"; exit 1; }
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo "::error::Repository secret FIREBASE_SERVICE_ACCOUNT is missing. Add the Firebase service-account JSON for livestock-30e8d."; exit 1; }
+      - name: Generate browser configuration
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: node scripts/generate-firebase-config.mjs
+      - name: Authenticate Firebase CLI
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          chmod 600 "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+      - name: Deploy Hosting
+        run: npx --yes firebase-tools@14.12.0 deploy --only hosting --project livestock-30e8d --non-interactive
+      - name: Remove generated configuration and credentials
+        if: always()
+        run: |
+          rm -f src/main/webapp/firebase-config.json
+          rm -f "$RUNNER_TEMP/firebase-service-account.json"
