@@ -112,13 +112,13 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
     return ref.id;
 }
 
-export async function deleteMyHealthRecord(animalId, recordId) {
+export async function deleteMyHealthRecord(animalId, recordId, reason = null) {
     const userId = await assertAnimalOwner(animalId);
     const ref = doc(db, "animals", animalId, "healthRecords", recordId);
     const snapshot = await getDoc(ref);
     if (!snapshot.exists() || snapshot.data().createdByUid !== userId) throw new Error("Health record not found.");
     if (typeof snapshot.data().medicationId === "string") {
-        await httpsCallable(functions, "deleteAnimalHealthRecord")({ animalId, recordId });
+        await httpsCallable(functions, "deleteAnimalHealthRecord")({ animalId, recordId, reason });
         return;
     }
     await deleteDoc(ref);
