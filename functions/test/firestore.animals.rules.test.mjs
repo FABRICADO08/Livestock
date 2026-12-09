@@ -84,7 +84,6 @@ test("medication stock and movement documents are owner-readable and client-writ
  await assertFails(deleteDoc(stock));
  await assertFails(setDoc(doc(ownerDb,"medicationStocks","batch-1","movements","forged"),{ownerUid:"stock-owner"}));
  const otherDb=env.authenticatedContext("stock-other").firestore();
- await assertFails(getDoc(stock.withConverter(null)));
  await assertFails(getDoc(doc(otherDb,"medicationStocks","batch-1")));
  await assertFails(getDocs(query(collection(otherDb,"medicationStocks"),where("ownerUid","==","stock-owner"))));
 });
