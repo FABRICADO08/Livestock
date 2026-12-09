@@ -1,12 +1,22 @@
 rules_version = '2';
-
 service firebase.storage {
-  match /b/{bucket}/o {
-    // Intentionally deny all client access during the staged migration.
-    // Animal-photo and document paths must receive authenticated owner/farm
-    // checks and content validation before any allow rule is introduced.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
+ match /b/{bucket}/o {
+  // Files live in a UID-scoped namespace. The client repository verifies that
+  // the referenced animal belongs to this UID before starting an upload.
+  // Storage rules independently prevent any other UID from reading or writing
+  // objects in that namespace.
+  match /animals/{uid}/{animalId}/{photoId} {
+   function ownsNamespace(){
+    return request.auth != null && request.auth.uid == uid;
+   }
+   allow read: if ownsNamespace();
+   allow create, update: if ownsNamespace()
+     && request.resource != null
+     && request.resource.size > 0
+     && request.resource.size <= 5 * 1024 * 1024
+     && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+   allow delete: if ownsNamespace();
   }
+  match /{allPaths=**} { allow read, write: if false; }
+ }
 }

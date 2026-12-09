@@ -1,16 +1,42 @@
 rules_version = '2';
-
 service cloud.firestore {
-  match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-
-    // Profiles are private to their Firebase UID. Admin SDK Functions own writes.
-    match /users/{uid} {
-      allow get: if signedIn() && request.auth.uid == uid;
-      allow list, create, update, delete: if false;
-    }
-
-    // Domain data stays closed until ownership and farm-membership rules are tested.
-    match /{document=**} { allow read, write: if false; }
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function owns(data){return signedIn() && data.ownerUid == request.auth.uid;}
+  function validAnimal(d){
+   return d.keys().hasOnly(["ownerUid","createdByUid","species","breed","age","weight","healthStatus","gender","classification","dateOfBirth","acquisitionDate","productionType","vaccinationStatus","status","location","colorMarkings","damId","sireId","offspringIds","idTag","rfidTag","notes","forSale","price","photoPaths","createdAt","updatedAt"])
+    && d.keys().hasAll(["ownerUid","createdByUid","species","status","createdAt","updatedAt"])
+    && d.ownerUid is string && d.ownerUid.size()>0
+    && d.createdByUid is string && d.createdByUid.size()>0
+    && d.species is string && d.species.size()>0 && d.species.size()<=80
+    && d.status in ["ACTIVE","SOLD","DEAD","ARCHIVED"]
+    && d.createdAt is timestamp && d.updatedAt is timestamp
+    && (!("age" in d) || d.age == null || (d.age is int && d.age >= 0 && d.age <= 100))
+    && (!("weight" in d) || d.weight == null || ((d.weight is int || d.weight is float) && d.weight >= 0 && d.weight <= 100000))
+    && (!("idTag" in d) || d.idTag == null || (d.idTag is string && d.idTag.size() <= 120))
+    && (!("rfidTag" in d) || d.rfidTag == null || (d.rfidTag is string && d.rfidTag.size() <= 100))
+    && (!("notes" in d) || d.notes == null || (d.notes is string && d.notes.size() <= 5000))
+    && (!("forSale" in d) || d.forSale is bool)
+    && (!("price" in d) || d.price == null || ((d.price is int || d.price is float) && d.price >= 0))
+    && (!("photoPaths" in d) || (d.photoPaths is list && d.photoPaths.size() <= 5));
   }
+  match /users/{uid} {
+   allow get: if signedIn() && request.auth.uid == uid;
+   allow list, create, update, delete: if false;
+  }
+  match /animals/{animalId} {
+   allow get, list: if owns(resource.data);
+   allow create: if signedIn()
+     && request.resource.data.ownerUid == request.auth.uid
+     && request.resource.data.createdByUid == request.auth.uid
+     && validAnimal(request.resource.data);
+   allow update: if owns(resource.data)
+     && request.resource.data.ownerUid == resource.data.ownerUid
+     && request.resource.data.createdByUid == resource.data.createdByUid
+     && request.resource.data.createdAt == resource.data.createdAt
+     && validAnimal(request.resource.data);
+   allow delete: if owns(resource.data);
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
 }
