@@ -77,7 +77,6 @@ service cloud.firestore {
     && noMedicationStockLinked(request.resource.data)
     && validHealthRecord(request.resource.data);
    allow update: if ownsParentAnimal()
-    && resource.data.deleted == false
     && resource.data.createdByUid == request.auth.uid
     && request.resource.data.createdByUid == resource.data.createdByUid
     && request.resource.data.createdAt == resource.data.createdAt
@@ -162,11 +161,11 @@ service cloud.firestore {
     && request.resource.data.deletedByUid == null
     && validWeightRecord(request.resource.data);
    allow update: if ownsParentAnimal()
+    && resource.data.deleted == false
     && resource.data.createdByUid == request.auth.uid
     && request.resource.data.createdByUid == resource.data.createdByUid
     && request.resource.data.createdAt == resource.data.createdAt
-    && validWeightRecord(request.resource.data)
-    && (resource.data.deleted == false || request.resource.data.deleted == true);
+    && validWeightRecord(request.resource.data);
    allow delete: if false;
   }
 
