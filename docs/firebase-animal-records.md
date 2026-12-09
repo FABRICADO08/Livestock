@@ -20,3 +20,7 @@
 - Audit snapshots are allowlisted and exclude identity credentials, account data and arbitrary extra fields. Trigger deployment is required before production audit entries begin appearing.
 - Firebase health screens can read the append-only audit entries; audit writes remain Admin SDK-only.
 - Medication stock deductions and release-date calculations are implemented in the trusted callable foundation described in `firebase-medication-transactions.md`; they are not production-enabled until Functions are deployed and verified. Scheduled reminders remain outstanding.
+
+## Weight records
+
+Weight measurements and their audit history are stored in owner-scoped subcollections under each animal. See `firebase-weight-records.md` for the schema, validation, soft-delete and web/Android integration details.
