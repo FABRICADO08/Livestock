@@ -16,7 +16,7 @@
 - Allowed event types match the existing product vocabulary: Vaccination, Treatment, Checkup, Deworming, Diagnosis and Vet Visit.
 - Record dates and optional next-due/release dates use `YYYY-MM-DD`; withdrawal-day values are bounded non-negative integers.
 - Client writes cannot create or modify `healthRecordAudit`; trusted Firestore triggers append create/update/delete events. The animal owner can read only the audit entries under their own animal.
-- Medication stock linkage is deliberately rejected in this first rules slice. Medication inventory and health-event writes must be migrated together through a trusted transaction before stock can be decremented/restored atomically.
+- Medication stock-linked treatment creation, stock deductions, treatment reversal and stock movement writes are reserved for trusted callable Functions. Direct client writes cannot create or mutate stock-linked treatment records.
 - Audit snapshots are allowlisted and exclude identity credentials, account data and arbitrary extra fields. Trigger deployment is required before production audit entries begin appearing.
 - Firebase health screens can read the append-only audit entries; audit writes remain Admin SDK-only.
-- Medication stock deductions, calculated release dates and scheduled reminders still require trusted Functions and are not yet enabled for Firebase records.
+- Medication stock deductions and release-date calculations are implemented in the trusted callable foundation described in `firebase-medication-transactions.md`; they are not production-enabled until Functions are deployed and verified. Scheduled reminders remain outstanding.
