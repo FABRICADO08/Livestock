@@ -1,0 +1,12 @@
+import {after,before,test} from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {assertFails,assertSucceeds,initializeTestEnvironment} from "@firebase/rules-unit-testing";
+import {collection,doc,getDoc,getDocs,query,setDoc,updateDoc,deleteDoc,where} from "firebase/firestore";
+let env;
+before(async()=>{env=await initializeTestEnvironment({projectId:process.env.GCLOUD_PROJECT||"demo-livestock",firestore:{rules:await readFile(new URL("../../firestore.rules",import.meta.url),"utf8")}});});
+after(async()=>{await env?.cleanup();});
+const animal=(uid,extra={})=>({ownerUid:uid,createdByUid:uid,species:"Cattle",status:"ACTIVE",createdAt:new Date(),updatedAt:new Date(),photoPaths:[],...extra});
+test("owner can create, read, query, update and delete own animal",async()=>{const db=env.authenticatedContext("owner1").firestore(),r=doc(db,"animals","a1");await assertSucceeds(setDoc(r,animal("owner1")));await assertSucceeds(getDoc(r));await assertSucceeds(getDocs(query(collection(db,"animals"),where("ownerUid","==","owner1"))));await assertSucceeds(updateDoc(r,{weight:400,updatedAt:new Date()}));await assertSucceeds(deleteDoc(r));});
+test("cross-owner access and forged ownership are denied",async()=>{const db=env.authenticatedContext("owner1").firestore();await assertFails(setDoc(doc(db,"animals","forged"),animal("owner2")));await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","foreign"),animal("owner2")));await assertFails(getDoc(doc(db,"animals","foreign")));await assertFails(updateDoc(doc(db,"animals","foreign"),{ownerUid:"owner1"}));await assertFails(deleteDoc(doc(db,"animals","foreign")));});
+test("invalid status, oversized notes and extra privilege fields are denied",async()=>{const db=env.authenticatedContext("owner1").firestore();await assertFails(setDoc(doc(db,"animals","bad"),animal("owner1",{status:"ROOT"})));await assertFails(setDoc(doc(db,"animals","notes"),animal("owner1",{notes:"x".repeat(5001)})));await assertFails(setDoc(doc(db,"animals","role"),animal("owner1",{role:"ADMIN"})));});
