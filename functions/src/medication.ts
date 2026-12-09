@@ -40,7 +40,10 @@ function isoDate(value: unknown, label: string): string {
   return candidate;
 }
 
-function addDays(date: string, days: number): string | null {
+export function calculateWithdrawalReleaseDate(date: string, days: number): string | null {
+  if (!Number.isInteger(days) || days < 0 || days > 3650) {
+    throw new HttpsError("invalid-argument", "Withdrawal days must be a whole number between 0 and 3650.");
+  }
   if (days === 0) return null;
   const value = new Date(`${date}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + days);
@@ -197,8 +200,8 @@ export const recordAnimalTreatment = onCall({ enforceAppCheck: false }, async re
     const medicationBatch = medication?.batchNumber ?? null;
     const medicationUnit = medication?.unit ?? null;
     const medicationLabel = medicationName || medication?.productName || null;
-    const releaseMeat = addDays(recordDate, meatDays);
-    const releaseMilk = addDays(recordDate, milkDays);
+    const releaseMeat = calculateWithdrawalReleaseDate(recordDate, meatDays);
+    const releaseMilk = calculateWithdrawalReleaseDate(recordDate, milkDays);
 
     transaction.create(recordRef, {
       createdByUid: uid, type, recordDate, vet, notes, nextDueDate,
@@ -228,6 +231,53 @@ export const recordAnimalTreatment = onCall({ enforceAppCheck: false }, async re
     transaction.update(animalRef, { updatedAt: FieldValue.serverTimestamp() });
   });
   return { id: recordRef.id };
+});
+
+/** Updates an unlinked treatment/deworming record and recalculates withdrawal release dates. */
+export const updateAnimalTreatment = onCall({ enforceAppCheck: false }, async request => {
+  const uid = requireUid(request);
+  const data = request.data ?? {};
+  const animalId = text(data.animalId, "Animal ID", 128);
+  const recordId = text(data.recordId, "Health record ID", 128);
+  const type = text(data.type, "Health record type", 32);
+  if (!["Treatment", "Deworming"].includes(type)) {
+    throw new HttpsError("invalid-argument", "This operation is for Treatment or Deworming records.");
+  }
+  const recordDate = isoDate(data.recordDate, "Record date");
+  const nextDueDate = data.nextDueDate ? isoDate(data.nextDueDate, "Next due date") : null;
+  const meatDays = withdrawalDays(data.meatWithdrawalDays, "Meat withdrawal days");
+  const milkDays = withdrawalDays(data.milkWithdrawalDays, "Milk withdrawal days");
+  const medicationName = optionalText(data.medicationName, 180);
+  const vet = optionalText(data.vet, 255);
+  const notes = optionalText(data.notes, 5000);
+  const db = getFirestore();
+  const animalRef = db.collection("animals").doc(animalId);
+  const recordRef = animalRef.collection("healthRecords").doc(recordId);
+
+  await db.runTransaction(async transaction => {
+    const animalSnapshot = await transaction.get(animalRef);
+    if (!animalSnapshot.exists || animalSnapshot.data()?.ownerUid !== uid) {
+      throw new HttpsError("not-found", "Animal not found.");
+    }
+    const recordSnapshot = await transaction.get(recordRef);
+    const record = recordSnapshot.data();
+    if (!recordSnapshot.exists || record?.createdByUid !== uid) {
+      throw new HttpsError("not-found", "Health record not found.");
+    }
+    if (typeof record.medicationId === "string" && record.medicationId) {
+      throw new HttpsError("failed-precondition", "Stock-linked treatment records cannot be edited. Delete and re-record to reverse stock safely.");
+    }
+    transaction.update(recordRef, {
+      type, recordDate, nextDueDate, vet, notes, medicationName,
+      medicationId: null, medicationBatch: null, quantityUsed: null, quantityUnit: null,
+      meatWithdrawalDays: meatDays, milkWithdrawalDays: milkDays,
+      meatReleaseDate: calculateWithdrawalReleaseDate(recordDate, meatDays),
+      milkReleaseDate: calculateWithdrawalReleaseDate(recordDate, milkDays),
+      updatedAt: FieldValue.serverTimestamp()
+    });
+    transaction.update(animalRef, { updatedAt: FieldValue.serverTimestamp() });
+  });
+  return { ok: true };
 });
 
 /** Deletes a treatment and restores any linked stock in the same transaction. */
