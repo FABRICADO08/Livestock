@@ -448,10 +448,14 @@ async function handleFormSubmit(e) {
         if (firebaseAnimalRepository) {
             const savedId = await firebaseAnimalRepository.saveMyAnimal(animal, id || null);
             document.getElementById('livestock-id').value = savedId;
-            for (const file of selectedPhotos) {
-                await firebaseAnimalRepository.uploadAnimalPhoto(savedId, file);
+            while (selectedPhotos.length > 0) {
+                const file = selectedPhotos[0];
+                const uploaded = await firebaseAnimalRepository.uploadAnimalPhoto(savedId, file);
+                firebasePhotoPaths.push(uploaded.path);
+                existingPhotoUrls.push(uploaded.url);
+                selectedPhotos.shift();
+                renderPhotoPreview();
             }
-            selectedPhotos = [];
             closePage();
             return;
         }
