@@ -35,6 +35,7 @@ import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.tasks.await
 import com.livestock.mobile.data.ApiClient
@@ -106,7 +107,7 @@ private fun LivestockApp() {
             0 -> Unit
             2 -> animals = ApiClient.api.marketplace()
             4 -> purchases = if (user?.role == "BUYER") ApiClient.api.myPurchases() else ApiClient.api.pendingPurchases()
-            5 -> notifications = ApiClient.api.notifications()
+            5 -> notifications = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyNotifications() else ApiClient.api.notifications()
             6 -> {
                 if (firebaseAnimalsEnabled) refreshOwnedAnimals()
                 else archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
@@ -133,6 +134,15 @@ private fun LivestockApp() {
             loading = true
             runCatching { loadTab() }.onFailure { error = it.message ?: "Could not load data" }
             loading = false
+        }
+    }
+
+    LaunchedEffect(user?.email, firebaseAnimalsEnabled) {
+        if (firebaseAnimalsEnabled) {
+            runCatching {
+                val token = FirebaseMessaging.getInstance().token.await()
+                firebaseAnimalRepository.registerMyFcmToken(token, "android")
+            }.onFailure { error = it.message ?: "Could not register push notifications" }
         }
     }
 
@@ -479,12 +489,16 @@ private fun LivestockApp() {
                                     Text("Notifications", style = MaterialTheme.typography.titleLarge)
                                     Button(onClick = {
                                         scope.launch {
-                                            runCatching { ApiClient.api.markAllNotificationsRead() }
-                                                .onSuccess { notifications = ApiClient.api.notifications() }
+                                            runCatching {
+                                                if (firebaseAnimalsEnabled) firebaseAnimalRepository.markAllMyNotificationsRead()
+                                                else ApiClient.api.markAllNotificationsRead()
+                                            }
+                                                .onSuccess { notifications = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyNotifications() else ApiClient.api.notifications() }
                                                 .onFailure { error = it.message }
                                         }
                                     }) { Text("Mark all read") }
                                 }
+                                if (notifications.isEmpty()) Text("No notifications yet.", style = MaterialTheme.typography.bodySmall)
                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(notifications) { item ->
                                         val notificationId = item["id"]?.toString().orEmpty()
@@ -496,8 +510,11 @@ private fun LivestockApp() {
                                                 if (item["read"] != true) {
                                                     Button(onClick = {
                                                         scope.launch {
-                                                            runCatching { ApiClient.api.markNotificationRead(notificationId) }
-                                                                .onSuccess { notifications = ApiClient.api.notifications() }
+                                                            runCatching {
+                                                                if (firebaseAnimalsEnabled) firebaseAnimalRepository.markMyNotificationRead(notificationId)
+                                                                else ApiClient.api.markNotificationRead(notificationId)
+                                                            }
+                                                                .onSuccess { notifications = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyNotifications() else ApiClient.api.notifications() }
                                                                 .onFailure { error = it.message }
                                                         }
                                                     }) { Text("Mark read") }
@@ -581,6 +598,10 @@ private fun LivestockApp() {
                                 Button(onClick = {
                                     scope.launch {
                                         runCatching { ApiClient.api.logout() }
+                                        if (firebaseAnimalsEnabled) runCatching {
+                                            val token = FirebaseMessaging.getInstance().token.await()
+                                            firebaseAnimalRepository.unregisterMyFcmToken(token)
+                                        }
                                         FirebaseAuth.getInstance().signOut()
                                         ApiClient.clearSession()
                                         user = null

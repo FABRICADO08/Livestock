@@ -222,6 +222,40 @@ class FirebaseLivestockRepository(
     )
    }.sortedByDescending { it["changedAt"] as? String ?: "" }
  }
+
+ suspend fun listMyNotifications():List<Map<String,Any?>> {
+  val u=uid()
+  return db.collection("notifications").whereEqualTo("ownerUid",u).get().await().documents.map { snapshot ->
+   val d=snapshot.data.orEmpty()
+   mapOf(
+    "id" to snapshot.id,
+    "title" to (d["title"] as? String).orEmpty(),
+    "message" to (d["body"] as? String).orEmpty(),
+    "read" to (d["isRead"] as? Boolean ?: false),
+    "createdAt" to (d["createdAt"] as? Timestamp)?.toDate()?.toInstant()?.toString().orEmpty(),
+    "targetPath" to (d["targetPath"] as? String).orEmpty(),
+    "type" to (d["type"] as? String).orEmpty()
+   )
+  }.sortedByDescending { it["createdAt"] as? String ?: "" }
+ }
+ suspend fun markMyNotificationRead(id:String) {
+  uid()
+  functions.getHttpsCallable("markMyNotificationRead").call(mapOf("notificationId" to id)).await()
+ }
+ suspend fun markAllMyNotificationsRead() {
+  listMyNotifications().filter { it["read"] != true }.forEach { item ->
+   val id=item["id"] as? String ?: return@forEach
+   markMyNotificationRead(id)
+  }
+ }
+ suspend fun registerMyFcmToken(token:String,platform:String="android") {
+  uid()
+  functions.getHttpsCallable("registerMyFcmToken").call(mapOf("token" to token,"platform" to platform)).await()
+ }
+ suspend fun unregisterMyFcmToken(token:String) {
+  uid()
+  functions.getHttpsCallable("unregisterMyFcmToken").call(mapOf("token" to token)).await()
+ }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
   val ref=db.collection("animals").document(id)
