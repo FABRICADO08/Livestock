@@ -92,21 +92,27 @@ class FirebaseLivestockRepository(
   val u=uid()
   val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
   require(parent["ownerUid"]==u){"Animal not found."}
-  if(!request.medication_id.isNullOrBlank()) {
-   require(recordId==null){"Stock-linked treatments cannot be edited; delete and re-record to reverse stock safely."}
-   require(request.type.trim() in setOf("Treatment","Deworming")){"Medication stock can only be linked to treatment or deworming."}
-   val result=functions.getHttpsCallable("recordAnimalTreatment").call(mapOf(
-    "animalId" to animalId,"type" to request.type.trim(),"recordDate" to request.record_date.trim(),
+  val type=request.type.trim()
+  val stockId=request.medication_id?.trim()?.takeIf { it.isNotBlank() }
+  if(type in setOf("Treatment","Deworming")) {
+   if(recordId!=null) require(stockId==null){"Stock-linked treatments cannot be edited; delete and re-record to reverse stock safely."}
+   val callableName=if(recordId==null) "recordAnimalTreatment" else "updateAnimalTreatment"
+   val payload=hashMapOf<String,Any?>(
+    "animalId" to animalId,"type" to type,"recordDate" to request.record_date.trim(),
     "nextDueDate" to request.next_due_date?.trim()?.ifBlank{null},
     "vet" to request.vet?.trim()?.ifBlank{null},"notes" to request.notes?.trim()?.ifBlank{null},
-    "stockId" to request.medication_id,"quantityUsed" to request.quantity_used,
+    "stockId" to stockId,"quantityUsed" to if(stockId!=null) request.quantity_used else null,
     "medicationName" to request.medication_name?.trim()?.ifBlank{null},
     "meatWithdrawalDays" to (request.meat_withdrawal_days?:0),
     "milkWithdrawalDays" to (request.milk_withdrawal_days?:0)
-   )).await()
+   )
+   if(recordId!=null) payload["recordId"]=recordId
+   val result=functions.getHttpsCallable(callableName).call(payload).await()
+   if(recordId!=null) return recordId
    val data=result.data as? Map<*,*> ?: error("Treatment was saved but no record ID was returned.")
    return data["id"] as? String ?: error("Treatment was saved but no record ID was returned.")
   }
+  require(stockId==null){"Medication stock can only be linked to treatment or deworming records."}
   val ref= db.collection("animals").document(animalId).collection("healthRecords").let { col -> recordId?.let{col.document(it)}?:col.document() }
   val existing=if(recordId==null)null else ref.get().await().data?:error("Health record not found.")
   if(existing!=null)require(existing["createdByUid"]==u){"Health record not found."}
