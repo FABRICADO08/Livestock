@@ -990,6 +990,59 @@
             </div>
         </div>
     </div>
+    <div class="modal fade" id="medicationMovementModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Record stock movement</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="medication-movement-title" class="fw-semibold"></p>
+                    <div class="mb-3">
+                        <label class="form-label" for="medication-movement-type">Movement type</label>
+                        <select class="form-select" id="medication-movement-type">
+                            <option value="RECEIPT">Stock received</option>
+                            <option value="ADJUSTMENT">Positive adjustment</option>
+                            <option value="WASTAGE">Wastage / disposal</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="medication-movement-quantity">Quantity</label>
+                        <input class="form-control" id="medication-movement-quantity" type="number" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="medication-movement-note">Reason / reference</label>
+                        <textarea class="form-control" id="medication-movement-note" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <p class="small text-muted mb-0">The stock balance is updated transactionally. Wastage reduces the available quantity; the balance cannot become negative.</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button class="btn btn-primary" id="save-medication-movement-btn">Save movement</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="medicationMovementHistoryModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Medication stock movement history</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Date</th><th>Movement</th><th>Change</th><th>Balance</th><th>Note</th></tr></thead>
+                            <tbody id="medication-movement-history-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer"><button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="healthRecordModal" tabindex="-1">
         <div class="modal-dialog modal-fullscreen-sm-down">
             <div class="modal-content">
