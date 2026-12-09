@@ -2,11 +2,15 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Intentionally deny all client access during the staged migration.
-    // Replace with tested UID, role, and farm-membership rules before enabling
-    // Firestore-backed application workflows in either client.
-    match /{document=**} {
-      allow read, write: if false;
+    function signedIn() { return request.auth != null; }
+
+    // Profiles are private to their Firebase UID. Admin SDK Functions own writes.
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
     }
+
+    // Domain data stays closed until ownership and farm-membership rules are tested.
+    match /{document=**} { allow read, write: if false; }
   }
 }
