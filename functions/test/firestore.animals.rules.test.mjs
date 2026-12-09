@@ -61,3 +61,51 @@ test("animal owner can read immutable health audit while other users cannot",asy
  await assertFails(getDoc(doc(otherDb,"animals","audit-animal","healthRecordAudit","event-1")));
  await assertFails(getDocs(collection(otherDb,"animals","audit-animal","healthRecordAudit")));
 });
+
+
+test("medication stock and movement documents are owner-readable and client-write denied",async()=>{
+ const ownerDb=env.authenticatedContext("stock-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await setDoc(doc(db,"medicationStocks","batch-1"),{
+   ownerUid:"stock-owner",productName:"Dewormer",batchNumber:"B-1",quantity:10,unit:"ml",
+   expiryDate:"2027-12-31",lowStockThreshold:2
+  });
+  await setDoc(doc(db,"medicationStocks","batch-1","movements","opening"),{
+   ownerUid:"stock-owner",type:"OPENING_BALANCE",quantityDelta:10,quantityAfter:10
+  });
+ });
+ const stock=doc(ownerDb,"medicationStocks","batch-1");
+ await assertSucceeds(getDoc(stock));
+ await assertSucceeds(getDocs(collection(ownerDb,"medicationStocks")));
+ await assertSucceeds(getDoc(doc(ownerDb,"medicationStocks","batch-1","movements","opening")));
+ await assertFails(setDoc(doc(ownerDb,"medicationStocks","forged"),{ownerUid:"stock-owner",quantity:100}));
+ await assertFails(updateDoc(stock,{quantity:999}));
+ await assertFails(deleteDoc(stock));
+ await assertFails(setDoc(doc(ownerDb,"medicationStocks","batch-1","movements","forged"),{ownerUid:"stock-owner"}));
+ const otherDb=env.authenticatedContext("stock-other").firestore();
+ await assertFails(getDoc(stock.withConverter(null)));
+ await assertFails(getDoc(doc(otherDb,"medicationStocks","batch-1")));
+ await assertFails(getDocs(collection(otherDb,"medicationStocks")));
+});
+
+test("stock-linked treatment records cannot be forged, altered or deleted by clients",async()=>{
+ const ownerDb=env.authenticatedContext("treatment-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await setDoc(doc(db,"animals","treated-animal"),animal("treatment-owner"));
+  await setDoc(doc(db,"animals","treated-animal","healthRecords","stock-treatment"),healthRecord("treatment-owner",{
+   type:"Treatment",medicationId:"stock-1",medicationName:"Dewormer",medicationBatch:"B-1",
+   quantityUsed:2,quantityUnit:"ml",meatWithdrawalDays:7,milkWithdrawalDays:0,
+   meatReleaseDate:"2026-12-16",milkReleaseDate:null
+  }));
+ });
+ const linked=doc(ownerDb,"animals","treated-animal","healthRecords","stock-treatment");
+ await assertSucceeds(updateDoc(linked,{notes:"Vet note added",updatedAt:new Date()}));
+ await assertFails(updateDoc(linked,{quantityUsed:1,updatedAt:new Date()}));
+ await assertFails(updateDoc(linked,{medicationId:null,updatedAt:new Date()}));
+ await assertFails(deleteDoc(linked));
+ await assertFails(setDoc(doc(ownerDb,"animals","treated-animal","healthRecords","forged-stock"),healthRecord("treatment-owner",{
+  type:"Treatment",medicationId:"stock-1",quantityUsed:1
+ })));
+});
