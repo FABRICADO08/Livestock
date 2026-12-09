@@ -172,7 +172,7 @@ class FirebaseLivestockRepository(
    val quantity=(d["quantity"] as? Number)?.toDouble()?:0.0
    val threshold=(d["lowStockThreshold"] as? Number)?.toDouble()?:0.0
    val expired=expiry.isNotBlank() && expiry<LocalDate.now().toString()
-   val expiring=!expired && runCatching { ChronoUnit.DAYS.between(LocalDate.now(),LocalDate.parse(expiry)) in 0..30 }.getOrDefault(false)
+   val expiring=!expired && runCatching { ChronoUnit.DAYS.between(LocalDate.now(),LocalDate.parse(expiry)) in 0L..30L }.getOrDefault(false)
    val low=quantity<=threshold
    val status=when { expired->"EXPIRED";expiring->"EXPIRING_SOON";low->"LOW_STOCK";else->"OK" }
    MedicationStockItem(
