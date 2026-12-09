@@ -1,4 +1,4 @@
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, Firestore, Transaction, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 type Request = { auth?: { uid: string } | null; data?: Record<string, unknown> };
@@ -19,14 +19,14 @@ function optionalText(value: unknown, max: number): string | null {
 }
 function isoDate(value: unknown, label: string): string {
   const date = text(value, label, 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) fail(`${label} must use YYYY-MM-DD.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`${label} must use YYYY-MM-DD.`);
   const parsed = new Date(`${date}T00:00:00.000Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) fail(`${label} is not a real calendar date.`);
   return date;
 }
 function amountMinor(value: unknown): number {
   const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
-  if (!/^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,2})?$/.test(raw)) fail("Amount must be a positive value with at most two decimal places.");
+  if (!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(raw)) fail("Amount must be a positive value with at most two decimal places.");
   const [whole, fraction = ""] = raw.split(".");
   const minor = Number(whole) * 100 + Number((fraction + "00").slice(0, 2));
   if (!Number.isSafeInteger(minor) || minor <= 0) fail("Amount must be greater than zero and within the supported limit.");
@@ -52,7 +52,7 @@ function transactionFields(data: Record<string, unknown>) {
     livestockId: optionalText(data.livestockId, 128)
   };
 }
-async function requireOwnedAnimal(db: FirebaseFirestore.Firestore, transaction: FirebaseFirestore.Transaction, animalId: string, uid: string) {
+async function requireOwnedAnimal(db: Firestore, transaction: Transaction, animalId: string, uid: string) {
   const ref = db.collection("animals").doc(animalId);
   const snapshot = await transaction.get(ref);
   if (!snapshot.exists || snapshot.data()?.ownerUid !== uid) {
