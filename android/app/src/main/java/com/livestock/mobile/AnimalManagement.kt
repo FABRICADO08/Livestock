@@ -304,7 +304,13 @@ fun HealthRecordsDialog(
                     }
                 }
                 Text(if (editingRecordId == null) "Add a health record" else "Edit health record", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(type, {
+                    type = it
+                    if (!it.equals("Treatment", true) && !it.equals("Deworming", true)) {
+                        medicationId = ""
+                        quantityUsed = ""
+                    }
+                }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(recordDate, { recordDate = it }, label = { Text("Record date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (type.equals("Treatment", true) || type.equals("Deworming", true)) {
                     Text(if (useFirebase) "Medication stock batch (optional; deduction is atomic)" else "Medication (optional)", style = MaterialTheme.typography.titleSmall)
@@ -692,6 +698,7 @@ fun MedicationStockDialog(
                                 val delta = if (movementType == "WASTAGE") -(parsedMovement ?: 0.0) else (parsedMovement ?: 0.0)
                                 firebaseRepository.adjustMyMedicationStock(item.id, movementType, delta, movementNote.trim().ifBlank { null })
                                 movements = firebaseRepository.listMyMedicationMovements(item.id)
+                                quantity = firebaseRepository.listMyMedicationStocks().firstOrNull { it.id == item.id }?.quantity?.toString() ?: quantity
                                 onSaved()
                                 movementQuantity = ""
                                 movementNote = ""
