@@ -30,7 +30,7 @@ async function loadNotifications() {
         const firebaseRepository = await getFirebaseNotificationRepository();
         if (firebaseRepository) {
             cachedNotifications = await firebaseRepository.listMyNotifications();
-            if (Notification.permission === "granted" && !firebaseForegroundUnsubscribe) {
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && !firebaseForegroundUnsubscribe) {
                 firebaseForegroundUnsubscribe = await firebaseRepository.subscribeToForegroundNotifications(async payload => {
                     await loadNotifications();
                     renderNotifications();
