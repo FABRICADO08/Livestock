@@ -778,11 +778,21 @@ function editHealthRecord(livestockId, record) {
 
 async function viewHealthRecordHistory(livestockId, recordId) {
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}/history`);
-        const history = await response.json().catch(() => []);
-        if (!response.ok) throw new Error(history.error || 'Could not load health record history');
-        const lines = history.map(item => `${item.action} · ${item.changed_at || ''} · ${item.changed_by_email || ''}\n${item.type || ''} · ${item.record_date || ''}\n${item.notes || ''}`);
-        window.alert(lines.join('\n\n') || 'No audit history available.');
+        let history;
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(livestockId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            history = await healthRepository.listMyHealthRecordAudit(livestockId, recordId);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}/history`);
+            history = await response.json().catch(() => []);
+            if (!response.ok) throw new Error(history.error || 'Could not load health record history');
+        }
+        const lines = history.map(item => {
+            const before = item.before ? JSON.stringify(item.before) : "—";
+            const after = item.after ? JSON.stringify(item.after) : "—";
+            return `${item.action} · ${item.changed_at || ''} · ${item.changed_by_email || item.actor_uid || ''}\\nBefore: ${before}\\nAfter: ${after}`;
+        });
+        window.alert(lines.join('\\n\\n') || 'No audit history available yet.');
     } catch (error) {
         showAlert(error.message, 'danger');
     }
