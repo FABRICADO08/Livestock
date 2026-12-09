@@ -303,6 +303,73 @@ class FirebaseLivestockRepository(
   functions.getHttpsCallable("deleteBreedingRecord").call(mapOf("animalId" to animalId,"recordId" to recordId)).await()
  }
 
+ private fun financePayload(input:Map<String,Any?>):Map<String,Any?> = mapOf(
+  "type" to input["type"],"transactionDate" to input["transaction_date"],
+  "amount" to input["amount"]?.toString(),"currency" to input["currency"],
+  "category" to input["category"],"description" to input["description"],
+  "paymentMethod" to input["payment_method"],"supplier" to input["supplier"],
+  "livestockId" to input["livestock_id"]
+ )
+ private fun minorToMoney(value:Any?):String {
+  val minor=(value as? Number)?.toLong()?:0L
+  return java.math.BigDecimal.valueOf(minor,2).setScale(2).toPlainString()
+ }
+ suspend fun listMyFinanceTransactions(from:String?,to:String?,category:String?,type:String?):Map<String,Any?> {
+  val u=uid()
+  val docs=db.collection("financeTransactions").whereEqualTo("ownerUid",u).get().await().documents
+  val transactions=docs.map { snapshot ->
+   val d=snapshot.data.orEmpty()
+   mapOf<String,Any?>(
+    "id" to snapshot.id,"type" to d["type"],
+    "transaction_date" to d["transactionDate"],
+    "amount" to minorToMoney(d["amountMinor"]),
+    "currency" to d["currency"],"category" to d["category"],
+    "description" to d["description"],"payment_method" to d["paymentMethod"],
+    "supplier" to d["supplier"],"livestock_id" to d["livestockId"],
+    "owner_email" to auth.currentUser?.email
+   )
+  }.filter { row ->
+   val date=row["transaction_date"]?.toString().orEmpty()
+   (from.isNullOrBlank() || date>=from) && (to.isNullOrBlank() || date<=to)
+    && (category.isNullOrBlank() || row["category"]?.toString().equals(category,true))
+    && (type.isNullOrBlank() || row["type"]?.toString().equals(type,true))
+  }.sortedByDescending { it["transaction_date"]?.toString().orEmpty() }
+  val currencies=transactions.map { it["currency"]?.toString()?: "ZAR" }.distinct()
+  val totals=currencies.associateWith { currency ->
+   val rows=transactions.filter { (it["currency"]?.toString()?: "ZAR")==currency }
+   val income=rows.filter { it["type"]=="INCOME" }.sumOf { ((it["amount"]?.toString()?.toBigDecimalOrNull()?:java.math.BigDecimal.ZERO)*java.math.BigDecimal(100)).toLong() }
+   val expenses=rows.filter { it["type"]=="EXPENSE" }.sumOf { ((it["amount"]?.toString()?.toBigDecimalOrNull()?:java.math.BigDecimal.ZERO)*java.math.BigDecimal(100)).toLong() }
+   mapOf("income" to minorToMoney(income),"expenses" to minorToMoney(expenses),"net" to minorToMoney(income-expenses))
+  }
+  return mapOf("transactions" to transactions,"totals_by_currency" to totals,"farm_options" to emptyList<Map<String,Any?>>())
+ }
+ suspend fun createMyFinanceTransaction(input:Map<String,Any?>):String {
+  val data=functions.getHttpsCallable("createFarmTransaction").call(financePayload(input)).await().data as? Map<*,*> ?: error("Transaction saved without an ID.")
+  return data["id"] as? String ?: error("Transaction saved without an ID.")
+ }
+ suspend fun updateMyFinanceTransaction(id:String,input:Map<String,Any?>) {
+  val payload=financePayload(input).toMutableMap();payload["transactionId"]=id
+  functions.getHttpsCallable("updateFarmTransaction").call(payload).await()
+ }
+ suspend fun deleteMyFinanceTransaction(id:String) {
+  functions.getHttpsCallable("deleteFarmTransaction").call(mapOf("transactionId" to id)).await()
+ }
+ suspend fun listMyFinanceAllocations(transactionId:String):List<Map<String,Any?>> {
+  val u=uid()
+  return db.collection("financeAllocations").whereEqualTo("ownerUid",u).get().await().documents
+   .filter { it.getString("transactionId")==transactionId }
+   .map { snapshot ->
+    val d=snapshot.data.orEmpty()
+    mapOf("id" to snapshot.id,"livestock_id" to d["livestockId"],"amount" to minorToMoney(d["amountMinor"]))
+   }
+ }
+ suspend fun replaceMyFinanceAllocations(transactionId:String,rows:List<Map<String,String>>) {
+  val payload=mapOf("transactionId" to transactionId,"allocations" to rows.map { row ->
+   mapOf("livestockId" to row["livestock_id"],"amount" to row["amount"])
+  })
+  functions.getHttpsCallable("replaceFarmTransactionAllocations").call(payload).await()
+ }
+
  suspend fun listMyWeightRecords(animalId:String):List<WeightRecordItem> {
   val u=uid()
   val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
