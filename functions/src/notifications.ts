@@ -26,7 +26,7 @@ export function isPregnancyActive(
   events: Array<{ eventType?: unknown; eventDate?: unknown; outcome?: unknown }>
 ): boolean {
   return !events.some(event => {
-    if (typeof event.eventDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(event.eventDate)) return false;
+    if (typeof event.eventDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(event.eventDate)) return false;
     if (event.eventType === "MATING") return event.eventDate > confirmationDate;
     if (event.eventType === "BIRTH") return event.eventDate >= confirmationDate;
     return event.eventType === "PREGNANCY_OUTCOME"
