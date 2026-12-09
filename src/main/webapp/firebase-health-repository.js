@@ -99,3 +99,24 @@ export async function deleteMyHealthRecord(animalId, recordId) {
     if (!snapshot.exists() || snapshot.data().createdByUid !== userId) throw new Error("Health record not found.");
     await deleteDoc(ref);
 }
+
+export async function listMyHealthRecordAudit(animalId, recordId) {
+    await assertAnimalOwner(animalId);
+    const entries = await getDocs(query(
+        collection(db, "animals", animalId, "healthRecordAudit"),
+        orderBy("changedAt", "desc")
+    ));
+    return entries.docs.map(snapshot => {
+        const value = snapshot.data();
+        return {
+            id: snapshot.id,
+            action: value.action,
+            actor_uid: value.actorUid,
+            changed_at: value.changedAt?.toDate?.().toISOString?.() || "",
+            before: value.before || null,
+            after: value.after || null
+        };
+    }).filter(entry => entry.id && entries.docs.some(snapshot =>
+        snapshot.id === entry.id && snapshot.data().recordId === recordId
+    ));
+}
