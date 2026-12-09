@@ -35,7 +35,8 @@ async function loadNotifications() {
                     await loadNotifications();
                     renderNotifications();
                     const title = payload.notification?.title || "Livestock reminder";
-                    showAlert(title, "info");
+                    const body = payload.notification?.body || "";
+                    showAlert(body ? `${title}: ${body}` : title, "info");
                 });
             }
             return;
@@ -156,7 +157,9 @@ async function enableWebPushNotifications() {
             firebaseForegroundUnsubscribe = await repository.subscribeToForegroundNotifications(async payload => {
                 await loadNotifications();
                 renderNotifications();
-                showAlert(payload.notification?.title || "Livestock reminder", "info");
+                const title = payload.notification?.title || "Livestock reminder";
+                const body = payload.notification?.body || "";
+                showAlert(body ? `${title}: ${body}` : title, "info");
             });
         }
         showAlert("Web push notifications are enabled on this browser.", "success");
