@@ -634,8 +634,10 @@ async function loadHealthRecordsIntoDetail(animal) {
                 const edit = document.createElement('button');
                 edit.className = 'btn btn-sm btn-outline-primary';
                 edit.textContent = 'Edit';
-                edit.addEventListener('click', () => editHealthRecord(animal.id, record));
-                actions.appendChild(edit);
+                if (!(animal.firebaseOwned && record.medication_id)) {
+                    edit.addEventListener('click', () => editHealthRecord(animal.id, record));
+                    actions.appendChild(edit);
+                }
                 const history = document.createElement('button');
                 history.className = 'btn btn-sm btn-outline-secondary';
                 history.textContent = 'History';
@@ -703,7 +705,7 @@ function openHealthRecordModal(livestockId) {
     document.getElementById('hr-milk-withdrawal').value = '0';
     toggleTreatmentFields();
     configureFirebaseTreatmentFields(!!animal.firebaseOwned);
-    if (!animal.firebaseOwned) loadMedicationOptions();
+    loadMedicationOptions();
     document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('hr-next-due').value = '';
     document.getElementById('hr-vet').value = '';
@@ -715,14 +717,20 @@ async function loadMedicationOptions() {
     const select = document.getElementById('hr-medication-id');
     if (!select) return;
     try {
-        const response = await fetch('/api/medications');
-        const items = await response.json().catch(() => []);
-        if (!response.ok) throw new Error('Could not load medication stock');
+        let items;
+        if (currentDetailAnimal?.firebaseOwned) {
+            const medicationRepository = await import("./firebase-medication-repository.js");
+            items = await medicationRepository.listMyMedicationStocks();
+        } else {
+            const response = await fetch('/api/medications');
+            items = await response.json().catch(() => []);
+            if (!response.ok) throw new Error('Could not load medication stock');
+        }
         select.innerHTML = '<option value="">No stock item selected</option>';
         items.forEach(item => {
             const option = document.createElement('option');
             option.value = item.id;
-            option.textContent = `${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}${item.status === 'EXPIRED' ? ' · EXPIRED' : ''}`;
+            option.textContent = `${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}${item.is_expired ? ' · EXPIRED' : ''}`;
             option.disabled = item.is_expired || item.quantity <= 0;
             select.appendChild(option);
         });
@@ -738,17 +746,29 @@ function toggleTreatmentFields() {
     if (panel) panel.style.display = visible ? 'block' : 'none';
 }
 
-function configureFirebaseTreatmentFields(firebaseOwned) {
+function configureFirebaseTreatmentFields(firebaseOwned, stockLinked = false) {
     const stockLabel = document.querySelector('label[for="hr-medication-id"]');
     const stockSelect = document.getElementById('hr-medication-id');
     const quantityInput = document.getElementById('hr-quantity-used');
-    if (stockLabel) stockLabel.hidden = firebaseOwned;
-    if (stockSelect) stockSelect.hidden = firebaseOwned;
-    if (quantityInput?.parentElement) quantityInput.parentElement.hidden = firebaseOwned;
+    if (stockLabel) stockLabel.hidden = false;
+    if (stockSelect) {
+        stockSelect.hidden = false;
+        stockSelect.disabled = stockLinked;
+    }
+    if (quantityInput?.parentElement) quantityInput.parentElement.hidden = false;
+    if (quantityInput) {
+        quantityInput.disabled = stockLinked || (firebaseOwned && !stockSelect?.value);
+        quantityInput.readOnly = stockLinked;
+    }
     const guidance = document.querySelector('#hr-treatment-fields .form-text');
     if (guidance) guidance.textContent = firebaseOwned
-        ? 'Medication stock deductions and calculated release dates are not enabled for Firebase records yet. Follow veterinary and product-label guidance.'
+        ? 'Select a medication batch to deduct stock atomically. Withdrawal release dates are calculated by the trusted backend. Follow veterinary and product-label guidance.'
         : 'Enter the exact withdrawal periods from the product label or veterinarian. The system calculates release dates; it does not prescribe treatment.';
+    if (stockSelect && firebaseOwned) {
+        stockSelect.onchange = () => {
+            if (quantityInput) quantityInput.disabled = stockLinked || !stockSelect.value;
+        };
+    }
 }
 
 function editHealthRecord(livestockId, record) {
@@ -768,10 +788,12 @@ function editHealthRecord(livestockId, record) {
     document.getElementById('hr-milk-withdrawal').value = record.milk_withdrawal_days ?? 0;
     toggleTreatmentFields();
     const firebaseOwned = !!currentDetailAnimal?.firebaseOwned;
-    configureFirebaseTreatmentFields(firebaseOwned);
-    if (!firebaseOwned) {
-        loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
-    }
+    const stockLinked = firebaseOwned && !!record.medication_id;
+    configureFirebaseTreatmentFields(firebaseOwned, stockLinked);
+    loadMedicationOptions().then(() => {
+        document.getElementById('hr-medication-id').value = record.medication_id || '';
+        configureFirebaseTreatmentFields(firebaseOwned, stockLinked);
+    });
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-check2-circle"></i> Update Record';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
 }
@@ -819,9 +841,7 @@ async function saveHealthRecord() {
         if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(pendingHealthRecordAnimalId)) {
             const healthRepository = await import("./firebase-health-repository.js");
             await healthRepository.saveMyHealthRecord(pendingHealthRecordAnimalId, recordId || null, {
-                ...body,
-                medication_id: null,
-                quantity_used: null
+                ...body
             });
         } else {
             const response = await fetch(
