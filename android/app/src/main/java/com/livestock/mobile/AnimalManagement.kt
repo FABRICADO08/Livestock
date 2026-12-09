@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 fun AnimalEditorDialog(
     animal: LivestockItem?,
     isAdmin: Boolean = false,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -159,7 +160,33 @@ fun AnimalEditorDialog(
                     scope.launch {
                         saving = true
                         runCatching {
-                            if (animal == null) ApiClient.api.createLivestock(payload)
+                            if (useFirebase) {
+                                require(!isAdmin) { "Admin seller assignment is not available in the owner-only Firebase workflow." }
+                                val values = mapOf(
+                                    "species" to payload.species,
+                                    "breed" to payload.breed,
+                                    "weight" to payload.weight,
+                                    "healthStatus" to payload.health_status,
+                                    "gender" to payload.gender,
+                                    "classification" to payload.classification,
+                                    "dateOfBirth" to payload.date_of_birth,
+                                    "acquisitionDate" to payload.acquisition_date,
+                                    "productionType" to payload.production_type,
+                                    "vaccinationStatus" to payload.vaccination_status,
+                                    "status" to payload.status,
+                                    "location" to payload.location,
+                                    "idTag" to payload.id_tag,
+                                    "rfidTag" to payload.rfid_tag,
+                                    "colorMarkings" to payload.color_markings,
+                                    "damId" to payload.dam_id,
+                                    "sireId" to payload.sire_id,
+                                    "notes" to payload.notes,
+                                    "forSale" to payload.for_sale,
+                                    "price" to payload.price
+                                )
+                                com.livestock.mobile.data.FirebaseLivestockRepository()
+                                    .saveMyAnimal(animal?.id, values)
+                            } else if (animal == null) ApiClient.api.createLivestock(payload)
                             else ApiClient.api.updateLivestock(animal.id, payload)
                         }.onSuccess { onSaved() }
                             .onFailure { onError(it.message ?: "Could not save animal") }
