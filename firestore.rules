@@ -147,6 +147,7 @@ service cloud.firestore {
      && d.measuredAt is string && d.measuredAt.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
      && d.createdAt is timestamp && d.updatedAt is timestamp
      && d.deleted is bool
+     && (d.deleted == false || (d.deletedAt is timestamp && d.deletedByUid == request.auth.uid))
      && (!("notes" in d) || d.notes == null || (d.notes is string && d.notes.size() <= 5000))
      && (!("source" in d) || d.source == null || (d.source is string && d.source.size() <= 120))
      && (!("deletedAt" in d) || d.deletedAt == null || d.deletedAt is timestamp)
