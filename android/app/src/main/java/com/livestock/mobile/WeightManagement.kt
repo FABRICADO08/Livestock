@@ -191,7 +191,10 @@ fun WeightHistoryDialog(
             confirmButton = {
                 Button(onClick = {
                     scope.launch {
-                        runCatching { ApiClient.api.deleteWeightRecord(animal.id, target.id) }
+                        runCatching {
+                            if (useFirebase) firebaseRepository.removeMyWeightRecord(animal.id, target.id)
+                            else ApiClient.api.deleteWeightRecord(animal.id, target.id)
+                        }
                             .onSuccess { deleteTarget = null; refresh() }
                             .onFailure { onError(it.message ?: "Could not remove measurement.") }
                     }
