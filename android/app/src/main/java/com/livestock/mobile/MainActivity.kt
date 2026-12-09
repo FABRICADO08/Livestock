@@ -384,22 +384,23 @@ private fun LivestockApp() {
                                                         Button(onClick = {
                                                             scope.launch {
                                                                 runCatching {
-                                                                    ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ARCHIVED"))
-                                                                    allAnimals = ApiClient.api.livestockByStatus("ALL")
-                                                                    archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
+                                                                    if (firebaseAnimalsEnabled) firebaseAnimalRepository.updateMyAnimalStatus(animal.id, "ARCHIVED")
+                                                                    else ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ARCHIVED"))
+                                                                    refreshOwnedAnimals()
                                                                 }.onSuccess { error = "Animal archived." }
                                                                     .onFailure { error = it.message ?: "Could not archive animal." }
                                                             }
                                                         }) { Text("Archive") }
-                                                        Button(onClick = { healthAnimal = animal }) { Text("Health records") }
-                                                        Button(onClick = { weightAnimal = animal }) { Text("Weight history") }
+                                                        Button(enabled = !firebaseAnimalsEnabled, onClick = { healthAnimal = animal }) { Text("Health records") }
+                                                        Button(enabled = !firebaseAnimalsEnabled, onClick = { weightAnimal = animal }) { Text("Weight history") }
                                                         if (animal.gender.equals("Female", ignoreCase = true)) {
-                                                            Button(onClick = { breedingAnimal = animal }) { Text("Breeding history") }
+                                                            Button(enabled = !firebaseAnimalsEnabled, onClick = { breedingAnimal = animal }) { Text("Breeding history") }
                                                         }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         if (user?.role != "BUYER") {
-                                                            Button(onClick = { financialAnimal = animal }) { Text("Financials") }
+                                                            Button(enabled = !firebaseAnimalsEnabled, onClick = { financialAnimal = animal }) { Text("Financials") }
                                                         }
+                                                        if (firebaseAnimalsEnabled) Text("Health, weight, breeding and finance records are still on the legacy service and are disabled for Firebase-only animals.", style = MaterialTheme.typography.bodySmall)
                                                         Button(onClick = {
                                                             scope.launch {
                                                                 runCatching {
@@ -524,9 +525,9 @@ private fun LivestockApp() {
                                                 Button(onClick = {
                                                     scope.launch {
                                                         runCatching {
-                                                            ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ACTIVE"))
-                                                            archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
-                                                            allAnimals = ApiClient.api.livestockByStatus("ALL")
+                                                            if (firebaseAnimalsEnabled) firebaseAnimalRepository.updateMyAnimalStatus(animal.id, "ACTIVE")
+                                                            else ApiClient.api.updateLivestockStatus(animal.id, mapOf("status" to "ACTIVE"))
+                                                            refreshOwnedAnimals()
                                                         }.onSuccess { error = "Animal restored to the active herd." }
                                                             .onFailure { error = it.message ?: "Could not restore animal." }
                                                     }
@@ -639,6 +640,7 @@ private fun LivestockApp() {
     photoAnimal?.let { selected ->
         PhotoManagerDialog(
             animal = selected,
+            useFirebase = firebaseAnimalsEnabled,
             onDismiss = { photoAnimal = null },
             onError = { error = it }
         )
