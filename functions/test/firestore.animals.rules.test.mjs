@@ -42,3 +42,22 @@ test("health record validation rejects unsupported types, invalid dates, linked 
  await assertFails(setDoc(doc(base,"linked-stock"),healthRecord("health-owner",{type:"Treatment",medicationId:"stock-1"})));
  await assertFails(setDoc(doc(db,"animals","health-validation-animal","healthRecordAudit","forged"),{action:"CREATED",changedByUid:"health-owner"}));
 });
+
+
+test("animal owner can read immutable health audit while other users cannot",async()=>{
+ const ownerDb=env.authenticatedContext("audit-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await setDoc(doc(db,"animals","audit-animal"),animal("audit-owner"));
+  await setDoc(doc(db,"animals","audit-animal","healthRecordAudit","event-1"),{
+   eventId:"event-1",action:"CREATED",actorUid:"audit-owner",recordId:"record-1",
+   before:null,after:{type:"Vaccination"},changedAt:new Date()
+  });
+ });
+ await assertSucceeds(getDoc(doc(ownerDb,"animals","audit-animal","healthRecordAudit","event-1")));
+ await assertSucceeds(getDocs(collection(ownerDb,"animals","audit-animal","healthRecordAudit")));
+ await assertFails(setDoc(doc(ownerDb,"animals","audit-animal","healthRecordAudit","forged"),{action:"FORGED"}));
+ const otherDb=env.authenticatedContext("not-audit-owner").firestore();
+ await assertFails(getDoc(doc(otherDb,"animals","audit-animal","healthRecordAudit","event-1")));
+ await assertFails(getDocs(collection(otherDb,"animals","audit-animal","healthRecordAudit")));
+});
