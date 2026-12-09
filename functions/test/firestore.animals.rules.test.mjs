@@ -36,7 +36,7 @@ test("health records cannot cross animal ownership boundaries",async()=>{
 test("health record validation rejects unsupported types, invalid dates, linked stock and client audit writes",async()=>{
  const db=env.authenticatedContext("health-owner").firestore();
  await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),"animals","health-validation-animal"),animal("health-owner")));
- const base=doc(db,"animals","health-validation-animal","healthRecords");
+ const base=collection(db,"animals","health-validation-animal","healthRecords");
  await assertFails(setDoc(doc(base,"bad-type"),healthRecord("health-owner",{type:"Surgery"})));
  await assertFails(setDoc(doc(base,"bad-date"),healthRecord("health-owner",{recordDate:"09-12-2026"})));
  await assertFails(setDoc(doc(base,"linked-stock"),healthRecord("health-owner",{type:"Treatment",medicationId:"stock-1"})));
