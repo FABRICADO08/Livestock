@@ -367,6 +367,37 @@ fun HealthRecordsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+    reversalRecord?.let { selectedRecord ->
+        AlertDialog(
+            onDismissRequest = { reversalRecord = null },
+            title = { Text("Reverse treatment and restore stock?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This removes the treatment record and restores ${selectedRecord.quantity_used ?: 0.0} ${selectedRecord.quantity_unit.orEmpty()} to the linked medication batch. Enter a reason for the stock reversal.")
+                    OutlinedTextField(
+                        value = reversalReason,
+                        onValueChange = { reversalReason = it },
+                        label = { Text("Reversal reason *") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+            },
+            confirmButton = {
+                Button(enabled = reversalReason.isNotBlank(), onClick = {
+                    scope.launch {
+                        runCatching {
+                            firebaseRepository.deleteMyHealthRecord(animal.id, selectedRecord.id, reversalReason.trim())
+                        }.onSuccess {
+                            reversalRecord = null
+                            runCatching { refresh() }.onFailure { onError(it.message ?: "Refresh failed") }
+                        }.onFailure { onError(it.message ?: "Could not reverse treatment") }
+                    }
+                }) { Text("Confirm reversal") }
+            },
+            dismissButton = { TextButton(onClick = { reversalRecord = null }) { Text("Cancel") } }
+        )
+    }
     if (!useFirebase) auditEntries?.let { entries ->
         AlertDialog(
             onDismissRequest = { auditEntries = null },
