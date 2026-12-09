@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 fun AnimalEditorDialog(
     animal: LivestockItem?,
     isAdmin: Boolean = false,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -118,8 +119,8 @@ fun AnimalEditorDialog(
                     }
                 }
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Checkbox(checked = forSale, onCheckedChange = { forSale = it })
-                    Text("List this animal for sale")
+                    Checkbox(checked = if (useFirebase) false else forSale, onCheckedChange = { forSale = it }, enabled = !useFirebase)
+                    Text(if (useFirebase) "Marketplace listing is unavailable until trusted Firebase publishing is enabled." else "List this animal for sale")
                 }
                 OutlinedTextField(price, { price = it }, label = { Text("Asking price (ZAR)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -159,7 +160,33 @@ fun AnimalEditorDialog(
                     scope.launch {
                         saving = true
                         runCatching {
-                            if (animal == null) ApiClient.api.createLivestock(payload)
+                            if (useFirebase) {
+                                require(!isAdmin) { "Admin seller assignment is not available in the owner-only Firebase workflow." }
+                                val values = mapOf(
+                                    "species" to payload.species,
+                                    "breed" to payload.breed,
+                                    "weight" to payload.weight,
+                                    "healthStatus" to payload.health_status,
+                                    "gender" to payload.gender,
+                                    "classification" to payload.classification,
+                                    "dateOfBirth" to payload.date_of_birth,
+                                    "acquisitionDate" to payload.acquisition_date,
+                                    "productionType" to payload.production_type,
+                                    "vaccinationStatus" to payload.vaccination_status,
+                                    "status" to payload.status,
+                                    "location" to payload.location,
+                                    "idTag" to payload.id_tag,
+                                    "rfidTag" to payload.rfid_tag,
+                                    "colorMarkings" to payload.color_markings,
+                                    "damId" to payload.dam_id,
+                                    "sireId" to payload.sire_id,
+                                    "notes" to payload.notes,
+                                    "forSale" to false,
+                                    "price" to payload.price
+                                )
+                                com.livestock.mobile.data.FirebaseLivestockRepository()
+                                    .saveMyAnimal(animal?.id, values)
+                            } else if (animal == null) ApiClient.api.createLivestock(payload)
                             else ApiClient.api.updateLivestock(animal.id, payload)
                         }.onSuccess { onSaved() }
                             .onFailure { onError(it.message ?: "Could not save animal") }
@@ -348,13 +375,25 @@ fun HealthRecordsDialog(
 @Composable
 fun PhotoManagerDialog(
     animal: LivestockItem,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onError: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photos by remember(animal.id) { mutableStateOf(animal.photo_urls) }
+    var photoPaths by remember(animal.id) { mutableStateOf<List<String>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
+    val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
+
+    LaunchedEffect(animal.id, useFirebase) {
+        if (useFirebase) {
+            runCatching {
+                photoPaths = firebaseRepository.listMyAnimalPhotoPaths(animal.id)
+                photos = photoPaths.map { firebaseRepository.getAnimalPhotoUrl(it) }
+            }.onFailure { onError(it.message ?: "Could not load Firebase photos") }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -365,9 +404,16 @@ fun PhotoManagerDialog(
                         ?: error("Could not read selected image")
                     require(bytes.size <= 5 * 1024 * 1024) { "Images must be 5 MB or smaller." }
                     val body = bytes.toRequestBody("application/octet-stream".toMediaTypeOrNull())
-                    val part = MultipartBody.Part.createFormData("file", "animal-photo", body)
-                    ApiClient.api.uploadPhoto(animal.id, part)
-                    ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                    if (useFirebase) {
+                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                        firebaseRepository.uploadAnimalPhoto(animal.id, uri, mime, bytes.size.toLong())
+                        photoPaths = firebaseRepository.listMyAnimalPhotoPaths(animal.id)
+                        photoPaths.map { firebaseRepository.getAnimalPhotoUrl(it) }
+                    } else {
+                        val part = MultipartBody.Part.createFormData("file", "animal-photo", body)
+                        ApiClient.api.uploadPhoto(animal.id, part)
+                        ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                    }
                 }.onSuccess { photos = it }
                     .onFailure { onError(it.message ?: "Photo upload failed") }
                 busy = false
@@ -381,7 +427,7 @@ fun PhotoManagerDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${photos.size} of 5 photos")
-                photos.forEach { url ->
+                photos.forEachIndexed { index, url ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -394,8 +440,14 @@ fun PhotoManagerDialog(
                                 scope.launch {
                                     busy = true
                                     runCatching {
-                                        ApiClient.api.deletePhoto(animal.id, photoId)
-                                        ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                                        if (useFirebase) {
+                                            firebaseRepository.removeAnimalPhoto(animal.id, photoPaths[index])
+                                            photoPaths = firebaseRepository.listMyAnimalPhotoPaths(animal.id)
+                                            photoPaths.map { firebaseRepository.getAnimalPhotoUrl(it) }
+                                        } else {
+                                            ApiClient.api.deletePhoto(animal.id, photoId)
+                                            ApiClient.api.livestock().firstOrNull { it.id == animal.id }?.photo_urls.orEmpty()
+                                        }
                                     }.onSuccess { photos = it }
                                         .onFailure { onError(it.message ?: "Could not remove photo") }
                                     busy = false
