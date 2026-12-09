@@ -129,6 +129,27 @@ class FirebaseLivestockRepository(
   }
   return ref.id
  }
+
+ suspend fun listMyHealthRecordAudit(animalId:String,recordId:String):List<Map<String,Any?>> {
+  val u=uid()
+  val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(parent["ownerUid"]==u){"Animal not found."}
+  return db.collection("animals").document(animalId).collection("healthRecordAudit")
+   .orderBy("changedAt",com.google.firebase.firestore.Query.Direction.DESCENDING).get().await().documents
+   .filter { it.getString("recordId")==recordId }.map { snapshot ->
+    val d=snapshot.data.orEmpty()
+    val before=d["before"] as? Map<*,*>
+    val after=d["after"] as? Map<*,*>
+    mapOf(
+     "action" to (d["action"] as? String).orEmpty(),
+     "changed_at" to (d["changedAt"] as? Timestamp)?.toDate()?.toString().orEmpty(),
+     "changed_by_email" to (d["actorUid"] as? String).orEmpty(),
+     "type" to (after?.get("type") as? String ?: before?.get("type") as? String).orEmpty(),
+     "record_date" to (after?.get("recordDate") as? String ?: before?.get("recordDate") as? String).orEmpty(),
+     "notes" to (after?.get("notes") as? String ?: before?.get("notes") as? String).orEmpty()
+    )
+   }
+ }
  suspend fun deleteMyHealthRecord(animalId:String,recordId:String,reason:String?=null) {
   val u=uid()
   val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
