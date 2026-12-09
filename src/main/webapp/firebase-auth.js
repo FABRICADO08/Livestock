@@ -11,8 +11,8 @@ const firebaseConfig = {
     appId: "1:1083066632992:web:ddec1cea2fe8eb6b4c2545",
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
 const functions = getFunctions(app);
 
 export async function establishFirebaseIdentity(googleIdToken) {
@@ -27,6 +27,4 @@ export async function clearFirebaseIdentity() {
     if (auth.currentUser) await signOut(auth);
 }
 
-// The existing Spring session remains a compatibility bridge until all
-// application workflows have moved to Firebase and parity tests pass.
 window.livestockFirebaseSignOut = clearFirebaseIdentity;
