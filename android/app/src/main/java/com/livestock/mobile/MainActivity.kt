@@ -585,7 +585,7 @@ private fun LivestockApp() {
                                     }
                                 }
                             }
-                            8 -> FinanceScreen(isAdmin = user?.role == "ADMIN")
+                            8 -> FinanceScreen(isAdmin = user?.role == "ADMIN", useFirebase = firebaseAnimalsEnabled)
                             else -> {
                                 Text("Account", style = MaterialTheme.typography.titleLarge)
                                 Text(user?.email.orEmpty())
