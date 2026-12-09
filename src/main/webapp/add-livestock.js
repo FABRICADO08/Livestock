@@ -255,12 +255,9 @@ async function loadAnimalForEdit() {
         } else {
             const response = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
             if (response.status === 404) {
-            showAlert('Record not found', 'danger');
-            return;
-        }
-        if (!response.ok) {
-            throw new Error('Could not load record');
-        }
+                showAlert('Record not found', 'danger');
+                return;
+            }
             if (!response.ok) {
                 throw new Error('Could not load record');
             }
@@ -450,6 +447,7 @@ async function handleFormSubmit(e) {
     try {
         if (firebaseAnimalRepository) {
             const savedId = await firebaseAnimalRepository.saveMyAnimal(animal, id || null);
+            document.getElementById('livestock-id').value = savedId;
             for (const file of selectedPhotos) {
                 await firebaseAnimalRepository.uploadAnimalPhoto(savedId, file);
             }
