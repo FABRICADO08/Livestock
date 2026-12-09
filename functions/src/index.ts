@@ -85,3 +85,8 @@ export {
   markMyNotificationRead,
   scheduledLivestockReminders
 } from "./notifications.js";
+
+export {
+  auditWeightRecordCreated,
+  auditWeightRecordUpdated
+} from "./weightAudit.js";
