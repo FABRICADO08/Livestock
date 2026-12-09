@@ -86,8 +86,7 @@ export async function listMyMedicationMovements(stockId) {
     uid();
     const result = await getDocs(query(
         collection(db, "medicationStocks", stockId, "movements"),
-        where("ownerUid", "==", uid()),
-        orderBy("changedAt", "desc")
+        where("ownerUid", "==", uid())
     ));
     return result.docs.map(snapshot => {
         const data = snapshot.data();
@@ -99,5 +98,5 @@ export async function listMyMedicationMovements(stockId) {
             note: data.note || "",
             changed_at: data.changedAt?.toDate?.().toISOString?.() || ""
         };
-    });
+    }).sort((a, b) => b.changed_at.localeCompare(a.changed_at));
 }
