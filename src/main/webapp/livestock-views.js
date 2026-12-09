@@ -656,9 +656,18 @@ async function loadHealthRecordsIntoDetail(animal) {
             meta.className = 'text-muted';
             const parts = [];
             if (record.vet) parts.push(`Vet: ${record.vet}`);
+            if (record.medication_name) parts.push(`Medication: ${record.medication_name}`);
             if (record.next_due_date) parts.push(`Next due: ${record.next_due_date}`);
+            if (animal.firebaseOwned && record.meat_withdrawal_days > 0) parts.push(`Meat withdrawal: ${record.meat_withdrawal_days} days`);
+            if (animal.firebaseOwned && record.milk_withdrawal_days > 0) parts.push(`Milk withdrawal: ${record.milk_withdrawal_days} days`);
             meta.textContent = parts.join(' · ') || ' ';
             item.appendChild(meta);
+            if (animal.firebaseOwned && ((record.meat_withdrawal_days || 0) > 0 || (record.milk_withdrawal_days || 0) > 0)) {
+                const warning = document.createElement('div');
+                warning.className = 'alert alert-warning py-2 mt-2 mb-0';
+                warning.textContent = 'Withdrawal periods are recorded, but Firebase release dates are not calculated yet. Follow the veterinarian and product label before sale or consumption.';
+                item.appendChild(warning);
+            }
             if (record.meat_withdrawal_active || record.milk_withdrawal_active) {
                 const warning = document.createElement('div');
                 warning.className = 'alert alert-warning py-2 mt-2 mb-0';
