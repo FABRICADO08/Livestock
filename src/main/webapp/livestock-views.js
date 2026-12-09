@@ -636,13 +636,11 @@ async function loadHealthRecordsIntoDetail(animal) {
                 edit.textContent = 'Edit';
                 edit.addEventListener('click', () => editHealthRecord(animal.id, record));
                 actions.appendChild(edit);
-                if (!animal.firebaseOwned) {
-                    const history = document.createElement('button');
-                    history.className = 'btn btn-sm btn-outline-secondary';
-                    history.textContent = 'History';
-                    history.addEventListener('click', () => viewHealthRecordHistory(animal.id, record.id));
-                    actions.appendChild(history);
-                }
+                const history = document.createElement('button');
+                history.className = 'btn btn-sm btn-outline-secondary';
+                history.textContent = 'History';
+                history.addEventListener('click', () => viewHealthRecordHistory(animal.id, record.id));
+                actions.appendChild(history);
                 const del = document.createElement('button');
                 del.className = 'btn btn-sm btn-outline-danger';
                 del.innerHTML = '<i class="bi bi-trash"></i>';
