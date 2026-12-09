@@ -101,8 +101,12 @@ class FirebaseLivestockRepository(
    "meatReleaseDate" to null,"milkReleaseDate" to null,
    "updatedAt" to FieldValue.serverTimestamp()
   )
-  if(existing==null)values["createdAt"]=FieldValue.serverTimestamp()
-  ref.set(values).await()
+  if(existing==null) {
+   values["createdAt"]=FieldValue.serverTimestamp()
+   ref.set(values).await()
+  } else {
+   ref.set(values,com.google.firebase.firestore.SetOptions.merge()).await()
+  }
   return ref.id
  }
  suspend fun deleteMyHealthRecord(animalId:String,recordId:String) {
