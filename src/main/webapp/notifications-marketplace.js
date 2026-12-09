@@ -1,4 +1,5 @@
 let firebaseNotificationRepositoryPromise = null;
+let firebaseForegroundUnsubscribe = null;
 
 async function getFirebaseNotificationRepository() {
     if (!currentUser?.email) return null;
@@ -29,6 +30,14 @@ async function loadNotifications() {
         const firebaseRepository = await getFirebaseNotificationRepository();
         if (firebaseRepository) {
             cachedNotifications = await firebaseRepository.listMyNotifications();
+            if (Notification.permission === "granted" && !firebaseForegroundUnsubscribe) {
+                firebaseForegroundUnsubscribe = await firebaseRepository.subscribeToForegroundNotifications(async payload => {
+                    await loadNotifications();
+                    renderNotifications();
+                    const title = payload.notification?.title || "Livestock reminder";
+                    showAlert(title, "info");
+                });
+            }
             return;
         }
         const response = await fetch('/api/notifications/');
@@ -136,6 +145,29 @@ async function markAllNotificationsRead() {
         showAlert('Could not update notifications', 'danger');
     }
 }
+
+
+async function enableWebPushNotifications() {
+    try {
+        const repository = await getFirebaseNotificationRepository();
+        if (!repository) throw new Error("Sign in with the matching Firebase account to enable push notifications.");
+        await repository.registerMyWebFcmToken();
+        if (!firebaseForegroundUnsubscribe) {
+            firebaseForegroundUnsubscribe = await repository.subscribeToForegroundNotifications(async payload => {
+                await loadNotifications();
+                renderNotifications();
+                showAlert(payload.notification?.title || "Livestock reminder", "info");
+            });
+        }
+        showAlert("Web push notifications are enabled on this browser.", "success");
+    } catch (error) {
+        showAlert(error.message || "Could not enable Web Push notifications.", "warning");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("notifications-enable-push")?.addEventListener("click", enableWebPushNotifications);
+});
 
 /* ---------------- Marketplace (BUYER) ---------------- */
 
