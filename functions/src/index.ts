@@ -73,6 +73,7 @@ export {
 
 export {
   createMedicationStock,
+  updateMedicationStock,
   adjustMedicationStock,
   recordAnimalTreatment,
   deleteAnimalHealthRecord
