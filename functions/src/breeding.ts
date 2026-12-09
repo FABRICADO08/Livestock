@@ -39,6 +39,16 @@ function fail(message: string): never {
   throw new HttpsError("invalid-argument", message);
 }
 
+function johannesburgDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Johannesburg",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+}
+
+
 export function latestEventDate(events: DocumentData[], type: string, cutoff: string): string | null {
   return events
     .filter(event => event.eventType === type && typeof event.eventDate === "string" && event.eventDate <= cutoff)
@@ -81,7 +91,7 @@ export const createBreedingRecord = onCall({ enforceAppCheck: false }, async req
   const allowed = ["HEAT", "MATING", "PREGNANCY_CONFIRMATION", "PREGNANCY_OUTCOME", "BIRTH"];
   if (!allowed.includes(eventType)) fail("Event type is not supported.");
   const eventDate = parseDate(data.eventDate, "Event date");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = johannesburgDate();
   if (eventDate > today) fail("Event date cannot be in the future.");
   const expectedBirthDate = data.expectedBirthDate == null || data.expectedBirthDate === ""
     ? null : parseDate(data.expectedBirthDate, "Expected birth date");
