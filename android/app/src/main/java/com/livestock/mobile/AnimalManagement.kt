@@ -222,12 +222,14 @@ fun HealthRecordsDialog(
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var auditEntries by remember { mutableStateOf<List<Map<String, Any?>>?>(null) }
+    var reversalRecord by remember { mutableStateOf<HealthRecordItem?>(null) }
+    var reversalReason by remember { mutableStateOf("") }
     val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
 
     suspend fun refresh() {
         if (useFirebase) {
             records = firebaseRepository.listMyHealthRecords(animal.id)
-            medicationStocks = emptyList()
+            medicationStocks = firebaseRepository.listMyMedicationStocks()
         } else {
             records = ApiClient.api.healthRecords(animal.id)
             medicationStocks = ApiClient.api.medications()
@@ -269,7 +271,7 @@ fun HealthRecordsDialog(
                                         .onFailure { onError(it.message ?: "Could not load audit history") }
                                 }
                             }) { Text("History") }
-                            TextButton(onClick = {
+                            if (!(useFirebase && !record.medication_id.isNullOrBlank())) TextButton(onClick = {
                                 editingRecordId = record.id
                                 type = record.type ?: "Checkup"
                                 recordDate = record.record_date.orEmpty()
@@ -283,15 +285,20 @@ fun HealthRecordsDialog(
                                 milkWithdrawalDays = record.milk_withdrawal_days?.toString() ?: "0"
                             }) { Text("Edit") }
                             TextButton(onClick = {
-                                scope.launch {
-                                    runCatching {
-                                        if (useFirebase) firebaseRepository.deleteMyHealthRecord(animal.id, record.id)
-                                        else ApiClient.api.deleteHealthRecord(animal.id, record.id)
+                                if (useFirebase && !record.medication_id.isNullOrBlank()) {
+                                    reversalRecord = record
+                                    reversalReason = ""
+                                } else {
+                                    scope.launch {
+                                        runCatching {
+                                            if (useFirebase) firebaseRepository.deleteMyHealthRecord(animal.id, record.id)
+                                            else ApiClient.api.deleteHealthRecord(animal.id, record.id)
+                                        }
+                                        .onSuccess { runCatching { refresh() }.onFailure { e -> onError(e.message ?: "Refresh failed") } }
+                                        .onFailure { onError(it.message ?: "Could not delete record") }
                                     }
-                                    .onSuccess { runCatching { refresh() }.onFailure { e -> onError(e.message ?: "Refresh failed") } }
-                                    .onFailure { onError(it.message ?: "Could not delete record") }
-                            }
-                            }) { Text("Delete record") }
+                                }
+                            }) { Text(if (useFirebase && !record.medication_id.isNullOrBlank()) "Reverse treatment" else "Delete record") }
                         }
                     }
                 }
@@ -299,18 +306,17 @@ fun HealthRecordsDialog(
                 OutlinedTextField(type, { type = it }, label = { Text("Type: Vaccination, Deworming, Treatment, Diagnosis, Vet Visit or Checkup") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(recordDate, { recordDate = it }, label = { Text("Record date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (type.equals("Treatment", true) || type.equals("Deworming", true)) {
-                    Text(if (useFirebase) "Medication name (no stock deduction)" else "Medication (optional)", style = MaterialTheme.typography.titleSmall)
+                    Text(if (useFirebase) "Medication stock batch (optional; deduction is atomic)" else "Medication (optional)", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(medicationName, { medicationName = it }, label = { Text("Medication name") }, modifier = Modifier.fillMaxWidth())
-                    if (!useFirebase) Text("Medication stock batch (optional)", style = MaterialTheme.typography.titleSmall)
-                    if (!useFirebase) medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
+                    medicationStocks.filter { !it.is_expired && it.quantity > 0 }.forEach { item ->
                         TextButton(onClick = { medicationId = if (medicationId == item.id) "" else item.id }) {
                             Text("${if (medicationId == item.id) "✓ " else ""}${item.product_name} · ${item.batch_number} · ${item.quantity} ${item.unit}")
                         }
                     }
-                    if (!useFirebase) OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(quantityUsed, { quantityUsed = it }, label = { Text("Quantity used (required when a batch is selected)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(meatWithdrawalDays, { meatWithdrawalDays = it }, label = { Text("Meat withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(milkWithdrawalDays, { milkWithdrawalDays = it }, label = { Text("Milk withdrawal days") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Text(if (useFirebase) "Medication stock deduction and release-date calculations will be enabled after trusted treatment transactions are deployed. Follow veterinary and product-label guidance." else "Follow the veterinarian and product label. Do not sell or consume products before the calculated release date.", style = MaterialTheme.typography.bodySmall)
+                    Text(if (useFirebase) "When a batch is selected, the backend deducts stock and calculates release dates in one transaction. Follow veterinary and product-label guidance." else "Follow the veterinarian and product label. Do not sell or consume products before the calculated release date.", style = MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(vet, { vet = it }, label = { Text("Veterinarian") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(nextDue, { nextDue = it }, label = { Text("Next due date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -321,7 +327,7 @@ fun HealthRecordsDialog(
             Button(
                 enabled = recordDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
                     type.lowercase() in listOf("vaccination", "deworming", "treatment", "diagnosis", "vet visit", "checkup") &&
-                    (useFirebase || medicationId.isBlank() || (quantityUsed.toDoubleOrNull()?.let { it > 0 } == true)) &&
+                    (medicationId.isBlank() || (quantityUsed.toDoubleOrNull()?.let { it > 0 } == true)) &&
                     (meatWithdrawalDays.toIntOrNull() ?: -1) >= 0 && (milkWithdrawalDays.toIntOrNull() ?: -1) >= 0,
                 onClick = {
                     scope.launch {
@@ -338,7 +344,7 @@ fun HealthRecordsDialog(
                                     meat_withdrawal_days = meatWithdrawalDays.toIntOrNull() ?: 0,
                                     milk_withdrawal_days = milkWithdrawalDays.toIntOrNull() ?: 0
                                 )
-                            if (useFirebase) firebaseRepository.saveMyHealthRecord(animal.id, editingRecordId, request.copy(medication_id = null, quantity_used = null))
+                            if (useFirebase) firebaseRepository.saveMyHealthRecord(animal.id, editingRecordId, request)
                             else if (editingRecordId == null) ApiClient.api.createHealthRecord(animal.id, request)
                             else ApiClient.api.updateHealthRecord(animal.id, editingRecordId!!, request)
                         }.onSuccess {
