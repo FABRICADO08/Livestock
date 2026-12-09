@@ -1,7 +1,7 @@
 import { auth } from "./firebase-auth.js";
 import {
     collection, doc, getDoc, getDocs, getFirestore, orderBy, query,
-    serverTimestamp, setDoc, deleteDoc
+    serverTimestamp, setDoc, deleteDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
 const db = getFirestore();
@@ -61,23 +61,34 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
     const ref = recordId
         ? doc(db, "animals", animalId, "healthRecords", recordId)
         : doc(collection(db, "animals", animalId, "healthRecords"));
-    const existing = recordId ? await getDoc(ref) : null;
-    if (recordId && (!existing?.exists() || existing.data().createdByUid !== userId)) {
-        throw new Error("Health record not found.");
-    }
-    const values = {
-        createdByUid: userId, type, recordDate,
-        vet: nullable(String(input.vet || "").trim()),
-        notes: nullable(String(input.notes || "").trim()),
-        nextDueDate, medicationId: null,
-        medicationName: nullable(String(input.medication_name || "").trim()),
-        medicationBatch: null, quantityUsed: null, quantityUnit: null,
-        meatWithdrawalDays: meatDays, milkWithdrawalDays: milkDays,
-        meatReleaseDate: null, milkReleaseDate: null,
-        updatedAt: serverTimestamp()
-    };
-    if (recordId) await setDoc(ref, values, { merge: true });
-    else await setDoc(ref, { ...values, createdAt: serverTimestamp() });
+    const parentRef = doc(db, "animals", animalId);
+    await runTransaction(db, async transaction => {
+        const parent = await transaction.get(parentRef);
+        if (!parent.exists() || parent.data().ownerUid !== userId) throw new Error("Animal not found.");
+        const existing = recordId ? await transaction.get(ref) : null;
+        if (recordId && (!existing?.exists() || existing.data().createdByUid !== userId)) {
+            throw new Error("Health record not found.");
+        }
+        const values = {
+            createdByUid: userId, type, recordDate,
+            vet: nullable(String(input.vet || "").trim()),
+            notes: nullable(String(input.notes || "").trim()),
+            nextDueDate, medicationId: null,
+            medicationName: nullable(String(input.medication_name || "").trim()),
+            medicationBatch: null, quantityUsed: null, quantityUnit: null,
+            meatWithdrawalDays: meatDays, milkWithdrawalDays: milkDays,
+            meatReleaseDate: null, milkReleaseDate: null,
+            updatedAt: serverTimestamp()
+        };
+        if (recordId) transaction.set(ref, values, { merge: true });
+        else transaction.set(ref, { ...values, createdAt: serverTimestamp() });
+        if (type === "Vaccination") {
+            transaction.update(parentRef, {
+                vaccinationStatus: "Vaccinated",
+                updatedAt: serverTimestamp()
+            });
+        }
+    });
     return ref.id;
 }
 
