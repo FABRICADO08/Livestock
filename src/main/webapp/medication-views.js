@@ -134,6 +134,12 @@ async function saveMedicationStock() {
             supplier: document.getElementById('medication-supplier').value.trim() || null,
             low_stock_threshold: Number(document.getElementById('medication-threshold').value || 0)
         };
+        if (!body.product_name || !body.batch_number || !body.unit || !body.expiry_date
+            || document.getElementById('medication-quantity').value.trim() === ''
+            || !Number.isFinite(body.quantity) || body.quantity < 0
+            || !Number.isFinite(body.low_stock_threshold) || body.low_stock_threshold < 0) {
+            throw new Error('Complete the required fields and enter valid non-negative quantities.');
+        }
         const id = editingMedicationId;
         if (activeFirebaseMedicationRepository) {
             if (id) await activeFirebaseMedicationRepository.updateMyMedicationStock(id, body);
