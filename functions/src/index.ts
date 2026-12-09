@@ -91,3 +91,6 @@ export {
   auditWeightRecordCreated,
   auditWeightRecordUpdated
 } from "./weightAudit.js";
+
+
+export { createBreedingRecord, deleteBreedingRecord } from "./breeding.js";
