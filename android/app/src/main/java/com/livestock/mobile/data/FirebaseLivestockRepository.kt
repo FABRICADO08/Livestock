@@ -186,6 +186,21 @@ class FirebaseLivestockRepository(
    "stockId" to id,"type" to type,"quantityDelta" to quantityDelta,"note" to note
   )).await()
  }
+
+ suspend fun listMyMedicationMovements(id:String):List<Map<String,Any?>> {
+  val u=uid()
+  return db.collection("medicationStocks").document(id).collection("movements")
+   .whereEqualTo("ownerUid",u).get().await().documents.map { snapshot ->
+    val d=snapshot.data.orEmpty()
+    mapOf(
+     "id" to snapshot.id,"type" to (d["type"] as? String).orEmpty(),
+     "quantityDelta" to (d["quantityDelta"] as? Number)?.toDouble(),
+     "quantityAfter" to (d["quantityAfter"] as? Number)?.toDouble(),
+     "note" to (d["note"] as? String).orEmpty(),
+     "changedAt" to (d["changedAt"] as? Timestamp)?.toDate()?.toString().orEmpty()
+    )
+   }.sortedByDescending { it["changedAt"] as? String ?: "" }
+ }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
   val ref=db.collection("animals").document(id)
