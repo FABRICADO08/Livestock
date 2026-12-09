@@ -26,5 +26,5 @@ Notification IDs are deterministic hashes of owner UID plus the reminder event k
 
 - These functions require a deployed Firebase Functions release and Cloud Scheduler permissions. They are not deployed by the Hosting-only workflow.
 - App Check enforcement remains staged until web/Android provider setup and enforcement are verified.
-- FCM token registration must be connected in the Android client and web push client; notification list/read UI migration remains outstanding.
-- Breeding expected-birth reminders, notification preferences, timezone-specific user schedules and delivery retry dashboards remain future work.
+- Android FCM token registration and notification inbox are connected. Web inbox and optional Web Push registration/background service worker are implemented; Web Push requires the public `FIREBASE_VAPID_KEY` in the generated Hosting config and users must opt in from the notification menu.
+- Breeding expected-birth reminders, notification preferences, timezone-specific user schedules, full deep-link routing and delivery retry dashboards remain future work.
