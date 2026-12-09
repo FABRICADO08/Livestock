@@ -70,3 +70,11 @@ export {
   auditHealthRecordUpdated,
   auditHealthRecordDeleted
 } from "./healthAudit.js";
+
+export {
+  createMedicationStock,
+  updateMedicationStock,
+  adjustMedicationStock,
+  recordAnimalTreatment,
+  deleteAnimalHealthRecord
+} from "./medication.js";
