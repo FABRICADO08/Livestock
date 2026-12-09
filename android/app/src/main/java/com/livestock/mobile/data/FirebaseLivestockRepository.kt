@@ -61,6 +61,63 @@ class FirebaseLivestockRepository(
   val u=uid();require(path.startsWith("animals/$u/")){"Invalid photo path."}
   return storage.reference.child(path).downloadUrl.await().toString()
  }
+
+ suspend fun listMyHealthRecords(animalId:String):List<HealthRecordItem> {
+  val u=uid()
+  val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(parent["ownerUid"]==u){"Animal not found."}
+  return db.collection("animals").document(animalId).collection("healthRecords")
+   .orderBy("recordDate",com.google.firebase.firestore.Query.Direction.DESCENDING).get().await()
+   .documents.map { d ->
+    val v=d.data.orEmpty()
+    HealthRecordItem(
+     id=d.id,type=v["type"] as? String,record_date=v["recordDate"] as? String,
+     vet=v["vet"] as? String,notes=v["notes"] as? String,next_due_date=v["nextDueDate"] as? String,
+     medication_id=null,medication_name=v["medicationName"] as? String,
+     medication_batch=v["medicationBatch"] as? String,quantity_used=(v["quantityUsed"] as? Number)?.toDouble(),
+     quantity_unit=v["quantityUnit"] as? String,
+     meat_withdrawal_days=(v["meatWithdrawalDays"] as? Number)?.toInt(),
+     milk_withdrawal_days=(v["milkWithdrawalDays"] as? Number)?.toInt(),
+     meat_release_date=v["meatReleaseDate"] as? String,milk_release_date=v["milkReleaseDate"] as? String
+    )
+   }
+ }
+ suspend fun saveMyHealthRecord(animalId:String,recordId:String?,request:SaveHealthRecordRequest):String {
+  val u=uid()
+  val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(parent["ownerUid"]==u){"Animal not found."}
+  require(request.medication_id.isNullOrBlank()){"Medication stock linkage requires the trusted treatment transaction and is not enabled yet."}
+  val ref= db.collection("animals").document(animalId).collection("healthRecords").let { col -> recordId?.let{col.document(it)}?:col.document() }
+  val existing=if(recordId==null)null else ref.get().await().data?:error("Health record not found.")
+  if(existing!=null)require(existing["createdByUid"]==u){"Health record not found."}
+  val values=hashMapOf<String,Any?>(
+   "createdByUid" to u,"type" to request.type.trim(),"recordDate" to request.record_date.trim(),
+   "vet" to request.vet?.trim()?.ifBlank{null},"notes" to request.notes?.trim()?.ifBlank{null},
+   "nextDueDate" to request.next_due_date?.trim()?.ifBlank{null},
+   "medicationId" to null,"medicationName" to request.medication_name?.trim()?.ifBlank{null},
+   "quantityUsed" to request.quantity_used,"quantityUnit" to null,
+   "meatWithdrawalDays" to (request.meat_withdrawal_days?:0),
+   "milkWithdrawalDays" to (request.milk_withdrawal_days?:0),
+   "meatReleaseDate" to null,"milkReleaseDate" to null,
+   "updatedAt" to FieldValue.serverTimestamp()
+  )
+  if(existing==null) {
+   values["createdAt"]=FieldValue.serverTimestamp()
+   ref.set(values).await()
+  } else {
+   ref.set(values,com.google.firebase.firestore.SetOptions.merge()).await()
+  }
+  return ref.id
+ }
+ suspend fun deleteMyHealthRecord(animalId:String,recordId:String) {
+  val u=uid()
+  val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(parent["ownerUid"]==u){"Animal not found."}
+  val ref=db.collection("animals").document(animalId).collection("healthRecords").document(recordId)
+  val data=ref.get().await().data?:error("Health record not found.")
+  require(data["createdByUid"]==u){"Health record not found."}
+  ref.delete().await()
+ }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
   val ref=db.collection("animals").document(id)

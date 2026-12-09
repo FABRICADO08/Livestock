@@ -391,7 +391,7 @@ private fun LivestockApp() {
                                                                     .onFailure { error = it.message ?: "Could not archive animal." }
                                                             }
                                                         }) { Text("Archive") }
-                                                        Button(enabled = !firebaseAnimalsEnabled, onClick = { healthAnimal = animal }) { Text("Health records") }
+                                                        Button(onClick = { healthAnimal = animal }) { Text("Health records") }
                                                         Button(enabled = !firebaseAnimalsEnabled, onClick = { weightAnimal = animal }) { Text("Weight history") }
                                                         if (animal.gender.equals("Female", ignoreCase = true)) {
                                                             Button(enabled = !firebaseAnimalsEnabled, onClick = { breedingAnimal = animal }) { Text("Breeding history") }
@@ -633,6 +633,7 @@ private fun LivestockApp() {
     healthAnimal?.let { selected ->
         HealthRecordsDialog(
             animal = selected,
+            useFirebase = firebaseAnimalsEnabled,
             onDismiss = { healthAnimal = null },
             onError = { error = it }
         )
