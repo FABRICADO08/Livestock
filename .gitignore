@@ -33,3 +33,4 @@ android/**/build/
 /src/main/resources/static/livestock-views.js
 /src/main/resources/static/notifications-marketplace.js
 /src/main/resources/static/management-views.js
+src/main/webapp/firebase-config.json

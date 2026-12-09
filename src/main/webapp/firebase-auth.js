@@ -2,17 +2,24 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebas
 import { getAuth, GoogleAuthProvider, signInWithCredential, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js";
 
-const firebaseConfig = {
-    apiKey: "AIzaSyCYcuMgPdYmcUQZQYNpKzKXCjoV3EhGWG8",
-    authDomain: "livestock-30e8d.firebaseapp.com",
-    projectId: "livestock-30e8d",
-    storageBucket: "livestock-30e8d.firebasestorage.app",
-    messagingSenderId: "1083066632992",
-    appId: "1:1083066632992:web:ddec1cea2fe8eb6b4c2545",
-};
+// Firebase Web configuration is public client metadata, not a server credential.
+// The deploy step generates firebase-config.json from the deployment environment.
+const configResponse = await fetch("/firebase-config.json", {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+});
+if (!configResponse.ok) {
+    throw new Error("Firebase client configuration is missing. Set FIREBASE_API_KEY and run the Firebase config generation step before deployment.");
+}
+const firebaseConfig = await configResponse.json();
+for (const field of ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"]) {
+    if (typeof firebaseConfig[field] !== "string" || !firebaseConfig[field]) {
+        throw new Error(`Firebase client configuration is missing required field: ${field}`);
+    }
+}
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
 const functions = getFunctions(app);
 
 export async function establishFirebaseIdentity(googleIdToken) {
@@ -27,6 +34,4 @@ export async function clearFirebaseIdentity() {
     if (auth.currentUser) await signOut(auth);
 }
 
-// The existing Spring session remains a compatibility bridge until all
-// application workflows have moved to Firebase and parity tests pass.
 window.livestockFirebaseSignOut = clearFirebaseIdentity;
