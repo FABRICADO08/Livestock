@@ -39,6 +39,7 @@ function mapFirebaseAnimal(animal) {
     const dateValue = value => value?.toDate ? value.toDate().toISOString() : (value || null);
     return {
         ...animal,
+        firebaseOwned: true,
         health_status: animal.healthStatus || "Unknown",
         date_of_birth: animal.dateOfBirth || "",
         acquisition_date: animal.acquisitionDate || "",
@@ -599,12 +600,20 @@ async function loadHealthRecordsIntoDetail(animal) {
         return;
     }
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
-        if (!response.ok) {
-            container.textContent = 'Health records are unavailable right now.';
-            return;
+        let records;
+        if (animal.firebaseOwned) {
+            const firebaseAccess = await getFirebaseAnimalRepository();
+            if (!firebaseAccess) throw new Error("Firebase identity is unavailable.");
+            const healthRepository = await import("./firebase-health-repository.js");
+            records = await healthRepository.listMyHealthRecords(animal.id);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
+            if (!response.ok) {
+                container.textContent = 'Health records are unavailable right now.';
+                return;
+            }
+            records = await response.json();
         }
-        const records = await response.json();
         container.innerHTML = '';
         if (records.length === 0) {
             container.textContent = 'No health records recorded yet.';
@@ -627,11 +636,13 @@ async function loadHealthRecordsIntoDetail(animal) {
                 edit.textContent = 'Edit';
                 edit.addEventListener('click', () => editHealthRecord(animal.id, record));
                 actions.appendChild(edit);
-                const history = document.createElement('button');
-                history.className = 'btn btn-sm btn-outline-secondary';
-                history.textContent = 'History';
-                history.addEventListener('click', () => viewHealthRecordHistory(animal.id, record.id));
-                actions.appendChild(history);
+                if (!animal.firebaseOwned) {
+                    const history = document.createElement('button');
+                    history.className = 'btn btn-sm btn-outline-secondary';
+                    history.textContent = 'History';
+                    history.addEventListener('click', () => viewHealthRecordHistory(animal.id, record.id));
+                    actions.appendChild(history);
+                }
                 const del = document.createElement('button');
                 del.className = 'btn btn-sm btn-outline-danger';
                 del.innerHTML = '<i class="bi bi-trash"></i>';
@@ -684,7 +695,8 @@ function openHealthRecordModal(livestockId) {
     document.getElementById('hr-meat-withdrawal').value = '0';
     document.getElementById('hr-milk-withdrawal').value = '0';
     toggleTreatmentFields();
-    loadMedicationOptions();
+    configureFirebaseTreatmentFields(!!animal.firebaseOwned);
+    if (!animal.firebaseOwned) loadMedicationOptions();
     document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('hr-next-due').value = '';
     document.getElementById('hr-vet').value = '';
@@ -719,6 +731,19 @@ function toggleTreatmentFields() {
     if (panel) panel.style.display = visible ? 'block' : 'none';
 }
 
+function configureFirebaseTreatmentFields(firebaseOwned) {
+    const stockLabel = document.querySelector('label[for="hr-medication-id"]');
+    const stockSelect = document.getElementById('hr-medication-id');
+    const quantityInput = document.getElementById('hr-quantity-used');
+    if (stockLabel) stockLabel.hidden = firebaseOwned;
+    if (stockSelect) stockSelect.hidden = firebaseOwned;
+    if (quantityInput?.parentElement) quantityInput.parentElement.hidden = firebaseOwned;
+    const guidance = document.querySelector('#hr-treatment-fields .form-text');
+    if (guidance) guidance.textContent = firebaseOwned
+        ? 'Medication stock deductions and calculated release dates are not enabled for Firebase records yet. Follow veterinary and product-label guidance.'
+        : 'Enter the exact withdrawal periods from the product label or veterinarian. The system calculates release dates; it does not prescribe treatment.';
+}
+
 function editHealthRecord(livestockId, record) {
     pendingHealthRecordAnimalId = livestockId;
     document.getElementById('hr-record-id').value = record.id;
@@ -729,13 +754,17 @@ function editHealthRecord(livestockId, record) {
     document.getElementById('hr-next-due').value = record.next_due_date || '';
     document.getElementById('hr-vet').value = record.vet || '';
     document.getElementById('hr-notes').value = record.notes || '';
-    document.getElementById('hr-medication-id').value = record.medication_id || '';
+    document.getElementById('hr-medication-id').value = currentDetailAnimal?.firebaseOwned ? '' : (record.medication_id || '');
     document.getElementById('hr-medication-name').value = record.medication_name || '';
-    document.getElementById('hr-quantity-used').value = record.quantity_used ?? '';
+    document.getElementById('hr-quantity-used').value = currentDetailAnimal?.firebaseOwned ? '' : (record.quantity_used ?? '');
     document.getElementById('hr-meat-withdrawal').value = record.meat_withdrawal_days ?? 0;
     document.getElementById('hr-milk-withdrawal').value = record.milk_withdrawal_days ?? 0;
     toggleTreatmentFields();
-    loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
+    const firebaseOwned = !!currentDetailAnimal?.firebaseOwned;
+    configureFirebaseTreatmentFields(firebaseOwned);
+    if (!firebaseOwned) {
+        loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
+    }
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-check2-circle"></i> Update Record';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
 }
