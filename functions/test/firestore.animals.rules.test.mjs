@@ -108,3 +108,28 @@ test("stock-linked treatment records cannot be forged, altered or deleted by cli
   type:"Treatment",medicationId:"stock-1",quantityUsed:1
  })));
 });
+
+
+test("notifications are owner-readable and clients cannot create or mark them read",async()=>{
+ const ownerDb=env.authenticatedContext("notify-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>{
+  await setDoc(doc(c.firestore(),"notifications","due-1"),{
+   ownerUid:"notify-owner",type:"HEALTH_DUE",title:"Health follow-up due",
+   body:"Vaccination due",targetPath:"/animals/a1",isRead:false,createdAt:new Date()
+  });
+ });
+ await assertSucceeds(getDoc(doc(ownerDb,"notifications","due-1")));
+ await assertSucceeds(getDocs(query(collection(ownerDb,"notifications"),where("ownerUid","==","notify-owner"))));
+ await assertFails(setDoc(doc(ownerDb,"notifications","forged"),{ownerUid:"notify-owner",type:"FORGED"}));
+ await assertFails(updateDoc(doc(ownerDb,"notifications","due-1"),{isRead:true}));
+ const otherDb=env.authenticatedContext("notify-other").firestore();
+ await assertFails(getDoc(doc(otherDb,"notifications","due-1")));
+ await assertFails(getDocs(query(collection(otherDb,"notifications"),where("ownerUid","==","notify-owner"))));
+});
+
+test("FCM token documents cannot be read or written directly by clients",async()=>{
+ const db=env.authenticatedContext("token-owner").firestore();
+ const tokenRef=doc(db,"users","token-owner","fcmTokens","token-hash");
+ await assertFails(getDoc(tokenRef));
+ await assertFails(setDoc(tokenRef,{token:"secret-token"}));
+});
