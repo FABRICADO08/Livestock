@@ -20,6 +20,21 @@ export function notificationDocumentId(dedupeKey: string): string {
   return createHash("sha256").update(dedupeKey).digest("hex");
 }
 
+
+export function isPregnancyActive(
+  confirmationDate: string,
+  events: Array<{ eventType?: unknown; eventDate?: unknown; outcome?: unknown }>
+): boolean {
+  return !events.some(event => {
+    if (typeof event.eventDate !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(event.eventDate)) return false;
+    if (event.eventType === "MATING") return event.eventDate > confirmationDate;
+    if (event.eventType === "BIRTH") return event.eventDate >= confirmationDate;
+    return event.eventType === "PREGNANCY_OUTCOME"
+      && String(event.outcome || "").toUpperCase() !== "PREGNANT"
+      && event.eventDate >= confirmationDate;
+  });
+}
+
 function johannesburgDate(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Johannesburg",
@@ -184,5 +199,36 @@ export const scheduledLivestockReminders = onSchedule({
       const created = await createNotification(ownerUid, alert.key, notification);
       if (created.created) await sendPush(ownerUid, created.id, notification.title, notification.body, notification.targetPath);
     }
+  }
+
+  const expectedBirths = await db.collectionGroup("breedingRecords")
+    .where("eventType", "==", "PREGNANCY_CONFIRMATION").get();
+  for (const confirmationSnapshot of expectedBirths.docs) {
+    const confirmation = confirmationSnapshot.data();
+    const expectedDate = confirmation.expectedBirthDate;
+    const confirmationDate = confirmation.eventDate;
+    const animalRef = confirmationSnapshot.ref.parent.parent;
+    if (!animalRef || typeof expectedDate !== "string" || typeof confirmationDate !== "string"
+        || expectedDate > addDays(today, 60)) continue;
+    const animalSnapshot = await animalRef.get();
+    const animal = animalSnapshot.data();
+    const ownerUid = animal?.ownerUid;
+    if (typeof ownerUid !== "string" || !ownerUid) continue;
+    const eventsSnapshot = await animalRef.collection("breedingRecords").get();
+    const events = eventsSnapshot.docs.map(snapshot => snapshot.data());
+    if (!isPregnancyActive(confirmationDate, events)) continue;
+    const animalLabel = String(animal.idTag || animalRef.id);
+    const days = Math.floor((Date.parse(`${expectedDate}T00:00:00.000Z`) - Date.parse(`${today}T00:00:00.000Z`)) / 86400000);
+    const notification = {
+      type: "EXPECTED_BIRTH",
+      title: days < 0 ? "Expected birth is overdue" : "Expected birth approaching",
+      body: days < 0
+        ? `The expected birth for animal ${animalLabel} was ${Math.abs(days)} day(s) ago.`
+        : `The expected birth for animal ${animalLabel} is in ${days} day(s).`,
+      targetPath: `/animals/${animalRef.id}/breeding`
+    };
+    const key = `expected-birth:${animalRef.id}:${confirmationSnapshot.id}:${expectedDate}`;
+    const created = await createNotification(ownerUid, key, notification);
+    if (created.created) await sendPush(ownerUid, created.id, notification.title, notification.body, notification.targetPath);
   }
 });
