@@ -84,7 +84,7 @@ private fun LivestockApp() {
     var marketplaceQuery by remember { mutableStateOf("") }
     var marketplaceGender by remember { mutableStateOf("All") }
     var marketplaceSort by remember { mutableStateOf("Newest") }
-    val firebaseAnimalsEnabled = user?.role != "ADMIN"
+    val firebaseAnimalsEnabled = user?.role !in setOf("ADMIN", "BUYER")
         && FirebaseAuth.getInstance().currentUser?.email?.equals(user?.email, ignoreCase = true) == true
     val firebaseAnimalRepository = remember { FirebaseLivestockRepository() }
 
