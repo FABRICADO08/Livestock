@@ -205,6 +205,9 @@ function displayLivestock(animals) {
 async function loadByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
     try {
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) return (await firebaseRepository.listMyAnimals())
+            .map(mapFirebaseAnimal).filter(animal => animalStatus(animal) === status.toUpperCase());
         const response = await fetch(`/api/livestock/?status=${status}&page=0&limit=${pageSize}`);
         if (!response.ok) return [];
         return await response.json();
@@ -215,6 +218,9 @@ async function loadByStatus(status) {
 
 async function loadAllByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
+    const firebaseRepository = await getFirebaseAnimalRepository();
+    if (firebaseRepository) return (await firebaseRepository.listMyAnimals())
+        .map(mapFirebaseAnimal).filter(animal => animalStatus(animal) === status.toUpperCase());
     const animals = [];
     for (let page = 0; ; page++) {
         const response = await fetch(`/api/livestock/?status=${encodeURIComponent(status)}&page=${page}&limit=${pageSize}`);
@@ -285,9 +291,15 @@ function renderStatusList(tbodyId, animals, showPrice) {
 
 async function restoreAnimal(id) {
     try {
-        const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
-        if (!animalResponse.ok) throw new Error('Could not load the archived animal');
-        const animal = await animalResponse.json();
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        let animal;
+        if (firebaseRepository) {
+            animal = mapFirebaseAnimal(await firebaseRepository.getMyAnimal(id));
+        } else {
+            const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
+            if (!animalResponse.ok) throw new Error('Could not load the archived animal');
+            animal = await animalResponse.json();
+        }
         if (!canModifyAnimal(animal)) {
             showAlert('You can only restore your own records', 'warning');
             return;
@@ -298,14 +310,18 @@ async function restoreAnimal(id) {
         }
         if (!confirm(`Restore ${animal.species} (${animal.id_tag || id}) to the active herd?`)) return;
 
-        const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'ACTIVE' })
-        });
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-            throw new Error(error.error || 'Could not restore animal');
+        if (firebaseRepository) {
+            await firebaseRepository.updateMyAnimalStatus(id, "ACTIVE");
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'ACTIVE' })
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.error || 'Could not restore animal');
+            }
         }
         showAlert('Animal restored to the active herd.', 'success');
         await Promise.all([loadArchivedAnimals(), loadLivestock()]);
@@ -331,10 +347,15 @@ async function deleteAnimal(id) {
     if (!confirm('Are you sure you want to delete this record?')) return;
 
     try {
-        const response = await fetch(`/api/livestock/${id}`, { method: 'DELETE' });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Delete failed');
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            await firebaseRepository.deleteMyAnimal(id);
+        } else {
+            const response = await fetch(`/api/livestock/${id}`, { method: 'DELETE' });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Delete failed');
+            }
         }
         showAlert('Record deleted successfully!', 'success');
         await loadLivestock();
@@ -356,14 +377,19 @@ async function markAnimalDead(id) {
     if (!confirm(`Mark ${animal.species} (${animal.id_tag || id}) as dead? It will be moved to the Dead list.`)) return;
 
     try {
-        const response = await fetch(`/api/livestock/${id}/status`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'DEAD' })
-        });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Could not mark animal as dead');
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            await firebaseRepository.updateMyAnimalStatus(id, "DEAD");
+        } else {
+            const response = await fetch(`/api/livestock/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'DEAD' })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Could not mark animal as dead');
+            }
         }
         showAlert('Animal marked as dead.', 'success');
         await loadLivestock();
@@ -782,6 +808,13 @@ async function loadArchivedAnimals() {
     if (!body) return;
     body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading archived animals…</td></tr>';
     try {
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            const animals = (await firebaseRepository.listMyAnimals()).map(mapFirebaseAnimal)
+                .filter(animal => animalStatus(animal) === "ARCHIVED");
+            renderStatusList('archived-table-body', animals, false);
+            return;
+        }
         const response = await fetch('/api/livestock/?status=ARCHIVED&page=0&limit=100');
         if (!response.ok) throw new Error('Could not load archived animals');
         const animals = await response.json();
