@@ -1,4 +1,4 @@
-import { DocumentData, FieldValue, getFirestore } from "firebase-admin/firestore";
+import { DocumentData, DocumentReference, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 type CallableRequest = { auth?: { uid: string } | null; data?: Record<string, unknown> };
@@ -39,7 +39,7 @@ function fail(message: string): never {
   throw new HttpsError("invalid-argument", message);
 }
 
-function latestEventDate(events: DocumentData[], type: string, cutoff: string): string | null {
+export function latestEventDate(events: DocumentData[], type: string, cutoff: string): string | null {
   return events
     .filter(event => event.eventType === type && typeof event.eventDate === "string" && event.eventDate <= cutoff)
     .map(event => String(event.eventDate))
@@ -47,7 +47,7 @@ function latestEventDate(events: DocumentData[], type: string, cutoff: string): 
     .at(-1) ?? null;
 }
 
-function inferredSire(events: DocumentData[], cutoff: string): string | null {
+export function inferredSire(events: DocumentData[], cutoff: string): string | null {
   return events
     .filter(event =>
       ["MATING", "PREGNANCY_CONFIRMATION"].includes(String(event.eventType))
@@ -148,7 +148,7 @@ export const createBreedingRecord = onCall({ enforceAppCheck: false }, async req
     const offspringSnapshots = await Promise.all(normalizedOffspringIds.map(id =>
       transaction.get(db.collection("animals").doc(id))
     ));
-    const offspring: Array<{ ref: FirebaseFirestore.DocumentReference; data: DocumentData }> = [];
+    const offspring: Array<{ ref: DocumentReference; data: DocumentData }> = [];
     for (let index = 0; index < offspringSnapshots.length; index++) {
       const snapshot = offspringSnapshots[index];
       const child = snapshot.data();
