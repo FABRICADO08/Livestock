@@ -142,7 +142,7 @@ class FirebaseLivestockRepository(
     val after=d["after"] as? Map<*,*>
     mapOf(
      "action" to (d["action"] as? String).orEmpty(),
-     "changed_at" to (d["changedAt"] as? Timestamp)?.toDate()?.toString().orEmpty(),
+     "changed_at" to (d["changedAt"] as? Timestamp)?.toDate()?.toInstant()?.toString().orEmpty(),
      "changed_by_email" to (d["actorUid"] as? String).orEmpty(),
      "type" to (after?.get("type") as? String ?: before?.get("type") as? String).orEmpty(),
      "record_date" to (after?.get("recordDate") as? String ?: before?.get("recordDate") as? String).orEmpty(),
