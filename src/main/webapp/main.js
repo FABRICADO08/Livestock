@@ -151,6 +151,11 @@ async function initializeAuth() {
 
 async function logout() {
     try {
+        await window.livestockFirebaseSignOut?.();
+    } catch (firebaseError) {
+        console.warn('Firebase sign-out failed:', firebaseError);
+    }
+    try {
         await fetch('/api/auth/logout', { method: 'POST' });
     } catch (error) {
         console.error('Logout failed:', error);

@@ -1,3 +1,5 @@
+import { establishFirebaseIdentity } from "./firebase-auth.js";
+
 let googleClientId = null;
 
 document.addEventListener('DOMContentLoaded', async function() {
@@ -67,6 +69,15 @@ function renderSignInButton() {
 
 async function handleGoogleCredentialResponse(googleResponse) {
     try {
+        // Establish the Firebase identity and provision users/{uid}. This is
+        // best-effort during rollout: the legacy session bridge remains the
+        // fallback until Firebase Auth/Functions are enabled in production.
+        try {
+            await establishFirebaseIdentity(googleResponse.credential);
+        } catch (firebaseError) {
+            console.warn('Firebase identity bridge is not ready; using the existing sign-in bridge.', firebaseError);
+        }
+
         const response = await fetch('/api/auth/google', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
