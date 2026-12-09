@@ -43,6 +43,9 @@ service cloud.firestore {
     return signedIn()
      && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
    }
+   function noMedicationStockLinked(d) {
+    return !("medicationId" in d) || d.medicationId == null;
+   }
    function validHealthRecord(d) {
     return d.keys().hasOnly([
       "createdByUid","type","recordDate","vet","notes","nextDueDate",
@@ -71,14 +74,17 @@ service cloud.firestore {
    allow get, list: if ownsParentAnimal();
    allow create: if ownsParentAnimal()
     && request.resource.data.createdByUid == request.auth.uid
-    && (!("medicationId" in request.resource.data) || request.resource.data.medicationId == null)
+    && noMedicationStockLinked(request.resource.data)
     && validHealthRecord(request.resource.data);
    allow update: if ownsParentAnimal()
     && resource.data.createdByUid == request.auth.uid
     && request.resource.data.createdByUid == resource.data.createdByUid
     && request.resource.data.createdAt == resource.data.createdAt
-    && request.resource.data.medicationId == resource.data.medicationId
-    && (resource.data.medicationId == null || (
+    && (
+      (noMedicationStockLinked(resource.data) && noMedicationStockLinked(request.resource.data))
+      || (!noMedicationStockLinked(resource.data)
+       && request.resource.data.medicationId == resource.data.medicationId
+       && (
       request.resource.data.type == resource.data.type
       && request.resource.data.recordDate == resource.data.recordDate
       && request.resource.data.medicationBatch == resource.data.medicationBatch
@@ -88,11 +94,12 @@ service cloud.firestore {
       && request.resource.data.milkWithdrawalDays == resource.data.milkWithdrawalDays
       && request.resource.data.meatReleaseDate == resource.data.meatReleaseDate
       && request.resource.data.milkReleaseDate == resource.data.milkReleaseDate
-    ))
+       ))
+    )
     && validHealthRecord(request.resource.data);
    allow delete: if ownsParentAnimal()
     && resource.data.createdByUid == request.auth.uid
-    && (!("medicationId" in resource.data) || resource.data.medicationId == null);
+    && noMedicationStockLinked(resource.data);
   }
 
   match /animals/{animalId}/healthRecordAudit/{entryId} {
