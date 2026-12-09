@@ -1,4 +1,4 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 
 const SAFE_FIELDS = ["weight", "unit", "weightKg", "measuredAt", "notes", "source", "deleted"] as const;
@@ -25,7 +25,6 @@ async function appendWeightAudit(
 ): Promise<void> {
   const actorUid = String(after?.createdByUid ?? before?.createdByUid ?? "");
   if (!actorUid) throw new Error("Weight audit event has no verified creator UID.");
-  const { getFirestore } = await import("firebase-admin/firestore");
   await getFirestore().collection("animals").doc(animalId)
     .collection("weightRecordAudit").doc(eventId).set({
       eventId,
