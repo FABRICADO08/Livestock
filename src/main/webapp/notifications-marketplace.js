@@ -1,6 +1,36 @@
+let firebaseNotificationRepositoryPromise = null;
+
+async function getFirebaseNotificationRepository() {
+    if (!currentUser?.email) return null;
+    try {
+        const repository = await (firebaseNotificationRepositoryPromise ||= import("./firebase-notification-repository.js"));
+        const [{ auth }, { onAuthStateChanged }] = await Promise.all([
+            import("./firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js")
+        ]);
+        const user = auth.currentUser || await new Promise(resolve => {
+            let unsubscribe = () => {};
+            unsubscribe = onAuthStateChanged(auth, value => {
+                unsubscribe();
+                resolve(value);
+            }, () => resolve(null));
+        });
+        if (!user?.email || user.email.trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) return null;
+        return repository;
+    } catch (error) {
+        console.info("Firebase notifications are not active on this deployment:", error.message);
+        return null;
+    }
+}
+
 async function loadNotifications() {
     if (!currentUser) return;
     try {
+        const firebaseRepository = await getFirebaseNotificationRepository();
+        if (firebaseRepository) {
+            cachedNotifications = await firebaseRepository.listMyNotifications();
+            return;
+        }
         const response = await fetch('/api/notifications/');
         if (!response.ok) return;
         cachedNotifications = await response.json();
@@ -12,6 +42,11 @@ async function loadNotifications() {
 async function refreshNotificationBadge() {
     if (!currentUser) return;
     try {
+        const firebaseRepository = await getFirebaseNotificationRepository();
+        if (firebaseRepository) {
+            updateNotificationBadge(cachedNotifications.filter(item => !item.read).length);
+            return;
+        }
         const response = await fetch('/api/notifications/unread-count');
         if (!response.ok) return;
         const data = await response.json();
@@ -66,9 +101,14 @@ function renderNotifications() {
         item.addEventListener('click', async () => {
             if (!notification.read) {
                 try {
-                    const response = await fetch(`/api/notifications/${encodeURIComponent(notification.id)}/read`,
-                        { method: 'PUT' });
-                    if (!response.ok) throw new Error('Could not mark notification as read');
+                    const firebaseRepository = await getFirebaseNotificationRepository();
+                    if (firebaseRepository) {
+                        await firebaseRepository.markMyNotificationRead(notification.id);
+                    } else {
+                        const response = await fetch(`/api/notifications/${encodeURIComponent(notification.id)}/read`,
+                            { method: 'PUT' });
+                        if (!response.ok) throw new Error('Could not mark notification as read');
+                    }
                     notification.read = true;
                     item.classList.remove('unread');
                     await refreshNotificationBadge();
@@ -83,8 +123,13 @@ function renderNotifications() {
 
 async function markAllNotificationsRead() {
     try {
-        const response = await fetch('/api/notifications/read-all', { method: 'PUT' });
-        if (!response.ok) throw new Error('Could not mark all notifications as read');
+        const firebaseRepository = await getFirebaseNotificationRepository();
+        if (firebaseRepository) {
+            await firebaseRepository.markAllMyNotificationsRead(cachedNotifications);
+        } else {
+            const response = await fetch('/api/notifications/read-all', { method: 'PUT' });
+            if (!response.ok) throw new Error('Could not mark all notifications as read');
+        }
         cachedNotifications.forEach(n => { n.read = true; });
         renderNotifications();
     } catch (error) {
