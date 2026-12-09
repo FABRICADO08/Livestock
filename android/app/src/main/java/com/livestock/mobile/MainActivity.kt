@@ -33,6 +33,10 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.functions.FirebaseFunctions
+import kotlinx.coroutines.tasks.await
 import com.livestock.mobile.data.ApiClient
 import com.livestock.mobile.data.CreatePurchaseRequest
 import com.livestock.mobile.data.GoogleSignInRequest
@@ -139,6 +143,18 @@ private fun LivestockApp() {
                                         .build()
                                     val result = manager.getCredential(context, request)
                                     val credential = GoogleIdTokenCredential.createFrom(result.credential.data)
+                                    val firebaseCredential = GoogleAuthProvider.getCredential(credential.idToken, null)
+                                    // Firebase identity/profile provisioning is best-effort during
+                                    // staged rollout; the legacy API session remains the fallback.
+                                    runCatching {
+                                        FirebaseAuth.getInstance().signInWithCredential(firebaseCredential).await()
+                                        FirebaseFunctions.getInstance()
+                                            .getHttpsCallable("provisionMyProfile")
+                                            .call()
+                                            .await()
+                                    }.onFailure {
+                                        android.util.Log.w("LivestockAuth", "Firebase identity bridge is not ready; using legacy session bridge.", it)
+                                    }
                                     user = ApiClient.api.signIn(GoogleSignInRequest(credential.idToken))
                                 } catch (e: Exception) {
                                     error = e.message ?: "Sign-in failed. Check your connection and Google configuration."
@@ -530,6 +546,7 @@ private fun LivestockApp() {
                                 Button(onClick = {
                                     scope.launch {
                                         runCatching { ApiClient.api.logout() }
+                                        FirebaseAuth.getInstance().signOut()
                                         ApiClient.clearSession()
                                         user = null
                                         animals = emptyList()
