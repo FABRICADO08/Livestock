@@ -60,7 +60,8 @@ function mapFirebaseAnimal(animal) {
         ownership_history: []
     };
 }
-\ndocument.addEventListener('DOMContentLoaded', () => {
+
+document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hr-type')?.addEventListener('change', toggleTreatmentFields);
 });
 
