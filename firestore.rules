@@ -180,6 +180,17 @@ service cloud.firestore {
     && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
    allow create, update, delete: if false;
   }
+
+  match /animals/{animalId}/breedingRecords/{recordId} {
+   function ownsParentAnimal() {
+    return signedIn()
+     && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
+   }
+   // Breeding event writes go through trusted Functions so parent/sire/offspring
+   // validation and child parent-link updates are committed atomically.
+   allow get, list: if ownsParentAnimal();
+   allow create, update, delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }

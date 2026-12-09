@@ -200,6 +200,15 @@ let cachedBreedingDue = [];
 async function loadBreedingReminders() {
     if (!currentUser || currentUser.role === 'BUYER') return;
     try {
+        if (typeof getFirebaseAnimalRepository === "function") {
+            const firebaseRepository = await getFirebaseAnimalRepository();
+            if (firebaseRepository) {
+                const breedingRepository = await import("./firebase-breeding-repository.js");
+                cachedBreedingDue = await breedingRepository.listMyExpectedBirths();
+                renderBreedingReminders();
+                return;
+            }
+        }
         const response = await fetch('/api/livestock/breeding-due');
         if (!response.ok) return;
         cachedBreedingDue = await response.json();

@@ -404,7 +404,7 @@ private fun LivestockApp() {
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
                                                         Button(onClick = { weightAnimal = animal }) { Text("Weight history") }
                                                         if (animal.gender.equals("Female", ignoreCase = true)) {
-                                                            Button(enabled = !firebaseAnimalsEnabled, onClick = { breedingAnimal = animal }) { Text("Breeding history") }
+                                                            Button(onClick = { breedingAnimal = animal }) { Text("Breeding history") }
                                                         }
                                                         Button(onClick = { photoAnimal = animal }) { Text("Photos") }
                                                         if (user?.role != "BUYER") {
@@ -690,13 +690,12 @@ private fun LivestockApp() {
     breedingAnimal?.let { selected ->
         BreedingRecordsDialog(
             animal = selected,
+            useFirebase = firebaseAnimalsEnabled,
             onDismiss = {
                 breedingAnimal = null
                 scope.launch {
-                    runCatching {
-                        animals = ApiClient.api.livestock()
-                        allAnimals = ApiClient.api.livestockByStatus("ALL")
-                    }.onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
+                    runCatching { refreshOwnedAnimals() }
+                        .onFailure { error = it.message ?: "Could not refresh livestock after breeding update." }
                 }
             },
             onError = { error = it }
