@@ -76,6 +76,7 @@ export {
   updateMedicationStock,
   adjustMedicationStock,
   recordAnimalTreatment,
+  updateAnimalTreatment,
   deleteAnimalHealthRecord
 } from "./medication.js";
 
