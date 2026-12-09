@@ -799,15 +799,24 @@ async function saveHealthRecord() {
             milk_withdrawal_days: Number(document.getElementById('hr-milk-withdrawal').value || 0)
         };
         const recordId = document.getElementById('hr-record-id').value;
-        const response = await fetch(
-            `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records${recordId ? '/' + encodeURIComponent(recordId) : ''}`, {
-                method: recordId ? 'PUT' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(pendingHealthRecordAnimalId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            await healthRepository.saveMyHealthRecord(pendingHealthRecordAnimalId, recordId || null, {
+                ...body,
+                medication_id: null,
+                quantity_used: null
             });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.error || 'Could not save the health record');
+        } else {
+            const response = await fetch(
+                `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records${recordId ? '/' + encodeURIComponent(recordId) : ''}`, {
+                    method: recordId ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Could not save the health record');
+            }
         }
         bootstrap.Modal.getInstance(document.getElementById('healthRecordModal'))?.hide();
         document.getElementById('hr-record-id').value = '';
@@ -819,7 +828,7 @@ async function saveHealthRecord() {
                 currentDetailAnimal.vaccination_status = 'Vaccinated';
             }
         }
-        loadVaccinationReminders();
+        if (!currentDetailAnimal?.firebaseOwned) loadVaccinationReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     } finally {
@@ -830,16 +839,21 @@ async function saveHealthRecord() {
 async function deleteHealthRecord(livestockId, recordId) {
     if (!window.confirm('Delete this health record?')) return;
     try {
-        const response = await fetch(
-            `/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}`,
-            { method: 'DELETE' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.error || 'Could not delete the health record');
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(livestockId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            await healthRepository.deleteMyHealthRecord(livestockId, recordId);
+        } else {
+            const response = await fetch(
+                `/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}`,
+                { method: 'DELETE' });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Could not delete the health record');
+            }
         }
         showAlert('Health record deleted', 'success');
         if (currentDetailAnimal) loadHealthRecordsIntoDetail(currentDetailAnimal);
-        loadVaccinationReminders();
+        if (!currentDetailAnimal?.firebaseOwned) loadVaccinationReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     }
