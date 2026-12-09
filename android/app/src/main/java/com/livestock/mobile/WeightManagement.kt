@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun WeightHistoryDialog(
     animal: LivestockItem,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onError: (String) -> Unit
 ) {
@@ -51,20 +52,25 @@ fun WeightHistoryDialog(
     var source by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<WeightRecordItem?>(null) }
+    val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
 
     fun refresh() {
         scope.launch {
             loading = true
-            runCatching { ApiClient.api.weightHistory(animal.id) }
-                .onSuccess { records = it.sortedBy(WeightRecordItem::measured_at) }
+            runCatching {
+                if (useFirebase) firebaseRepository.listMyWeightRecords(animal.id)
+                else ApiClient.api.weightHistory(animal.id)
+            }.onSuccess { records = it.sortedBy(WeightRecordItem::measured_at) }
                 .onFailure { onError(it.message ?: "Could not load weight history.") }
             loading = false
         }
     }
 
     LaunchedEffect(animal.id) {
-        runCatching { ApiClient.api.weightHistory(animal.id) }
-            .onSuccess { records = it.sortedBy(WeightRecordItem::measured_at) }
+        runCatching {
+            if (useFirebase) firebaseRepository.listMyWeightRecords(animal.id)
+            else ApiClient.api.weightHistory(animal.id)
+        }.onSuccess { records = it.sortedBy(WeightRecordItem::measured_at) }
             .onFailure { onError(it.message ?: "Could not load weight history.") }
         loading = false
     }
@@ -124,11 +130,9 @@ fun WeightHistoryDialog(
                             scope.launch {
                                 saving = true
                                 runCatching {
-                                    if (editingId == null) {
-                                        ApiClient.api.createWeightRecord(animal.id, payload)
-                                    } else {
-                                        ApiClient.api.updateWeightRecord(animal.id, editingId!!, payload)
-                                    }
+                                    if (useFirebase) firebaseRepository.saveMyWeightRecord(animal.id, editingId, payload)
+                                    else if (editingId == null) ApiClient.api.createWeightRecord(animal.id, payload)
+                                    else ApiClient.api.updateWeightRecord(animal.id, editingId!!, payload)
                                 }.onSuccess {
                                     editingId = null
                                     weightText = ""
