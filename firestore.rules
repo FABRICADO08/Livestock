@@ -144,6 +144,12 @@ service cloud.firestore {
      && (d.weight is int || d.weight is float) && d.weight > 0 && d.weight <= 100000
      && d.unit in ["kg","lb"]
      && (d.weightKg is int || d.weightKg is float) && d.weightKg > 0 && d.weightKg <= 100000
+     && (
+       (d.unit == "kg" && d.weightKg == d.weight)
+       || (d.unit == "lb"
+         && d.weightKg >= d.weight * 0.45359237 - 0.000001
+         && d.weightKg <= d.weight * 0.45359237 + 0.000001)
+     )
      && d.measuredAt is string && d.measuredAt.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
      && d.createdAt is timestamp && d.updatedAt is timestamp
      && d.deleted is bool
