@@ -29,9 +29,9 @@ async function listFirebaseAnimals(repository) {
     const records = await repository.listMyAnimals();
     return Promise.all(records.map(async animal => ({
         ...mapFirebaseAnimal(animal),
-        photo_urls: await Promise.all((animal.photoPaths || []).map(path =>
-            repository.getAnimalPhotoUrl(path)
-        ))
+        photo_urls: (await Promise.all((animal.photoPaths || []).map(path =>
+            repository.getAnimalPhotoUrl(path).catch(() => null)
+        ))).filter(Boolean)
     })));
 }
 
@@ -308,8 +308,8 @@ async function restoreAnimal(id) {
             const firebaseAnimal = await firebaseRepository.getMyAnimal(id);
             animal = {
                 ...mapFirebaseAnimal(firebaseAnimal),
-                photo_urls: await Promise.all((firebaseAnimal.photoPaths || [])
-                    .map(path => firebaseRepository.getAnimalPhotoUrl(path)))
+                photo_urls: (await Promise.all((firebaseAnimal.photoPaths || [])
+                    .map(path => firebaseRepository.getAnimalPhotoUrl(path).catch(() => null)))).filter(Boolean)
             };
         } else {
             const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
