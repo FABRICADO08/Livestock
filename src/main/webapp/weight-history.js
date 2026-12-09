@@ -36,10 +36,15 @@ async function loadWeightHistory() {
     const list = document.getElementById('weight-history-list');
     list.innerHTML = '<p class="text-muted">Loading measurements…</p>';
     try {
-        const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id) + '/weights');
-        const result = await response.json().catch(() => []);
-        if (!response.ok) throw new Error(result.error || 'Could not load weight history');
-        activeWeightRecords = Array.isArray(result) ? result : [];
+        if (activeWeightAnimal.firebaseOwned) {
+            const repository = await import("./firebase-weight-repository.js");
+            activeWeightRecords = await repository.listMyWeightRecords(activeWeightAnimal.id);
+        } else {
+            const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id) + '/weights');
+            const result = await response.json().catch(() => []);
+            if (!response.ok) throw new Error(result.error || 'Could not load weight history');
+            activeWeightRecords = Array.isArray(result) ? result : [];
+        }
         activeWeightRecords.sort((a, b) => String(a.measured_at).localeCompare(String(b.measured_at)));
         renderWeightHistoryChart();
         renderWeightHistoryList();
@@ -168,14 +173,19 @@ async function saveWeightRecord(event) {
         notes: document.getElementById('weight-notes').value.trim() || null
     };
     try {
-        const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id) + '/weights'
-            + (id ? '/' + encodeURIComponent(id) : ''), {
-            method: id ? 'PUT' : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Could not save weight measurement');
+        if (activeWeightAnimal.firebaseOwned) {
+            const repository = await import("./firebase-weight-repository.js");
+            await repository.saveMyWeightRecord(activeWeightAnimal.id, id || null, body);
+        } else {
+            const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id) + '/weights'
+                + (id ? '/' + encodeURIComponent(id) : ''), {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Could not save weight measurement');
+        }
         showAlert(id ? 'Weight measurement corrected. Previous values were retained in the audit history.' : 'Weight measurement saved.', 'success');
         resetWeightForm();
         await loadWeightHistory();
@@ -189,10 +199,15 @@ async function saveWeightRecord(event) {
 async function removeWeightRecord(recordId) {
     if (!activeWeightAnimal || !confirm('Remove this measurement from the active history? The audit record will be retained.')) return;
     try {
-        const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id)
-            + '/weights/' + encodeURIComponent(recordId), { method: 'DELETE' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Could not remove measurement');
+        if (activeWeightAnimal.firebaseOwned) {
+            const repository = await import("./firebase-weight-repository.js");
+            await repository.removeMyWeightRecord(activeWeightAnimal.id, recordId);
+        } else {
+            const response = await fetch('/api/livestock/' + encodeURIComponent(activeWeightAnimal.id)
+                + '/weights/' + encodeURIComponent(recordId), { method: 'DELETE' });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Could not remove measurement');
+        }
         showAlert('Measurement removed. Its audit history was retained.', 'success');
         if (document.getElementById('weight-record-id').value === recordId) resetWeightForm();
         await loadWeightHistory();

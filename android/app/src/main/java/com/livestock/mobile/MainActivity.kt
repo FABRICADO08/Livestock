@@ -402,7 +402,7 @@ private fun LivestockApp() {
                                                             }
                                                         }) { Text("Archive") }
                                                         Button(onClick = { healthAnimal = animal }) { Text("Health records") }
-                                                        Button(enabled = !firebaseAnimalsEnabled, onClick = { weightAnimal = animal }) { Text("Weight history") }
+                                                        Button(onClick = { weightAnimal = animal }) { Text("Weight history") }
                                                         if (animal.gender.equals("Female", ignoreCase = true)) {
                                                             Button(enabled = !firebaseAnimalsEnabled, onClick = { breedingAnimal = animal }) { Text("Breeding history") }
                                                         }
@@ -674,6 +674,7 @@ private fun LivestockApp() {
     weightAnimal?.let { selected ->
         WeightHistoryDialog(
             animal = selected,
+            useFirebase = firebaseAnimalsEnabled,
             onDismiss = {
                 weightAnimal = null
                 scope.launch {

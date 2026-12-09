@@ -128,6 +128,58 @@ service cloud.firestore {
    // Notifications are generated and marked read only by trusted Functions.
    allow create, update, delete: if false;
   }
+
+  match /animals/{animalId}/weightRecords/{recordId} {
+   function ownsParentAnimal() {
+    return signedIn()
+     && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
+   }
+   function validWeightRecord(d) {
+    return d.keys().hasOnly([
+      "createdByUid","weight","unit","weightKg","measuredAt","notes","source",
+      "createdAt","updatedAt","deleted","deletedAt","deletedByUid"
+     ])
+     && d.keys().hasAll(["createdByUid","weight","unit","weightKg","measuredAt","createdAt","updatedAt","deleted"])
+     && d.createdByUid is string && d.createdByUid.size() > 0
+     && (d.weight is int || d.weight is float) && d.weight > 0 && d.weight <= 100000
+     && d.unit in ["kg","lb"]
+     && (d.weightKg is int || d.weightKg is float) && d.weightKg > 0 && d.weightKg <= 100000
+     && (
+       (d.unit == "kg" && d.weightKg == d.weight)
+       || (d.unit == "lb"
+         && d.weightKg >= d.weight * 0.45359237 - 0.000001
+         && d.weightKg <= d.weight * 0.45359237 + 0.000001)
+     )
+     && d.measuredAt is string && d.measuredAt.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+     && d.createdAt is timestamp && d.updatedAt is timestamp
+     && d.deleted is bool
+     && (d.deleted == false || (d.deletedAt is timestamp && d.deletedByUid == request.auth.uid))
+     && (!("notes" in d) || d.notes == null || (d.notes is string && d.notes.size() <= 5000))
+     && (!("source" in d) || d.source == null || (d.source is string && d.source.size() <= 120))
+     && (!("deletedAt" in d) || d.deletedAt == null || d.deletedAt is timestamp)
+     && (!("deletedByUid" in d) || d.deletedByUid == null || d.deletedByUid == request.auth.uid);
+   }
+   allow get, list: if ownsParentAnimal();
+   allow create: if ownsParentAnimal()
+    && request.resource.data.createdByUid == request.auth.uid
+    && request.resource.data.deleted == false
+    && request.resource.data.deletedAt == null
+    && request.resource.data.deletedByUid == null
+    && validWeightRecord(request.resource.data);
+   allow update: if ownsParentAnimal()
+    && resource.data.deleted == false
+    && resource.data.createdByUid == request.auth.uid
+    && request.resource.data.createdByUid == resource.data.createdByUid
+    && request.resource.data.createdAt == resource.data.createdAt
+    && validWeightRecord(request.resource.data);
+   allow delete: if false;
+  }
+
+  match /animals/{animalId}/weightRecordAudit/{entryId} {
+   allow get, list: if signedIn()
+    && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
+   allow create, update, delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }

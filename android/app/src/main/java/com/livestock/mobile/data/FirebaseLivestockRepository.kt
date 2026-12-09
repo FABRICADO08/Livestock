@@ -256,6 +256,77 @@ class FirebaseLivestockRepository(
   uid()
   functions.getHttpsCallable("unregisterMyFcmToken").call(mapOf("token" to token)).await()
  }
+
+ suspend fun listMyWeightRecords(animalId:String):List<WeightRecordItem> {
+  val u=uid()
+  val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  val records=db.collection("animals").document(animalId).collection("weightRecords").get().await().documents
+  val audit=db.collection("animals").document(animalId).collection("weightRecordAudit")
+   .orderBy("changedAt",com.google.firebase.firestore.Query.Direction.DESCENDING).get().await().documents
+  return records.filter { it.getBoolean("deleted") != true }.map { snapshot ->
+   val d=snapshot.data.orEmpty()
+   val history=audit.filter { it.getString("recordId")==snapshot.id }.map { entry ->
+    val value=entry.data.orEmpty()
+    mapOf(
+     "action" to (value["action"] as? String).orEmpty(),
+     "changed_at" to (value["changedAt"] as? Timestamp)?.toDate()?.toInstant()?.toString().orEmpty(),
+     "before" to value["before"],"after" to value["after"]
+    )
+   }
+   WeightRecordItem(
+    id=snapshot.id,livestock_id=animalId,
+    weight=(d["weight"] as? Number)?.toDouble()?:0.0,
+    unit=d["unit"] as? String ?: "kg",
+    weight_kg=(d["weightKg"] as? Number)?.toDouble(),
+    measured_at=d["measuredAt"] as? String ?: "",
+    notes=d["notes"] as? String,source=d["source"] as? String,
+    created_at=(d["createdAt"] as? Timestamp)?.toDate()?.toInstant()?.toString(),
+    updated_at=(d["updatedAt"] as? Timestamp)?.toDate()?.toInstant()?.toString(),
+    change_history=history
+   )
+  }.sortedBy { it.measured_at }
+ }
+ suspend fun saveMyWeightRecord(animalId:String,recordId:String?,request:SaveWeightRecordRequest) {
+  val u=uid()
+  require(request.weight.isFinite() && request.weight>0 && request.weight<=100000){"Weight must be greater than zero."}
+  require(request.unit in setOf("kg","lb")){"Weight unit must be kg or lb."}
+  val measured=runCatching { LocalDate.parse(request.measured_at) }.getOrNull()?:error("Measurement date must be YYYY-MM-DD.")
+  require(!measured.isAfter(LocalDate.now())){"Measurement date cannot be in the future."}
+  val animalRef=db.collection("animals").document(animalId)
+  val animal=animalRef.get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  val collection=animalRef.collection("weightRecords")
+  val ref=recordId?.let { collection.document(it) } ?: collection.document()
+  if(recordId!=null) {
+   val old=ref.get().await().data?:error("Weight record not found.")
+   require(old["createdByUid"]==u && old["deleted"]!=true){"Weight record not found."}
+  }
+  val weightKg=if(request.unit=="kg") request.weight else request.weight*0.45359237
+  val payload=mapOf(
+   "createdByUid" to u,"weight" to request.weight,"unit" to request.unit,
+   "weightKg" to weightKg,"measuredAt" to request.measured_at.trim(),
+   "notes" to request.notes?.trim()?.takeIf { it.isNotBlank() }?.take(5000),
+   "source" to request.source?.trim()?.takeIf { it.isNotBlank() }?.take(120),
+   "updatedAt" to FieldValue.serverTimestamp()
+  )
+  if(recordId==null) ref.set(payload+mapOf(
+   "createdAt" to FieldValue.serverTimestamp(),"deleted" to false,
+   "deletedAt" to null,"deletedByUid" to null
+  )).await() else ref.set(payload,com.google.firebase.firestore.SetOptions.merge()).await()
+ }
+ suspend fun removeMyWeightRecord(animalId:String,recordId:String) {
+  val u=uid()
+  val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  val ref=db.collection("animals").document(animalId).collection("weightRecords").document(recordId)
+  val record=ref.get().await().data?:error("Weight record not found.")
+  require(record["createdByUid"]==u && record["deleted"]!=true){"Weight record not found."}
+  ref.update(
+   "deleted",true,"deletedAt",FieldValue.serverTimestamp(),
+   "deletedByUid",u,"updatedAt",FieldValue.serverTimestamp()
+  ).await()
+ }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
   val ref=db.collection("animals").document(id)

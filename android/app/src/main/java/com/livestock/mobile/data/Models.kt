@@ -137,7 +137,8 @@ data class WeightRecordItem(
     val notes: String? = null,
     val source: String? = null,
     val created_at: String? = null,
-    val updated_at: String? = null
+    val updated_at: String? = null,
+    val change_history: List<Map<String, Any?>> = emptyList()
 )
 
 data class SaveWeightRecordRequest(
