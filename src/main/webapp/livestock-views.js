@@ -25,6 +25,16 @@ async function getFirebaseAnimalRepository() {
     }
 }
 
+async function listFirebaseAnimals(repository) {
+    const records = await repository.listMyAnimals();
+    return Promise.all(records.map(async animal => ({
+        ...mapFirebaseAnimal(animal),
+        photo_urls: await Promise.all((animal.photoPaths || []).map(path =>
+            repository.getAnimalPhotoUrl(path)
+        ))
+    })));
+}
+
 function mapFirebaseAnimal(animal) {
     const dateValue = value => value?.toDate ? value.toDate().toISOString() : (value || null);
     return {
@@ -67,7 +77,7 @@ async function loadLivestock() {
 
         const firebaseRepository = await getFirebaseAnimalRepository();
         if (firebaseRepository) {
-            const all = (await firebaseRepository.listMyAnimals()).map(mapFirebaseAnimal);
+            const all = await listFirebaseAnimals(firebaseRepository);
             const normalizedSearch = searchTerm.trim().toLowerCase();
             const filtered = all.filter(animal =>
                 (!status || animalStatus(animal) === status.toUpperCase())
@@ -206,8 +216,8 @@ async function loadByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
     try {
         const firebaseRepository = await getFirebaseAnimalRepository();
-        if (firebaseRepository) return (await firebaseRepository.listMyAnimals())
-            .map(mapFirebaseAnimal).filter(animal => animalStatus(animal) === status.toUpperCase());
+        if (firebaseRepository) return (await listFirebaseAnimals(firebaseRepository))
+            .filter(animal => animalStatus(animal) === status.toUpperCase());
         const response = await fetch(`/api/livestock/?status=${status}&page=0&limit=${pageSize}`);
         if (!response.ok) return [];
         return await response.json();
@@ -219,8 +229,8 @@ async function loadByStatus(status) {
 async function loadAllByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
     const firebaseRepository = await getFirebaseAnimalRepository();
-    if (firebaseRepository) return (await firebaseRepository.listMyAnimals())
-        .map(mapFirebaseAnimal).filter(animal => animalStatus(animal) === status.toUpperCase());
+    if (firebaseRepository) return (await listFirebaseAnimals(firebaseRepository))
+        .filter(animal => animalStatus(animal) === status.toUpperCase());
     const animals = [];
     for (let page = 0; ; page++) {
         const response = await fetch(`/api/livestock/?status=${encodeURIComponent(status)}&page=${page}&limit=${pageSize}`);
@@ -294,7 +304,11 @@ async function restoreAnimal(id) {
         const firebaseRepository = await getFirebaseAnimalRepository();
         let animal;
         if (firebaseRepository) {
-            animal = mapFirebaseAnimal(await firebaseRepository.getMyAnimal(id));
+            animal = {
+                ...mapFirebaseAnimal(await firebaseRepository.getMyAnimal(id)),
+                photo_urls: await Promise.all((await firebaseRepository.getMyAnimal(id)).photoPaths || [])
+                    .map(path => firebaseRepository.getAnimalPhotoUrl(path))
+            };
         } else {
             const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
             if (!animalResponse.ok) throw new Error('Could not load the archived animal');
@@ -810,7 +824,7 @@ async function loadArchivedAnimals() {
     try {
         const firebaseRepository = await getFirebaseAnimalRepository();
         if (firebaseRepository) {
-            const animals = (await firebaseRepository.listMyAnimals()).map(mapFirebaseAnimal)
+            const animals = (await listFirebaseAnimals(firebaseRepository))
                 .filter(animal => animalStatus(animal) === "ARCHIVED");
             renderStatusList('archived-table-body', animals, false);
             return;
