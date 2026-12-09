@@ -630,6 +630,7 @@ fun BreedingRecordsDialog(
 @Composable
 fun MedicationStockDialog(
     item: MedicationStockItem?,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -643,6 +644,18 @@ fun MedicationStockDialog(
     var supplier by remember(item?.id) { mutableStateOf(item?.supplier.orEmpty()) }
     var threshold by remember(item?.id) { mutableStateOf(item?.low_stock_threshold?.toString() ?: "0") }
     var saving by remember { mutableStateOf(false) }
+    var movementType by remember { mutableStateOf("RECEIPT") }
+    var movementQuantity by remember { mutableStateOf("") }
+    var movementNote by remember { mutableStateOf("") }
+    var movements by remember(item?.id) { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
+    val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
+    LaunchedEffect(item?.id, useFirebase) {
+        if (useFirebase && item != null) {
+            runCatching { movements = firebaseRepository.listMyMedicationMovements(item.id) }
+                .onFailure { onError(it.message ?: "Could not load stock movements") }
+        }
+    }
+    val parsedMovement = movementQuantity.toDoubleOrNull()
     val parsedQuantity = quantity.toDoubleOrNull()
     val parsedThreshold = threshold.toDoubleOrNull()
     val valid = productName.isNotBlank() && batchNumber.isNotBlank() && unit.isNotBlank()
@@ -659,11 +672,39 @@ fun MedicationStockDialog(
             ) {
                 OutlinedTextField(productName, { productName = it }, label = { Text("Product name *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(batchNumber, { batchNumber = it }, label = { Text("Batch number *") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(quantity, { quantity = it }, label = { Text("Quantity *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(quantity, { quantity = it }, label = { Text(if (useFirebase && item != null) "Current quantity (read-only)" else "Opening quantity *") }, modifier = Modifier.fillMaxWidth(), singleLine = true, readOnly = useFirebase && item != null)
                 OutlinedTextField(unit, { unit = it }, label = { Text("Unit * (ml, tablets, g)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(expiryDate, { expiryDate = it }, label = { Text("Expiry date * (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(supplier, { supplier = it }, label = { Text("Supplier") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(threshold, { threshold = it }, label = { Text("Low-stock threshold") }, modifier = Modifier.fillMaxWidth())
+                if (useFirebase && item != null) {
+                    Divider()
+                    Text("Record a stock movement", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(movementType, { movementType = it.trim().uppercase() }, label = { Text("Type: RECEIPT, ADJUSTMENT or WASTAGE") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(movementQuantity, { movementQuantity = it }, label = { Text("Quantity change *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(movementNote, { movementNote = it }, label = { Text("Reason / reference") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                    Button(enabled = !saving && parsedMovement != null && parsedMovement > 0
+                        && movementType in setOf("RECEIPT", "ADJUSTMENT", "WASTAGE"), onClick = {
+                        scope.launch {
+                            saving = true
+                            runCatching {
+                                val delta = if (movementType == "WASTAGE") -(parsedMovement ?: 0.0) else (parsedMovement ?: 0.0)
+                                firebaseRepository.adjustMyMedicationStock(item.id, movementType, delta, movementNote.trim().ifBlank { null })
+                                movements = firebaseRepository.listMyMedicationMovements(item.id)
+                                onSaved()
+                                movementQuantity = ""
+                                movementNote = ""
+                            }.onFailure { onError(it.message ?: "Could not record stock movement") }
+                            saving = false
+                        }
+                    }) { Text("Record movement") }
+                    Text("Movement history", style = MaterialTheme.typography.titleSmall)
+                    if (movements.isEmpty()) Text("No movements recorded yet.", style = MaterialTheme.typography.bodySmall)
+                    movements.take(8).forEach { movement ->
+                        Text("${movement["type"]} · ${movement["quantityDelta"]} · balance ${movement["quantityAfter"]}", style = MaterialTheme.typography.bodySmall)
+                        (movement["note"] as? String)?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
                 Text("Use veterinary medicines only as directed by a veterinarian and the product label. Never use expired products.", style = MaterialTheme.typography.bodySmall)
             }
         },
@@ -681,7 +722,10 @@ fun MedicationStockDialog(
                 scope.launch {
                     saving = true
                     runCatching {
-                        if (item == null) ApiClient.api.createMedication(request)
+                        if (useFirebase) {
+                            if (item == null) firebaseRepository.createMyMedicationStock(request)
+                            else firebaseRepository.updateMyMedicationStock(item.id, request)
+                        } else if (item == null) ApiClient.api.createMedication(request)
                         else ApiClient.api.updateMedication(item.id, request)
                     }.onSuccess {
                         onSaved()
