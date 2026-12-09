@@ -64,3 +64,9 @@ export const provisionMyProfile = onCall({ enforceAppCheck: false }, async (requ
     role: typeof profile.role === "string" ? profile.role : "USER"
   };
 });
+
+export {
+  auditHealthRecordCreated,
+  auditHealthRecordUpdated,
+  auditHealthRecordDeleted
+} from "./healthAudit.js";

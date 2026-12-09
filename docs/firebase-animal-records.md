@@ -15,6 +15,8 @@
 - Health events are scoped below `animals/{animalId}/healthRecords/{recordId}`; access is inherited from the parent animal's immutable `ownerUid`.
 - Allowed event types match the existing product vocabulary: Vaccination, Treatment, Checkup, Deworming, Diagnosis and Vet Visit.
 - Record dates and optional next-due/release dates use `YYYY-MM-DD`; withdrawal-day values are bounded non-negative integers.
-- Client writes cannot create or modify `healthRecordAudit`; audit history is reserved for trusted Functions.
+- Client writes cannot create or modify `healthRecordAudit`; trusted Firestore triggers append create/update/delete events. The animal owner can read only the audit entries under their own animal.
 - Medication stock linkage is deliberately rejected in this first rules slice. Medication inventory and health-event writes must be migrated together through a trusted transaction before stock can be decremented/restored atomically.
-- This change establishes Firestore rules and emulator coverage only. The web and Android health-record screens still use the legacy API until their Firestore repositories, audit Functions, reminder behavior and parity tests are implemented.
+- Audit snapshots are allowlisted and exclude identity credentials, account data and arbitrary extra fields. Trigger deployment is required before production audit entries begin appearing.
+- Firebase health screens can read the append-only audit entries; audit writes remain Admin SDK-only.
+- Medication stock deductions, calculated release dates and scheduled reminders still require trusted Functions and are not yet enabled for Firebase records.

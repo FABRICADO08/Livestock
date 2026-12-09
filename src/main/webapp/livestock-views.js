@@ -39,6 +39,7 @@ function mapFirebaseAnimal(animal) {
     const dateValue = value => value?.toDate ? value.toDate().toISOString() : (value || null);
     return {
         ...animal,
+        firebaseOwned: true,
         health_status: animal.healthStatus || "Unknown",
         date_of_birth: animal.dateOfBirth || "",
         acquisition_date: animal.acquisitionDate || "",
@@ -599,12 +600,20 @@ async function loadHealthRecordsIntoDetail(animal) {
         return;
     }
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
-        if (!response.ok) {
-            container.textContent = 'Health records are unavailable right now.';
-            return;
+        let records;
+        if (animal.firebaseOwned) {
+            const firebaseAccess = await getFirebaseAnimalRepository();
+            if (!firebaseAccess) throw new Error("Firebase identity is unavailable.");
+            const healthRepository = await import("./firebase-health-repository.js");
+            records = await healthRepository.listMyHealthRecords(animal.id);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/health-records`);
+            if (!response.ok) {
+                container.textContent = 'Health records are unavailable right now.';
+                return;
+            }
+            records = await response.json();
         }
-        const records = await response.json();
         container.innerHTML = '';
         if (records.length === 0) {
             container.textContent = 'No health records recorded yet.';
@@ -645,9 +654,18 @@ async function loadHealthRecordsIntoDetail(animal) {
             meta.className = 'text-muted';
             const parts = [];
             if (record.vet) parts.push(`Vet: ${record.vet}`);
+            if (record.medication_name) parts.push(`Medication: ${record.medication_name}`);
             if (record.next_due_date) parts.push(`Next due: ${record.next_due_date}`);
+            if (animal.firebaseOwned && record.meat_withdrawal_days > 0) parts.push(`Meat withdrawal: ${record.meat_withdrawal_days} days`);
+            if (animal.firebaseOwned && record.milk_withdrawal_days > 0) parts.push(`Milk withdrawal: ${record.milk_withdrawal_days} days`);
             meta.textContent = parts.join(' · ') || ' ';
             item.appendChild(meta);
+            if (animal.firebaseOwned && ((record.meat_withdrawal_days || 0) > 0 || (record.milk_withdrawal_days || 0) > 0)) {
+                const warning = document.createElement('div');
+                warning.className = 'alert alert-warning py-2 mt-2 mb-0';
+                warning.textContent = 'Withdrawal periods are recorded, but Firebase release dates are not calculated yet. Follow the veterinarian and product label before sale or consumption.';
+                item.appendChild(warning);
+            }
             if (record.meat_withdrawal_active || record.milk_withdrawal_active) {
                 const warning = document.createElement('div');
                 warning.className = 'alert alert-warning py-2 mt-2 mb-0';
@@ -684,7 +702,8 @@ function openHealthRecordModal(livestockId) {
     document.getElementById('hr-meat-withdrawal').value = '0';
     document.getElementById('hr-milk-withdrawal').value = '0';
     toggleTreatmentFields();
-    loadMedicationOptions();
+    configureFirebaseTreatmentFields(!!animal.firebaseOwned);
+    if (!animal.firebaseOwned) loadMedicationOptions();
     document.getElementById('hr-date').value = new Date().toISOString().slice(0, 10);
     document.getElementById('hr-next-due').value = '';
     document.getElementById('hr-vet').value = '';
@@ -719,6 +738,19 @@ function toggleTreatmentFields() {
     if (panel) panel.style.display = visible ? 'block' : 'none';
 }
 
+function configureFirebaseTreatmentFields(firebaseOwned) {
+    const stockLabel = document.querySelector('label[for="hr-medication-id"]');
+    const stockSelect = document.getElementById('hr-medication-id');
+    const quantityInput = document.getElementById('hr-quantity-used');
+    if (stockLabel) stockLabel.hidden = firebaseOwned;
+    if (stockSelect) stockSelect.hidden = firebaseOwned;
+    if (quantityInput?.parentElement) quantityInput.parentElement.hidden = firebaseOwned;
+    const guidance = document.querySelector('#hr-treatment-fields .form-text');
+    if (guidance) guidance.textContent = firebaseOwned
+        ? 'Medication stock deductions and calculated release dates are not enabled for Firebase records yet. Follow veterinary and product-label guidance.'
+        : 'Enter the exact withdrawal periods from the product label or veterinarian. The system calculates release dates; it does not prescribe treatment.';
+}
+
 function editHealthRecord(livestockId, record) {
     pendingHealthRecordAnimalId = livestockId;
     document.getElementById('hr-record-id').value = record.id;
@@ -729,24 +761,38 @@ function editHealthRecord(livestockId, record) {
     document.getElementById('hr-next-due').value = record.next_due_date || '';
     document.getElementById('hr-vet').value = record.vet || '';
     document.getElementById('hr-notes').value = record.notes || '';
-    document.getElementById('hr-medication-id').value = record.medication_id || '';
+    document.getElementById('hr-medication-id').value = currentDetailAnimal?.firebaseOwned ? '' : (record.medication_id || '');
     document.getElementById('hr-medication-name').value = record.medication_name || '';
-    document.getElementById('hr-quantity-used').value = record.quantity_used ?? '';
+    document.getElementById('hr-quantity-used').value = currentDetailAnimal?.firebaseOwned ? '' : (record.quantity_used ?? '');
     document.getElementById('hr-meat-withdrawal').value = record.meat_withdrawal_days ?? 0;
     document.getElementById('hr-milk-withdrawal').value = record.milk_withdrawal_days ?? 0;
     toggleTreatmentFields();
-    loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
+    const firebaseOwned = !!currentDetailAnimal?.firebaseOwned;
+    configureFirebaseTreatmentFields(firebaseOwned);
+    if (!firebaseOwned) {
+        loadMedicationOptions().then(() => { document.getElementById('hr-medication-id').value = record.medication_id || ''; });
+    }
     document.getElementById('save-health-record-btn').innerHTML = '<i class="bi bi-check2-circle"></i> Update Record';
     new bootstrap.Modal(document.getElementById('healthRecordModal')).show();
 }
 
 async function viewHealthRecordHistory(livestockId, recordId) {
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}/history`);
-        const history = await response.json().catch(() => []);
-        if (!response.ok) throw new Error(history.error || 'Could not load health record history');
-        const lines = history.map(item => `${item.action} · ${item.changed_at || ''} · ${item.changed_by_email || ''}\n${item.type || ''} · ${item.record_date || ''}\n${item.notes || ''}`);
-        window.alert(lines.join('\n\n') || 'No audit history available.');
+        let history;
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(livestockId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            history = await healthRepository.listMyHealthRecordAudit(livestockId, recordId);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}/history`);
+            history = await response.json().catch(() => []);
+            if (!response.ok) throw new Error(history.error || 'Could not load health record history');
+        }
+        const lines = history.map(item => {
+            const before = item.before ? JSON.stringify(item.before) : "—";
+            const after = item.after ? JSON.stringify(item.after) : "—";
+            return `${item.action} · ${item.changed_at || ''} · ${item.changed_by_email || item.actor_uid || ''}\\nBefore: ${before}\\nAfter: ${after}`;
+        });
+        window.alert(lines.join('\\n\\n') || 'No audit history available yet.');
     } catch (error) {
         showAlert(error.message, 'danger');
     }
@@ -770,15 +816,24 @@ async function saveHealthRecord() {
             milk_withdrawal_days: Number(document.getElementById('hr-milk-withdrawal').value || 0)
         };
         const recordId = document.getElementById('hr-record-id').value;
-        const response = await fetch(
-            `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records${recordId ? '/' + encodeURIComponent(recordId) : ''}`, {
-                method: recordId ? 'PUT' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(pendingHealthRecordAnimalId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            await healthRepository.saveMyHealthRecord(pendingHealthRecordAnimalId, recordId || null, {
+                ...body,
+                medication_id: null,
+                quantity_used: null
             });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.error || 'Could not save the health record');
+        } else {
+            const response = await fetch(
+                `/api/livestock/${encodeURIComponent(pendingHealthRecordAnimalId)}/health-records${recordId ? '/' + encodeURIComponent(recordId) : ''}`, {
+                    method: recordId ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Could not save the health record');
+            }
         }
         bootstrap.Modal.getInstance(document.getElementById('healthRecordModal'))?.hide();
         document.getElementById('hr-record-id').value = '';
@@ -790,7 +845,7 @@ async function saveHealthRecord() {
                 currentDetailAnimal.vaccination_status = 'Vaccinated';
             }
         }
-        loadVaccinationReminders();
+        if (!currentDetailAnimal?.firebaseOwned) loadVaccinationReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     } finally {
@@ -801,16 +856,21 @@ async function saveHealthRecord() {
 async function deleteHealthRecord(livestockId, recordId) {
     if (!window.confirm('Delete this health record?')) return;
     try {
-        const response = await fetch(
-            `/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}`,
-            { method: 'DELETE' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result.error || 'Could not delete the health record');
+        if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(livestockId)) {
+            const healthRepository = await import("./firebase-health-repository.js");
+            await healthRepository.deleteMyHealthRecord(livestockId, recordId);
+        } else {
+            const response = await fetch(
+                `/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}`,
+                { method: 'DELETE' });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Could not delete the health record');
+            }
         }
         showAlert('Health record deleted', 'success');
         if (currentDetailAnimal) loadHealthRecordsIntoDetail(currentDetailAnimal);
-        loadVaccinationReminders();
+        if (!currentDetailAnimal?.firebaseOwned) loadVaccinationReminders();
     } catch (error) {
         showAlert(error.message, 'danger');
     }
