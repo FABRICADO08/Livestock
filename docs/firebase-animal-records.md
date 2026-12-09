@@ -9,3 +9,12 @@
 - The Storage rules do not independently prove that an `animalId` exists or belongs to the UID; they protect the UID namespace. A trusted upload Function is required if server-enforced animal-to-object association or the five-photo quota is required.
 - This first slice is owner-only. Admin seller assignment, farm membership, marketplace publication, transactional duplicate tag checks and shared access remain denied until trusted membership/role authorization is implemented.
 - Legacy Spring API remains in use by current screens until they are migrated and parity/smoke-tested. No historical Neon/MongoDB data is imported.
+
+## Health-record foundation
+
+- Health events are scoped below `animals/{animalId}/healthRecords/{recordId}`; access is inherited from the parent animal's immutable `ownerUid`.
+- Allowed event types match the existing product vocabulary: Vaccination, Treatment, Checkup, Deworming, Diagnosis and Vet Visit.
+- Record dates and optional next-due/release dates use `YYYY-MM-DD`; withdrawal-day values are bounded non-negative integers.
+- Client writes cannot create or modify `healthRecordAudit`; audit history is reserved for trusted Functions.
+- Medication stock linkage is deliberately rejected in this first rules slice. Medication inventory and health-event writes must be migrated together through a trusted transaction before stock can be decremented/restored atomically.
+- This change establishes Firestore rules and emulator coverage only. The web and Android health-record screens still use the legacy API until their Firestore repositories, audit Functions, reminder behavior and parity tests are implemented.
