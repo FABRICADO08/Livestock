@@ -25,7 +25,7 @@ function optionalText(value: unknown, max = 5000): string | null {
 
 function parseDate(value: unknown, label: string): string {
   const date = requiredText(value, label, 10);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new HttpsError("invalid-argument", `${label} must use YYYY-MM-DD.`);
   }
   const parsed = new Date(`${date}T00:00:00.000Z`);
