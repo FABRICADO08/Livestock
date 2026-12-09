@@ -647,7 +647,7 @@ async function loadHealthRecordsIntoDetail(animal) {
                 del.className = 'btn btn-sm btn-outline-danger';
                 del.innerHTML = '<i class="bi bi-trash"></i>';
                 del.title = 'Delete record';
-                del.addEventListener('click', () => deleteHealthRecord(animal.id, record.id));
+                del.addEventListener('click', () => deleteHealthRecord(animal.id, record.id, !!(animal.firebaseOwned && record.medication_id)));
                 actions.appendChild(del);
                 head.appendChild(actions);
             }
@@ -876,12 +876,18 @@ async function saveHealthRecord() {
     }
 }
 
-async function deleteHealthRecord(livestockId, recordId) {
-    if (!window.confirm('Delete this health record?')) return;
+async function deleteHealthRecord(livestockId, recordId, reversesStock = false) {
+    let reversalReason = null;
+    if (reversesStock) {
+        reversalReason = window.prompt("This will restore the medication quantity to stock. Enter the reason for reversing this treatment record:");
+        if (!reversalReason || !reversalReason.trim()) return;
+    } else if (!window.confirm('Delete this health record?')) {
+        return;
+    }
     try {
         if (currentDetailAnimal?.firebaseOwned && String(currentDetailAnimal.id) === String(livestockId)) {
             const healthRepository = await import("./firebase-health-repository.js");
-            await healthRepository.deleteMyHealthRecord(livestockId, recordId);
+            await healthRepository.deleteMyHealthRecord(livestockId, recordId, reversalReason?.trim() || null);
         } else {
             const response = await fetch(
                 `/api/livestock/${encodeURIComponent(livestockId)}/health-records/${encodeURIComponent(recordId)}`,
