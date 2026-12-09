@@ -81,8 +81,14 @@ service cloud.firestore {
   }
 
   match /animals/{animalId}/healthRecordAudit/{entryId} {
-   // Audit history is append-only and will be written by trusted Functions.
-   allow read, write: if false;
+   function ownsParentAnimal() {
+    return signedIn()
+     && get(/databases/$(database)/documents/animals/$(animalId)).data.ownerUid == request.auth.uid;
+   }
+   // Owners may inspect their own audit trail. Only trusted Admin SDK
+   // Functions can append events; clients cannot create, alter or delete them.
+   allow get, list: if ownsParentAnimal();
+   allow create, update, delete: if false;
   }
   match /{document=**} { allow read, write: if false; }
  }
