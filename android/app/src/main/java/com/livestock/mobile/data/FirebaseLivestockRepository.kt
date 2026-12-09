@@ -82,7 +82,9 @@ class FirebaseLivestockRepository(
      quantity_unit=v["quantityUnit"] as? String,
      meat_withdrawal_days=(v["meatWithdrawalDays"] as? Number)?.toInt(),
      milk_withdrawal_days=(v["milkWithdrawalDays"] as? Number)?.toInt(),
-     meat_release_date=v["meatReleaseDate"] as? String,milk_release_date=v["milkReleaseDate"] as? String
+     meat_release_date=v["meatReleaseDate"] as? String,milk_release_date=v["milkReleaseDate"] as? String,
+     meat_withdrawal_active=(v["meatReleaseDate"] as? String)?.let { it >= LocalDate.now().toString() } ?: false,
+     milk_withdrawal_active=(v["milkReleaseDate"] as? String)?.let { it >= LocalDate.now().toString() } ?: false
     )
    }
  }
