@@ -657,6 +657,8 @@ async function loadHealthRecordsIntoDetail(animal) {
             const parts = [];
             if (record.vet) parts.push(`Vet: ${record.vet}`);
             if (record.medication_name) parts.push(`Medication: ${record.medication_name}`);
+            if (record.medication_batch) parts.push(`Batch: ${record.medication_batch}`);
+            if (record.quantity_used != null) parts.push(`Used: ${record.quantity_used} ${record.quantity_unit || ''}`.trim());
             if (record.next_due_date) parts.push(`Next due: ${record.next_due_date}`);
             if (animal.firebaseOwned && record.meat_withdrawal_days > 0) parts.push(`Meat withdrawal: ${record.meat_withdrawal_days} days`);
             if (animal.firebaseOwned && record.milk_withdrawal_days > 0) parts.push(`Milk withdrawal: ${record.milk_withdrawal_days} days`);
@@ -754,6 +756,7 @@ function configureFirebaseTreatmentFields(firebaseOwned, stockLinked = false) {
     if (stockSelect) {
         stockSelect.hidden = false;
         stockSelect.disabled = stockLinked;
+        stockSelect.onchange = null;
     }
     if (quantityInput?.parentElement) quantityInput.parentElement.hidden = false;
     if (quantityInput) {
