@@ -31,6 +31,58 @@ const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 let selectedPhotos = [];
 let existingPhotoUrls = [];
+let firebasePhotoPaths = [];
+let firebaseAnimalRepository = null;
+let firebaseAuthUser = null;
+
+async function initializeFirebaseAnimalAccess() {
+    try {
+        const [{ auth }, { onAuthStateChanged }, repository] = await Promise.all([
+            import("./firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js"),
+            import("./firebase-animal-repository.js")
+        ]);
+        const user = await new Promise(resolve => {
+            let unsubscribe = () => {};
+            unsubscribe = onAuthStateChanged(auth, value => {
+                unsubscribe();
+                resolve(value);
+            }, () => resolve(null));
+        });
+        if (!user || !currentUser?.email || !user.email
+            || user.email.trim().toLowerCase() !== currentUser.email.trim().toLowerCase()
+            || currentUser.role === "ADMIN" || currentUser.role === "BUYER") {
+            return false;
+        }
+        firebaseAuthUser = user;
+        firebaseAnimalRepository = repository;
+        return true;
+    } catch (error) {
+        // A missing Firebase runtime config keeps the legacy session workflow available.
+        console.info("Firebase animal access is not active on this deployment:", error.message);
+        return false;
+    }
+}
+
+function toLegacyAnimalShape(animal) {
+    return {
+        ...animal,
+        id: animal.id,
+        health_status: animal.healthStatus || "",
+        date_of_birth: animal.dateOfBirth || "",
+        acquisition_date: animal.acquisitionDate || "",
+        production_type: animal.productionType || "",
+        vaccination_status: animal.vaccinationStatus || "",
+        color_markings: animal.colorMarkings || "",
+        dam_id: animal.damId || "",
+        sire_id: animal.sireId || "",
+        offspring_ids: animal.offspringIds || [],
+        id_tag: animal.idTag || "",
+        rfid_tag: animal.rfidTag || "",
+        for_sale: animal.forSale !== false,
+        photo_urls: []
+    };
+}
 
 document.addEventListener('DOMContentLoaded', async function() {
     setupEventListeners();
@@ -77,6 +129,7 @@ async function initializeAuth() {
 
     if (sessionResponse.ok) {
             currentUser = await sessionResponse.json();
+            await initializeFirebaseAnimalAccess();
             if (currentUser.role === 'BUYER') {
                 // Buyers have no access to this page - send them to the marketplace
                 window.location.replace('/index.html');
@@ -191,17 +244,30 @@ async function loadAnimalForEdit() {
     if (!id) return;
 
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
-        if (response.status === 404) {
+        let animal;
+        if (firebaseAnimalRepository) {
+            animal = toLegacyAnimalShape(await firebaseAnimalRepository.getMyAnimal(id));
+            firebasePhotoPaths = Array.isArray(animal.photoPaths) ? [...animal.photoPaths] : [];
+            existingPhotoUrls = await Promise.all(firebasePhotoPaths.map(path =>
+                firebaseAnimalRepository.getAnimalPhotoUrl(path)
+            ));
+            animal.photo_urls = existingPhotoUrls;
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
+            if (response.status === 404) {
             showAlert('Record not found', 'danger');
             return;
         }
         if (!response.ok) {
             throw new Error('Could not load record');
         }
-        const animal = await response.json();
+            if (!response.ok) {
+                throw new Error('Could not load record');
+            }
+            animal = await response.json();
+        }
 
-        if (!canModifyAnimal(animal)) {
+        if (!firebaseAnimalRepository && !canModifyAnimal(animal)) {
             showAlert('You can only edit your own records', 'warning');
             return;
         }
@@ -340,7 +406,7 @@ async function handleFormSubmit(e) {
     const idTag = document.getElementById('id-tag').value.trim();
     const idTagUnchanged = id && originalIdTag
         && idTag.toLowerCase() === originalIdTag.trim().toLowerCase();
-    if (idTag && !idTagUnchanged && await isIdTagTaken(idTag, id)) {
+    if (!firebaseAnimalRepository && idTag && !idTagUnchanged && await isIdTagTaken(idTag, id)) {
         showAlert(`An animal with ID tag '${idTag}' already exists. ID tags must be unique.`, 'danger');
         return;
     }
@@ -382,6 +448,16 @@ async function handleFormSubmit(e) {
     if (ownerEmail) animal.owner_email = ownerEmail;
 
     try {
+        if (firebaseAnimalRepository) {
+            const savedId = await firebaseAnimalRepository.saveMyAnimal(animal, id || null);
+            for (const file of selectedPhotos) {
+                await firebaseAnimalRepository.uploadAnimalPhoto(savedId, file);
+            }
+            selectedPhotos = [];
+            closePage();
+            return;
+        }
+
         const response = await fetch(endpoint, {
             method,
             headers: {
@@ -483,6 +559,14 @@ async function removeExistingPhoto(index) {
     }
     const photoId = url.substring(url.lastIndexOf('/') + 1);
     try {
+        if (firebaseAnimalRepository) {
+            const path = firebasePhotoPaths[index];
+            await firebaseAnimalRepository.removeAnimalPhoto(id, path);
+            firebasePhotoPaths.splice(index, 1);
+            existingPhotoUrls.splice(index, 1);
+            renderPhotoPreview();
+            return;
+        }
         const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
             { method: 'DELETE' });
         if (!response.ok) {
