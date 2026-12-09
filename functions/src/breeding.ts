@@ -93,6 +93,7 @@ export const createBreedingRecord = onCall({ enforceAppCheck: false }, async req
     fail("Offspring list contains an invalid or duplicate animal.");
   }
   const normalizedOffspringIds = (offspringIds as string[]).map(id => id.trim());
+  if (normalizedOffspringIds.length > 30) fail("A single birth event can link at most 30 offspring.");
   if (eventType === "BIRTH" && normalizedOffspringIds.length === 0) fail("Select at least one registered offspring for this birth.");
   if (eventType !== "BIRTH" && normalizedOffspringIds.length > 0) fail("Offspring can only be linked on a birth event.");
   if (eventType === "PREGNANCY_CONFIRMATION" && !expectedBirthDate) fail("Expected birth date is required for pregnancy confirmation.");
