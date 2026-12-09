@@ -48,14 +48,15 @@ export function latestEventDate(events: DocumentData[], type: string, cutoff: st
 }
 
 export function inferredSire(events: DocumentData[], cutoff: string): string | null {
-  return events
+  const candidate = events
     .filter(event =>
       ["MATING", "PREGNANCY_CONFIRMATION"].includes(String(event.eventType))
       && typeof event.eventDate === "string" && event.eventDate <= cutoff
       && typeof event.sireId === "string" && event.sireId
     )
     .sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate)))
-    .at(-1)?.sireId as string | undefined ?? null;
+    .at(-1)?.sireId;
+  return typeof candidate === "string" ? candidate : null;
 }
 
 function parentBornBefore(parent: DocumentData, eventDate: string, relation: string): void {
