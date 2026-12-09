@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
+import com.google.firebase.Timestamp
 
 /** UID-scoped Firestore/Storage repository; rules remain the authorization boundary. */
 class FirebaseLivestockRepository(
@@ -15,13 +16,16 @@ class FirebaseLivestockRepository(
  private val storage: FirebaseStorage = FirebaseStorage.getInstance()
 ) {
  private fun uid() = auth.currentUser?.uid ?: error("Firebase sign-in is required.")
- suspend fun listMyAnimals(): List<Map<String,Any?>> {
+ suspend fun listMyAnimals(): List<LivestockItem> {
   val u=uid()
-  return db.collection("animals").whereEqualTo("ownerUid",u).get().await().documents.map { it.data.orEmpty()+("id" to it.id) }
+  return db.collection("animals").whereEqualTo("ownerUid",u).get().await().documents.mapNotNull { snapshot ->
+   val d=snapshot.data ?: return@mapNotNull null
+   d.toLivestockItem(snapshot.id)
+  }
  }
- suspend fun getMyAnimal(id:String): Map<String,Any?> {
+ suspend fun getMyAnimal(id:String): LivestockItem {
   val u=uid();val s=db.collection("animals").document(id).get().await();val d=s.data?:error("Animal not found.")
-  require(d["ownerUid"]==u){"Animal not found."};return d+("id" to s.id)
+  require(d["ownerUid"]==u){"Animal not found."};return d.toLivestockItem(s.id)
  }
  suspend fun saveMyAnimal(id:String?,values:Map<String,Any?>):String {
   val u=uid();val ref=id?.let{db.collection("animals").document(it)}?:db.collection("animals").document()
@@ -40,5 +44,54 @@ class FirebaseLivestockRepository(
   try{r.update("photoPaths",paths+path,"updatedAt",FieldValue.serverTimestamp()).await()}catch(e:Exception){obj.delete().await();throw e}
   return path
  }
+ suspend fun deleteMyAnimal(id:String) {
+  val u=uid()
+  val ref=db.collection("animals").document(id)
+  val snapshot=ref.get().await()
+  val data=snapshot.data?:error("Animal not found.")
+  require(data["ownerUid"]==u){"Animal not found."}
+  val paths=(data["photoPaths"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+  paths.forEach { path -> storage.reference.child(path).delete().await() }
+  ref.delete().await()
+ }
  suspend fun removeAnimalPhoto(id:String,path:String){val u=uid();require(path.startsWith("animals/$u/$id/")){"Invalid photo path."};val r=db.collection("animals").document(id);val d=r.get().await().data?:error("Animal not found.");require(d["ownerUid"]==u){"Animal not found."};val paths=(d["photoPaths"] as? List<*>)?.filterIsInstance<String>().orEmpty();require(path in paths){"Photo not found."};r.update("photoPaths",paths-path,"updatedAt",FieldValue.serverTimestamp()).await();storage.reference.child(path).delete().await()}
+}
+
+
+private fun Map<String,Any?>.toLivestockItem(id:String): LivestockItem {
+ fun text(key:String, fallback:String?=null)=this[key] as? String ?: fallback
+ fun number(key:String)= (this[key] as? Number)?.toDouble()
+ fun date(key:String):String? = when(val value=this[key]) {
+  is String -> value
+  is Timestamp -> value.toDate().toInstant().toString()
+  else -> null
+ }
+ return LivestockItem(
+  id=id,
+  species=text("species"),
+  breed=text("breed"),
+  age=number("age")?.toInt(),
+  weight=number("weight"),
+  health_status=text("healthStatus"),
+  gender=text("gender"),
+  classification=text("classification"),
+  date_of_birth=text("dateOfBirth"),
+  acquisition_date=text("acquisitionDate"),
+  production_type=text("productionType"),
+  vaccination_status=text("vaccinationStatus"),
+  location=text("location"),
+  id_tag=text("idTag"),
+  rfid_tag=text("rfidTag"),
+  color_markings=text("colorMarkings"),
+  dam_id=text("damId"),
+  sire_id=text("sireId"),
+  offspring_ids=(this["offspringIds"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+  created_at=date("createdAt"),
+  updated_at=date("updatedAt"),
+  notes=text("notes"),
+  for_sale=this["forSale"] as? Boolean,
+  status=text("status"),
+  price=number("price"),
+  photo_urls=emptyList()
+ )
 }
