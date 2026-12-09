@@ -4,6 +4,14 @@
     let transactions = [];
     let farmOptions = [];
     let animals = [];
+    let firebaseFinanceActive = false;
+
+    async function getFirebaseFinanceRepository() {
+        if (currentUser?.role !== 'USER' || typeof getFirebaseAnimalRepository !== 'function') return null;
+        const animalRepository = await getFirebaseAnimalRepository();
+        if (!animalRepository) return null;
+        return import("./firebase-finance-repository.js");
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
         if (typeof VIEW_TITLES !== 'undefined') {
@@ -63,7 +71,13 @@
             if (type) params.set('type', type);
             if (category) params.set('category', category);
             if (currentUser?.role === 'ADMIN') params.set('farm_owner', value('finance-filter-farm') || 'ALL');
-            const result = await api('/api/finance/transactions?' + params.toString());
+            const firebaseRepository = await getFirebaseFinanceRepository();
+            firebaseFinanceActive = !!firebaseRepository;
+            const result = firebaseRepository
+                ? await firebaseRepository.listMyFinanceTransactions({
+                    from, to, type, category
+                })
+                : await api('/api/finance/transactions?' + params.toString());
             transactions = result.transactions || [];
             farmOptions = result.farm_options || [];
             populateFarmOptions();
@@ -118,7 +132,20 @@
 
     async function loadAnimals() {
         try {
-            animals = await api('/api/livestock/?status=ALL');
+            const firebaseRepository = firebaseFinanceActive && typeof getFirebaseAnimalRepository === 'function'
+                ? await getFirebaseAnimalRepository() : null;
+            if (firebaseRepository) {
+                const owned = await firebaseRepository.listMyAnimals();
+                animals = owned.map(animal => ({
+                    ...animal,
+                    id_tag: animal.idTag || animal.id,
+                    created_by_email: currentUser?.email || '',
+                    species: animal.species,
+                    breed: animal.breed
+                }));
+            } else {
+                animals = await api('/api/livestock/?status=ALL');
+            }
             updateAnimalOptions();
         } catch (_) {
             animals = [];
@@ -249,10 +276,16 @@
         };
         if (currentUser?.role === 'ADMIN') payload.farm_owner = value('finance-form-farm') || null;
         try {
-            await api(id ? '/api/finance/transactions/' + encodeURIComponent(id) : '/api/finance/transactions', {
-                method: id ? 'PUT' : 'POST',
-                body: JSON.stringify(payload)
-            });
+            const firebaseRepository = await getFirebaseFinanceRepository();
+            if (firebaseRepository) {
+                if (id) await firebaseRepository.updateMyFinanceTransaction(id, payload);
+                else await firebaseRepository.createMyFinanceTransaction(payload);
+            } else {
+                await api(id ? '/api/finance/transactions/' + encodeURIComponent(id) : '/api/finance/transactions', {
+                    method: id ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload)
+                });
+            }
             resetForm();
             await loadFinance();
         } catch (error) {
@@ -284,7 +317,9 @@
     async function deleteTransaction(id) {
         if (!confirm('Delete this transaction?')) return;
         try {
-            await api('/api/finance/transactions/' + encodeURIComponent(id), { method: 'DELETE' });
+            const firebaseRepository = await getFirebaseFinanceRepository();
+            if (firebaseRepository) await firebaseRepository.deleteMyFinanceTransaction(id);
+            else await api('/api/finance/transactions/' + encodeURIComponent(id), { method: 'DELETE' });
             await loadFinance();
         } catch (error) {
             alert(error.message || 'Could not delete transaction');
@@ -325,12 +360,13 @@
     function toDateInput(date) {
         return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
     }
-})();
 
-
-async function openTransactionAllocation(transaction) {
+    async function openTransactionAllocation(transaction) {
     try {
-        const result = await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations');
+        const firebaseRepository = await getFirebaseFinanceRepository();
+        const result = firebaseRepository
+            ? { allocations: await firebaseRepository.listMyFinanceAllocations(transaction.id) }
+            : await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations');
         const existing = result.allocations || [];
         const owner = transaction.owner_email;
         const eligibleAnimals = animals.filter(animal => {
@@ -419,7 +455,9 @@ async function openTransactionAllocation(transaction) {
                 amount: row.querySelector('.allocation-amount').value
             })).filter(item => item.livestock_id && item.amount);
             try {
-                await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations', {
+                const repository = await getFirebaseFinanceRepository();
+                if (repository) await repository.replaceMyFinanceAllocations(transaction.id, payload.allocations);
+                else await api('/api/finance/transactions/' + encodeURIComponent(transaction.id) + '/allocations', {
                     method: 'PUT',
                     body: JSON.stringify({ allocations: payload })
                 });
@@ -434,3 +472,5 @@ async function openTransactionAllocation(transaction) {
         alert(error.message || 'Could not load transaction allocations');
     }
 }
+
+})();
