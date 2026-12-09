@@ -532,6 +532,7 @@ fun PhotoManagerDialog(
 @Composable
 fun BreedingRecordsDialog(
     animal: LivestockItem,
+    useFirebase: Boolean = false,
     onDismiss: () -> Unit,
     onError: (String) -> Unit
 ) {
@@ -546,11 +547,13 @@ fun BreedingRecordsDialog(
     var notes by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
     suspend fun refresh() {
-        records = ApiClient.api.breedingRecords(animal.id)
+        records = if (useFirebase) firebaseRepository.listMyBreedingRecords(animal.id)
+            else ApiClient.api.breedingRecords(animal.id)
         loading = false
     }
-    LaunchedEffect(animal.id) {
+    LaunchedEffect(animal.id, useFirebase) {
         runCatching { refresh() }.onFailure {
             loading = false
             onError(it.message ?: "Could not load breeding history")
@@ -577,7 +580,11 @@ fun BreedingRecordsDialog(
                         record.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                         TextButton(onClick = {
                             scope.launch {
-                                runCatching { ApiClient.api.deleteBreedingRecord(animal.id, record.id); refresh() }
+                                runCatching {
+                                    if (useFirebase) firebaseRepository.deleteMyBreedingRecord(animal.id, record.id)
+                                    else ApiClient.api.deleteBreedingRecord(animal.id, record.id)
+                                    refresh()
+                                }
                                     .onFailure { onError(it.message ?: "Could not delete breeding event") }
                             }
                         }) { Text("Delete event") }
@@ -621,7 +628,11 @@ fun BreedingRecordsDialog(
                     )
                     scope.launch {
                         saving = true
-                        runCatching { ApiClient.api.createBreedingRecord(animal.id, payload); refresh() }
+                        runCatching {
+                            if (useFirebase) firebaseRepository.createMyBreedingRecord(animal.id, payload)
+                            else ApiClient.api.createBreedingRecord(animal.id, payload)
+                            refresh()
+                        }
                             .onSuccess {
                                 eventType = "HEAT"; eventDate = java.time.LocalDate.now().toString(); sireId = ""
                                 expectedDate = ""; offspringIds = ""; notes = ""
