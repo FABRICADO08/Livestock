@@ -37,8 +37,9 @@ import java.math.RoundingMode
 import java.time.LocalDate
 
 @Composable
-fun FinanceScreen(isAdmin: Boolean) {
+fun FinanceScreen(isAdmin: Boolean, useFirebase: Boolean = false) {
     val scope = rememberCoroutineScope()
+    val firebaseRepository = remember { com.livestock.mobile.data.FirebaseLivestockRepository() }
     var from by remember { mutableStateOf(LocalDate.now().minusMonths(6).toString()) }
     var to by remember { mutableStateOf(LocalDate.now().toString()) }
     var typeFilter by remember { mutableStateOf("") }
@@ -73,7 +74,12 @@ fun FinanceScreen(isAdmin: Boolean) {
         loading = true
         error = null
         try {
-            val response = ApiClient.api.financeTransactions(
+            val response = if (useFirebase) {
+                firebaseRepository.listMyFinanceTransactions(
+                    from.ifBlank { null }, to.ifBlank { null },
+                    categoryFilter.trim().ifBlank { null }, typeFilter.trim().ifBlank { null }
+                )
+            } else ApiClient.api.financeTransactions(
                 from.ifBlank { null }, to.ifBlank { null },
                 categoryFilter.trim().ifBlank { null }, typeFilter.trim().ifBlank { null },
                 if (isAdmin) farmFilter else null
@@ -137,7 +143,10 @@ fun FinanceScreen(isAdmin: Boolean) {
         )
         if (isAdmin && farmOwner.isNotBlank()) payload["farm_owner"] = farmOwner
         try {
-            if (editingId == null) ApiClient.api.createFinanceTransaction(payload)
+            if (useFirebase) {
+                if (editingId == null) firebaseRepository.createMyFinanceTransaction(payload)
+                else firebaseRepository.updateMyFinanceTransaction(editingId!!, payload)
+            } else if (editingId == null) ApiClient.api.createFinanceTransaction(payload)
             else ApiClient.api.updateFinanceTransaction(editingId!!, payload)
             resetForm()
             load()
@@ -247,8 +256,10 @@ fun FinanceScreen(isAdmin: Boolean) {
                             TextButton(onClick = {
                                 scope.launch {
                                     val id = transaction["id"]?.toString() ?: return@launch
-                                    runCatching { ApiClient.api.getTransactionAllocations(id) }
-                                        .onSuccess { response ->
+                                    runCatching {
+                                        if (useFirebase) mapOf("allocations" to firebaseRepository.listMyFinanceAllocations(id))
+                                        else ApiClient.api.getTransactionAllocations(id)
+                                    }.onSuccess { response ->
                                             val existing = asFinanceList(response["allocations"])
                                             allocationRows = existing.map { row ->
                                                 AllocationDraft(row["livestock_id"]?.toString().orEmpty(), row["amount"]?.toString().orEmpty())
@@ -335,8 +346,11 @@ fun FinanceScreen(isAdmin: Boolean) {
                             val payload = mapOf("allocations" to entries.map { row ->
                                 mapOf("livestock_id" to row.animalId.trim(), "amount" to row.amount.toBigDecimal())
                             })
-                            runCatching { ApiClient.api.replaceTransactionAllocations(id, payload) }
-                                .onSuccess { allocationTransaction = null; load() }
+                            runCatching {
+                                if (useFirebase) firebaseRepository.replaceMyFinanceAllocations(id, entries.map {
+                                    mapOf("livestock_id" to it.animalId.trim(), "amount" to it.amount)
+                                }) else ApiClient.api.replaceTransactionAllocations(id, payload)
+                            }.onSuccess { allocationTransaction = null; load() }
                                 .onFailure { allocationError = it.message ?: "Could not save allocations" }
                         }
                     }
@@ -356,7 +370,11 @@ fun FinanceScreen(isAdmin: Boolean) {
                     val id = deleteId
                     deleteId = null
                     if (id != null) scope.launch {
-                        runCatching { ApiClient.api.deleteFinanceTransaction(id); load() }
+                        runCatching {
+                            if (useFirebase) firebaseRepository.deleteMyFinanceTransaction(id)
+                            else ApiClient.api.deleteFinanceTransaction(id)
+                            load()
+                        }
                             .onFailure { error = it.message ?: "Could not delete transaction" }
                     }
                 }) { Text("Delete") }
