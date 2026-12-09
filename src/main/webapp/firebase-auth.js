@@ -9,7 +9,6 @@ const firebaseConfig = {
     storageBucket: "livestock-30e8d.firebasestorage.app",
     messagingSenderId: "1083066632992",
     appId: "1:1083066632992:web:ddec1cea2fe8eb6b4c2545",
-    measurementId: "G-5D8Y8R4Z2P"
 };
 
 const app = initializeApp(firebaseConfig);
