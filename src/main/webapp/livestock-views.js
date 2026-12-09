@@ -1,3 +1,66 @@
+
+let firebaseAnimalRepositoryPromise = null;
+
+async function getFirebaseAnimalRepository() {
+    if (!currentUser || currentUser.role !== "USER") return null;
+    try {
+        const repository = await (firebaseAnimalRepositoryPromise ||= import("./firebase-animal-repository.js"));
+        const [{ auth }, { onAuthStateChanged }] = await Promise.all([
+            import("./firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js")
+        ]);
+        const user = auth.currentUser || await new Promise(resolve => {
+            let unsubscribe = () => {};
+            unsubscribe = onAuthStateChanged(auth, value => {
+                unsubscribe();
+                resolve(value);
+            }, () => resolve(null));
+        });
+        if (!user?.email || !currentUser.email
+            || user.email.trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) return null;
+        return repository;
+    } catch (error) {
+        console.info("Firebase herd access is not active on this deployment:", error.message);
+        return null;
+    }
+}
+
+async function listFirebaseAnimals(repository) {
+    const records = await repository.listMyAnimals();
+    return Promise.all(records.map(async animal => ({
+        ...mapFirebaseAnimal(animal),
+        photo_urls: (await Promise.all((animal.photoPaths || []).map(path =>
+            repository.getAnimalPhotoUrl(path).catch(() => null)
+        ))).filter(Boolean)
+    })));
+}
+
+function mapFirebaseAnimal(animal) {
+    const dateValue = value => value?.toDate ? value.toDate().toISOString() : (value || null);
+    return {
+        ...animal,
+        health_status: animal.healthStatus || "Unknown",
+        date_of_birth: animal.dateOfBirth || "",
+        acquisition_date: animal.acquisitionDate || "",
+        production_type: animal.productionType || "",
+        vaccination_status: animal.vaccinationStatus || "",
+        color_markings: animal.colorMarkings || "",
+        dam_id: animal.damId || "",
+        sire_id: animal.sireId || "",
+        offspring_ids: animal.offspringIds || [],
+        id_tag: animal.idTag || "",
+        rfid_tag: animal.rfidTag || "",
+        for_sale: false,
+        price: animal.price ?? null,
+        photo_urls: [],
+        created_at: dateValue(animal.createdAt),
+        updated_at: dateValue(animal.updatedAt),
+        created_by: currentUser?.name || currentUser?.email || "You",
+        created_by_email: currentUser?.email || "",
+        ownership_history: []
+    };
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hr-type')?.addEventListener('change', toggleTreatmentFields);
 });
@@ -12,6 +75,30 @@ async function loadLivestock() {
         const species = document.getElementById('species-filter')?.value || '';
         const breed = document.getElementById('breed-filter')?.value || '';
         const status = document.getElementById('status-filter')?.value || '';
+
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            const all = await listFirebaseAnimals(firebaseRepository);
+            const normalizedSearch = searchTerm.trim().toLowerCase();
+            const filtered = all.filter(animal =>
+                (!status || animalStatus(animal) === status.toUpperCase())
+                && (!gender || (animal.gender || "").toLowerCase() === gender.toLowerCase())
+                && (!species || (animal.species || "").toLowerCase() === species.toLowerCase())
+                && (!breed || (animal.breed || "").toLowerCase().includes(breed.toLowerCase()))
+                && (!filter || (animal.health_status || "").toLowerCase() === filter.toLowerCase())
+                && (!normalizedSearch || [animal.id_tag, animal.species, animal.breed, animal.location, animal.gender]
+                    .some(value => String(value || "").toLowerCase().includes(normalizedSearch)))
+            );
+            cachedAnimals = all;
+            if (currentView === 'animals') {
+                displayLivestock(filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize));
+            }
+            if (currentView === 'sales') renderSales();
+            if (currentView === 'health') renderHealth();
+            if (currentView === 'reports') renderReports();
+            renderDashboard();
+            return;
+        }
 
         let url = `/api/livestock/?page=${currentPage}&limit=${pageSize}`;
         if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
@@ -129,6 +216,9 @@ function displayLivestock(animals) {
 async function loadByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
     try {
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) return (await listFirebaseAnimals(firebaseRepository))
+            .filter(animal => animalStatus(animal) === status.toUpperCase());
         const response = await fetch(`/api/livestock/?status=${status}&page=0&limit=${pageSize}`);
         if (!response.ok) return [];
         return await response.json();
@@ -139,6 +229,9 @@ async function loadByStatus(status) {
 
 async function loadAllByStatus(status) {
     if (!currentUser || currentUser.role === 'BUYER') return [];
+    const firebaseRepository = await getFirebaseAnimalRepository();
+    if (firebaseRepository) return (await listFirebaseAnimals(firebaseRepository))
+        .filter(animal => animalStatus(animal) === status.toUpperCase());
     const animals = [];
     for (let page = 0; ; page++) {
         const response = await fetch(`/api/livestock/?status=${encodeURIComponent(status)}&page=${page}&limit=${pageSize}`);
@@ -209,9 +302,20 @@ function renderStatusList(tbodyId, animals, showPrice) {
 
 async function restoreAnimal(id) {
     try {
-        const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
-        if (!animalResponse.ok) throw new Error('Could not load the archived animal');
-        const animal = await animalResponse.json();
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        let animal;
+        if (firebaseRepository) {
+            const firebaseAnimal = await firebaseRepository.getMyAnimal(id);
+            animal = {
+                ...mapFirebaseAnimal(firebaseAnimal),
+                photo_urls: (await Promise.all((firebaseAnimal.photoPaths || [])
+                    .map(path => firebaseRepository.getAnimalPhotoUrl(path).catch(() => null)))).filter(Boolean)
+            };
+        } else {
+            const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
+            if (!animalResponse.ok) throw new Error('Could not load the archived animal');
+            animal = await animalResponse.json();
+        }
         if (!canModifyAnimal(animal)) {
             showAlert('You can only restore your own records', 'warning');
             return;
@@ -222,14 +326,18 @@ async function restoreAnimal(id) {
         }
         if (!confirm(`Restore ${animal.species} (${animal.id_tag || id}) to the active herd?`)) return;
 
-        const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'ACTIVE' })
-        });
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-            throw new Error(error.error || 'Could not restore animal');
+        if (firebaseRepository) {
+            await firebaseRepository.updateMyAnimalStatus(id, "ACTIVE");
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(id)}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'ACTIVE' })
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}));
+                throw new Error(error.error || 'Could not restore animal');
+            }
         }
         showAlert('Animal restored to the active herd.', 'success');
         await Promise.all([loadArchivedAnimals(), loadLivestock()]);
@@ -255,10 +363,15 @@ async function deleteAnimal(id) {
     if (!confirm('Are you sure you want to delete this record?')) return;
 
     try {
-        const response = await fetch(`/api/livestock/${id}`, { method: 'DELETE' });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Delete failed');
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            await firebaseRepository.deleteMyAnimal(id);
+        } else {
+            const response = await fetch(`/api/livestock/${id}`, { method: 'DELETE' });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Delete failed');
+            }
         }
         showAlert('Record deleted successfully!', 'success');
         await loadLivestock();
@@ -280,14 +393,19 @@ async function markAnimalDead(id) {
     if (!confirm(`Mark ${animal.species} (${animal.id_tag || id}) as dead? It will be moved to the Dead list.`)) return;
 
     try {
-        const response = await fetch(`/api/livestock/${id}/status`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'DEAD' })
-        });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Could not mark animal as dead');
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            await firebaseRepository.updateMyAnimalStatus(id, "DEAD");
+        } else {
+            const response = await fetch(`/api/livestock/${id}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'DEAD' })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'Could not mark animal as dead');
+            }
         }
         showAlert('Animal marked as dead.', 'success');
         await loadLivestock();
@@ -706,6 +824,13 @@ async function loadArchivedAnimals() {
     if (!body) return;
     body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Loading archived animals…</td></tr>';
     try {
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            const animals = (await listFirebaseAnimals(firebaseRepository))
+                .filter(animal => animalStatus(animal) === "ARCHIVED");
+            renderStatusList('archived-table-body', animals, false);
+            return;
+        }
         const response = await fetch('/api/livestock/?status=ARCHIVED&page=0&limit=100');
         if (!response.ok) throw new Error('Could not load archived animals');
         const animals = await response.json();

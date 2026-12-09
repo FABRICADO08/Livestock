@@ -14,3 +14,21 @@ export async function saveMyAnimal(a,id=null){const u=uid(),r=id?doc(db,"animals
 export async function uploadAnimalPhoto(id,file){const u=uid();if(!file||!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size<1||file.size>MAX)throw new Error("Choose a JPEG, PNG, WebP or GIF image no larger than 5 MB.");const r=doc(db,"animals",id),s=await getDoc(r);if(!s.exists()||s.data().ownerUid!==u)throw new Error("Animal not found.");const paths=s.data().photoPaths||[];if(paths.length>=5)throw new Error("An animal can have at most five photos.");const path="animals/"+u+"/"+id+"/"+crypto.randomUUID(),o=ref(storage,path);await uploadBytes(o,file,{contentType:file.type});try{await setDoc(r,{photoPaths:[...paths,path],updatedAt:serverTimestamp()},{merge:true});}catch(e){await deleteObject(o).catch(()=>{});throw e;}return{path,url:await getDownloadURL(o)};}
 export async function removeAnimalPhoto(id,path){const u=uid();if(!path.startsWith("animals/"+u+"/"+id+"/"))throw new Error("Invalid photo path.");const r=doc(db,"animals",id),s=await getDoc(r);if(!s.exists()||s.data().ownerUid!==u)throw new Error("Animal not found.");await setDoc(r,{photoPaths:(s.data().photoPaths||[]).filter(p=>p!==path),updatedAt:serverTimestamp()},{merge:true});await deleteObject(ref(storage,path));}
 export async function getAnimalPhotoUrl(path){uid();return getDownloadURL(ref(storage,path));}
+
+export async function updateMyAnimalStatus(id,status){
+ const u=uid();
+ if(!["ACTIVE","SOLD","DEAD","ARCHIVED"].includes(status))throw new Error("Invalid animal status.");
+ const r=doc(db,"animals",id),s=await getDoc(r);
+ if(!s.exists()||s.data().ownerUid!==u)throw new Error("Animal not found.");
+ await setDoc(r,{status,updatedAt:serverTimestamp()},{merge:true});
+}
+export async function deleteMyAnimal(id){
+ const u=uid(),r=doc(db,"animals",id),s=await getDoc(r);
+ if(!s.exists()||s.data().ownerUid!==u)throw new Error("Animal not found.");
+ const paths=s.data().photoPaths||[];
+ await Promise.all(paths.map(path=>deleteObject(ref(storage,path)).catch(error=>{
+  if(error.code!=="storage/object-not-found")throw error;
+ })));
+ const {deleteDoc}=await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js");
+ await deleteDoc(r);
+}
