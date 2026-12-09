@@ -191,6 +191,20 @@ service cloud.firestore {
    allow get, list: if ownsParentAnimal();
    allow create, update, delete: if false;
   }
+
+  match /financeTransactions/{transactionId} {
+   // Finance writes are atomic and validated by trusted Functions.
+   allow get, list: if owns(resource.data);
+   allow create, update, delete: if false;
+  }
+  match /financeAllocations/{allocationId} {
+   allow get, list: if owns(resource.data);
+   allow create, update, delete: if false;
+  }
+  match /animalValuations/{valuationId} {
+   allow get, list: if owns(resource.data);
+   allow create, update, delete: if false;
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }
