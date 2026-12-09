@@ -1,10 +1,12 @@
-import { auth } from "./firebase-auth.js";
+import { app, auth } from "./firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js";
 import {
     collection, doc, getDoc, getDocs, getFirestore, orderBy, query,
     serverTimestamp, setDoc, deleteDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
 const db = getFirestore();
+const functions = getFunctions(app);
 const allowedTypes = new Set(["Vaccination", "Treatment", "Checkup", "Deworming", "Diagnosis", "Vet Visit"]);
 const uid = () => {
     if (!auth.currentUser) throw new Error("Firebase sign-in is required.");
@@ -24,12 +26,13 @@ function toViewModel(snapshot) {
     return {
         id: snapshot.id, type: d.type, record_date: d.recordDate,
         vet: d.vet || "", notes: d.notes || "", next_due_date: d.nextDueDate || null,
-        medication_id: null, medication_name: d.medicationName || null,
-        medication_batch: null, quantity_used: null, quantity_unit: null,
+        medication_id: d.medicationId || null, medication_name: d.medicationName || null,
+        medication_batch: d.medicationBatch || null, quantity_used: d.quantityUsed ?? null, quantity_unit: d.quantityUnit || null,
         meat_withdrawal_days: d.meatWithdrawalDays || 0,
         milk_withdrawal_days: d.milkWithdrawalDays || 0,
-        meat_release_date: null, milk_release_date: null,
-        meat_withdrawal_active: false, milk_withdrawal_active: false
+        meat_release_date: d.meatReleaseDate || null, milk_release_date: d.milkReleaseDate || null,
+        meat_withdrawal_active: !!d.meatReleaseDate && d.meatReleaseDate >= new Date().toISOString().slice(0, 10),
+        milk_withdrawal_active: !!d.milkReleaseDate && d.milkReleaseDate >= new Date().toISOString().slice(0, 10)
     };
 }
 
@@ -56,7 +59,24 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
         || !Number.isInteger(milkDays) || milkDays < 0 || milkDays > 3650) {
         throw new Error("Withdrawal days must be whole numbers between 0 and 3650.");
     }
-    if (input.medication_id) throw new Error("Medication stock deductions are not available until trusted treatment transactions are deployed.");
+    if (input.medication_id) {
+        if (recordId) throw new Error("Stock-linked treatments cannot be edited; delete and re-record to reverse the stock movement safely.");
+        if (!["Treatment", "Deworming"].includes(type)) throw new Error("Medication stock can only be linked to treatment or deworming events.");
+        const result = await httpsCallable(functions, "recordAnimalTreatment")({
+            animalId,
+            type,
+            recordDate,
+            nextDueDate,
+            vet: nullable(String(input.vet || "").trim()),
+            notes: nullable(String(input.notes || "").trim()),
+            stockId: String(input.medication_id),
+            quantityUsed: Number(input.quantity_used),
+            medicationName: nullable(String(input.medication_name || "").trim()),
+            meatWithdrawalDays: meatDays,
+            milkWithdrawalDays: milkDays
+        });
+        return result.data.id;
+    }
 
     const ref = recordId
         ? doc(db, "animals", animalId, "healthRecords", recordId)
@@ -92,11 +112,15 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
     return ref.id;
 }
 
-export async function deleteMyHealthRecord(animalId, recordId) {
+export async function deleteMyHealthRecord(animalId, recordId, reason = null) {
     const userId = await assertAnimalOwner(animalId);
     const ref = doc(db, "animals", animalId, "healthRecords", recordId);
     const snapshot = await getDoc(ref);
     if (!snapshot.exists() || snapshot.data().createdByUid !== userId) throw new Error("Health record not found.");
+    if (typeof snapshot.data().medicationId === "string") {
+        await httpsCallable(functions, "deleteAnimalHealthRecord")({ animalId, recordId, reason });
+        return;
+    }
     await deleteDoc(ref);
 }
 

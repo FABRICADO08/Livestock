@@ -14,7 +14,7 @@ Clients may read only stock and movement documents whose `ownerUid` matches thei
 - `updateMedicationStock` changes batch metadata without allowing a client to overwrite the quantity balance.
 - `adjustMedicationStock` applies a receipt, adjustment or wastage movement and rejects a negative resulting balance.
 - `recordAnimalTreatment` validates animal ownership, medication batch ownership, expiry and available quantity; creates the health event; decrements stock; and records the usage movement in one Firestore transaction.
-- `deleteAnimalHealthRecord` deletes a health event and restores linked stock in the same transaction. It refuses to delete the health event if the referenced stock batch is missing or no longer owned by the caller.
+- `deleteAnimalHealthRecord` deletes a health event and restores linked stock in the same transaction. A non-empty reversal reason is mandatory; it is stored in the stock movement ledger. The function refuses to delete the health event if the referenced stock batch is missing or no longer owned by the caller.
 
 ## Withdrawal dates
 

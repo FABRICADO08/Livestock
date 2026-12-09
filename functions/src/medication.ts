@@ -235,6 +235,7 @@ export const deleteAnimalHealthRecord = onCall({ enforceAppCheck: false }, async
   const uid = requireUid(request);
   const animalId = text(request.data?.animalId, "Animal ID", 128);
   const recordId = text(request.data?.recordId, "Health record ID", 128);
+  const reason = optionalText(request.data?.reason, 500);
   const db = getFirestore();
   const animalRef = db.collection("animals").doc(animalId);
   const recordRef = animalRef.collection("healthRecords").doc(recordId);
@@ -252,6 +253,7 @@ export const deleteAnimalHealthRecord = onCall({ enforceAppCheck: false }, async
     let movementRef: DocumentReference | null = null;
     let stock: DocumentData | undefined;
     if (stockId) {
+      if (!reason) throw new HttpsError("failed-precondition", "A reason is required because deleting this record restores medication stock.");
       stockRef = db.collection("medicationStocks").doc(stockId);
       const stockSnapshot = await transaction.get(stockRef);
       stock = stockSnapshot.data();
@@ -267,7 +269,7 @@ export const deleteAnimalHealthRecord = onCall({ enforceAppCheck: false }, async
       transaction.create(movementRef, {
         ownerUid: uid, type: "TREATMENT_REVERSAL", quantityDelta: Number(record.quantityUsed || 0),
         quantityAfter: restored, animalId, healthRecordId: recordId,
-        note: "Treatment record deleted; stock restored", actorUid: uid,
+        note: `Treatment record deleted; stock restored. Reason: ${reason}`, actorUid: uid,
         changedAt: FieldValue.serverTimestamp()
       });
     }
