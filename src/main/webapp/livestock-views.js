@@ -943,9 +943,15 @@ async function loadBreedingRecordsIntoDetail(animal) {
         return;
     }
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records`);
-        if (!response.ok) throw new Error('Breeding records unavailable');
-        const records = await response.json();
+        let records;
+        if (animal.firebaseOwned) {
+            const repository = await import("./firebase-breeding-repository.js");
+            records = await repository.listMyBreedingRecords(animal.id);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records`);
+            if (!response.ok) throw new Error('Breeding records unavailable');
+            records = await response.json();
+        }
         container.innerHTML = '';
         if (!records.length) {
             container.textContent = 'No breeding events recorded yet.';
@@ -1061,11 +1067,16 @@ async function saveBreedingRecord() {
             offspring_ids: type === 'BIRTH' ? document.getElementById('br-offspring').value.split(',').map(x => x.trim()).filter(Boolean) : [],
             notes: document.getElementById('br-notes').value.trim() || null
         };
-        const response = await fetch(`/api/livestock/${encodeURIComponent(pendingBreedingAnimal.id)}/breeding-records`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Could not save breeding event');
+        if (pendingBreedingAnimal.firebaseOwned) {
+            const repository = await import("./firebase-breeding-repository.js");
+            await repository.createMyBreedingRecord(pendingBreedingAnimal.id, body);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(pendingBreedingAnimal.id)}/breeding-records`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Could not save breeding event');
+        }
         bootstrap.Modal.getInstance(document.getElementById('breedingRecordModal'))?.hide();
         showAlert('Breeding event saved.', 'success');
         loadBreedingRecordsIntoDetail(pendingBreedingAnimal);
@@ -1080,9 +1091,14 @@ async function saveBreedingRecord() {
 async function deleteBreedingRecord(animal, recordId) {
     if (!confirm('Delete this breeding event? This will not remove parent links from offspring.')) return;
     try {
-        const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || 'Could not delete breeding event');
+        if (animal.firebaseOwned) {
+            const repository = await import("./firebase-breeding-repository.js");
+            await repository.deleteMyBreedingRecord(animal.id, recordId);
+        } else {
+            const response = await fetch(`/api/livestock/${encodeURIComponent(animal.id)}/breeding-records/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.error || 'Could not delete breeding event');
+        }
         showAlert('Breeding event deleted.', 'success');
         loadBreedingRecordsIntoDetail(animal);
         loadBreedingReminders();
