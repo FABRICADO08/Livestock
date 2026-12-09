@@ -168,6 +168,7 @@ test("weight validation rejects invalid units, non-positive values and forged au
  const records=collection(db,"animals","weight-validation-animal","weightRecords");
  await assertFails(setDoc(doc(records,"bad-unit"),weightRecord("weight-owner",{unit:"stone"})));
  await assertFails(setDoc(doc(records,"bad-weight"),weightRecord("weight-owner",{weight:0,weightKg:0})));
+ await assertFails(setDoc(doc(records,"inconsistent-normalization"),weightRecord("weight-owner",{weight:450,unit:"lb",weightKg:450})));
  await assertFails(setDoc(doc(records,"forged"),weightRecord("other-user")));
  await assertFails(setDoc(doc(db,"animals","weight-validation-animal","weightRecordAudit","forged"),{action:"CREATED",actorUid:"weight-owner"}));
 });
