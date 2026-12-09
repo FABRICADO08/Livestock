@@ -1,12 +1,12 @@
 rules_version = '2';
-
 service firebase.storage {
-  match /b/{bucket}/o {
-    // Intentionally deny all client access during the staged migration.
-    // Animal-photo and document paths must receive authenticated owner/farm
-    // checks and content validation before any allow rule is introduced.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
+ match /b/{bucket}/o {
+  match /animals/{uid}/{animalId}/{photoId} {
+   function ownsAnimal(){return request.auth!=null && request.auth.uid==uid && firestore.get(/databases/(default)/documents/animals/$(animalId)).data.ownerUid==uid;}
+   allow read: if ownsAnimal();
+   allow write: if ownsAnimal() && request.resource!=null && request.resource.size<=5*1024*1024 && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+   allow delete: if ownsAnimal();
   }
+  match /{allPaths=**} {allow read,write: if false;}
+ }
 }
