@@ -60,7 +60,7 @@ service cloud.firestore {
      && (!("nextDueDate" in d) || d.nextDueDate == null || d.nextDueDate.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
      && (!("quantityUsed" in d) || d.quantityUsed == null || ((d.quantityUsed is int || d.quantityUsed is float) && d.quantityUsed >= 0 && d.quantityUsed <= 100000))
      && (!("quantityUnit" in d) || d.quantityUnit == null || (d.quantityUnit is string && d.quantityUnit.size() <= 32))
-     && (!("medicationId" in d) || d.medicationId == null)
+     && (!("medicationId" in d) || d.medicationId == null || (d.medicationId is string && d.medicationId.size() <= 128))
      && (!("medicationName" in d) || d.medicationName == null || (d.medicationName is string && d.medicationName.size() <= 180))
      && (!("medicationBatch" in d) || d.medicationBatch == null || (d.medicationBatch is string && d.medicationBatch.size() <= 100))
      && (!("meatWithdrawalDays" in d) || d.meatWithdrawalDays == null || (d.meatWithdrawalDays is int && d.meatWithdrawalDays >= 0 && d.meatWithdrawalDays <= 3650))
@@ -71,13 +71,28 @@ service cloud.firestore {
    allow get, list: if ownsParentAnimal();
    allow create: if ownsParentAnimal()
     && request.resource.data.createdByUid == request.auth.uid
+    && (!("medicationId" in request.resource.data) || request.resource.data.medicationId == null)
     && validHealthRecord(request.resource.data);
    allow update: if ownsParentAnimal()
     && resource.data.createdByUid == request.auth.uid
     && request.resource.data.createdByUid == resource.data.createdByUid
     && request.resource.data.createdAt == resource.data.createdAt
+    && request.resource.data.medicationId == resource.data.medicationId
+    && (resource.data.medicationId == null || (
+      request.resource.data.type == resource.data.type
+      && request.resource.data.recordDate == resource.data.recordDate
+      && request.resource.data.medicationBatch == resource.data.medicationBatch
+      && request.resource.data.quantityUsed == resource.data.quantityUsed
+      && request.resource.data.quantityUnit == resource.data.quantityUnit
+      && request.resource.data.meatWithdrawalDays == resource.data.meatWithdrawalDays
+      && request.resource.data.milkWithdrawalDays == resource.data.milkWithdrawalDays
+      && request.resource.data.meatReleaseDate == resource.data.meatReleaseDate
+      && request.resource.data.milkReleaseDate == resource.data.milkReleaseDate
+    ))
     && validHealthRecord(request.resource.data);
-   allow delete: if ownsParentAnimal() && resource.data.createdByUid == request.auth.uid;
+   allow delete: if ownsParentAnimal()
+    && resource.data.createdByUid == request.auth.uid
+    && (!("medicationId" in resource.data) || resource.data.medicationId == null);
   }
 
   match /animals/{animalId}/healthRecordAudit/{entryId} {
@@ -89,6 +104,16 @@ service cloud.firestore {
    // Functions can append events; clients cannot create, alter or delete them.
    allow get, list: if ownsParentAnimal();
    allow create, update, delete: if false;
+  }
+ 
+  match /medicationStocks/{stockId} {
+   allow get, list: if owns(resource.data);
+   allow create, update, delete: if false;
+
+   match /movements/{movementId} {
+    allow get, list: if owns(resource.data);
+    allow create, update, delete: if false;
+   }
   }
   match /{document=**} { allow read, write: if false; }
  }
