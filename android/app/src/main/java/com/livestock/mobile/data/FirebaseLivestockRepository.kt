@@ -90,7 +90,21 @@ class FirebaseLivestockRepository(
   val u=uid()
   val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
   require(parent["ownerUid"]==u){"Animal not found."}
-  require(request.medication_id.isNullOrBlank()){"Medication stock linkage requires the trusted treatment transaction and is not enabled yet."}
+  if(!request.medication_id.isNullOrBlank()) {
+   require(recordId==null){"Stock-linked treatments cannot be edited; delete and re-record to reverse stock safely."}
+   require(request.type.trim() in setOf("Treatment","Deworming")){"Medication stock can only be linked to treatment or deworming."}
+   val result=functions.getHttpsCallable("recordAnimalTreatment").call(mapOf(
+    "animalId" to animalId,"type" to request.type.trim(),"recordDate" to request.record_date.trim(),
+    "nextDueDate" to request.next_due_date?.trim()?.ifBlank{null},
+    "vet" to request.vet?.trim()?.ifBlank{null},"notes" to request.notes?.trim()?.ifBlank{null},
+    "stockId" to request.medication_id,"quantityUsed" to request.quantity_used,
+    "medicationName" to request.medication_name?.trim()?.ifBlank{null},
+    "meatWithdrawalDays" to (request.meat_withdrawal_days?:0),
+    "milkWithdrawalDays" to (request.milk_withdrawal_days?:0)
+   )).await()
+   val data=result.data as? Map<*,*> ?: error("Treatment was saved but no record ID was returned.")
+   return data["id"] as? String ?: error("Treatment was saved but no record ID was returned.")
+  }
   val ref= db.collection("animals").document(animalId).collection("healthRecords").let { col -> recordId?.let{col.document(it)}?:col.document() }
   val existing=if(recordId==null)null else ref.get().await().data?:error("Health record not found.")
   if(existing!=null)require(existing["createdByUid"]==u){"Health record not found."}
@@ -99,7 +113,7 @@ class FirebaseLivestockRepository(
    "vet" to request.vet?.trim()?.ifBlank{null},"notes" to request.notes?.trim()?.ifBlank{null},
    "nextDueDate" to request.next_due_date?.trim()?.ifBlank{null},
    "medicationId" to null,"medicationName" to request.medication_name?.trim()?.ifBlank{null},
-   "quantityUsed" to request.quantity_used,"quantityUnit" to null,
+   "quantityUsed" to null,"quantityUnit" to null,
    "meatWithdrawalDays" to (request.meat_withdrawal_days?:0),
    "milkWithdrawalDays" to (request.milk_withdrawal_days?:0),
    "meatReleaseDate" to null,"milkReleaseDate" to null,
