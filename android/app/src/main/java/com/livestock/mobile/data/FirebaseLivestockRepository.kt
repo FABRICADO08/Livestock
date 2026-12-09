@@ -44,6 +44,23 @@ class FirebaseLivestockRepository(
   try{r.update("photoPaths",paths+path,"updatedAt",FieldValue.serverTimestamp()).await()}catch(e:Exception){obj.delete().await();throw e}
   return path
  }
+ suspend fun updateMyAnimalStatus(id:String,status:String) {
+  require(status in setOf("ACTIVE","SOLD","DEAD","ARCHIVED")){"Invalid animal status."}
+  val u=uid();val ref=db.collection("animals").document(id);val snapshot=ref.get().await()
+  val data=snapshot.data?:error("Animal not found.")
+  require(data["ownerUid"]==u){"Animal not found."}
+  ref.update("status",status,"updatedAt",FieldValue.serverTimestamp()).await()
+ }
+ suspend fun listMyAnimalPhotoPaths(id:String):List<String> {
+  val u=uid();val snapshot=db.collection("animals").document(id).get().await()
+  val data=snapshot.data?:error("Animal not found.")
+  require(data["ownerUid"]==u){"Animal not found."}
+  return (data["photoPaths"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+ }
+ suspend fun getAnimalPhotoUrl(path:String):String {
+  val u=uid();require(path.startsWith("animals/$u/")){"Invalid photo path."}
+  return storage.reference.child(path).downloadUrl.await().toString()
+ }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
   val ref=db.collection("animals").document(id)
