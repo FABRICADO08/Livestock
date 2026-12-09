@@ -59,23 +59,29 @@ export async function saveMyHealthRecord(animalId, recordId, input) {
         || !Number.isInteger(milkDays) || milkDays < 0 || milkDays > 3650) {
         throw new Error("Withdrawal days must be whole numbers between 0 and 3650.");
     }
-    if (input.medication_id) {
-        if (recordId) throw new Error("Stock-linked treatments cannot be edited; delete and re-record to reverse the stock movement safely.");
-        if (!["Treatment", "Deworming"].includes(type)) throw new Error("Medication stock can only be linked to treatment or deworming events.");
-        const result = await httpsCallable(functions, "recordAnimalTreatment")({
+    if (["Treatment", "Deworming"].includes(type)) {
+        const callableName = recordId ? "updateAnimalTreatment" : "recordAnimalTreatment";
+        const payload = {
             animalId,
             type,
             recordDate,
             nextDueDate,
             vet: nullable(String(input.vet || "").trim()),
             notes: nullable(String(input.notes || "").trim()),
-            stockId: String(input.medication_id),
-            quantityUsed: Number(input.quantity_used),
+            stockId: input.medication_id ? String(input.medication_id) : null,
+            quantityUsed: input.medication_id ? Number(input.quantity_used) : null,
             medicationName: nullable(String(input.medication_name || "").trim()),
             meatWithdrawalDays: meatDays,
             milkWithdrawalDays: milkDays
-        });
-        return result.data.id;
+        };
+        if (recordId) {
+            if (input.medication_id) {
+                throw new Error("Stock-linked treatments cannot be edited; delete and re-record to reverse the stock movement safely.");
+            }
+            payload.recordId = recordId;
+        }
+        const result = await httpsCallable(functions, callableName)(payload);
+        return result.data.id || recordId;
     }
 
     const ref = recordId
