@@ -1,4 +1,56 @@
-document.addEventListener('DOMContentLoaded', () => {
+
+let firebaseAnimalRepositoryPromise = null;
+
+async function getFirebaseAnimalRepository() {
+    if (!currentUser || currentUser.role !== "USER") return null;
+    try {
+        const repository = await (firebaseAnimalRepositoryPromise ||= import("./firebase-animal-repository.js"));
+        const [{ auth }, { onAuthStateChanged }] = await Promise.all([
+            import("./firebase-auth.js"),
+            import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js")
+        ]);
+        const user = auth.currentUser || await new Promise(resolve => {
+            let unsubscribe = () => {};
+            unsubscribe = onAuthStateChanged(auth, value => {
+                unsubscribe();
+                resolve(value);
+            }, () => resolve(null));
+        });
+        if (!user?.email || !currentUser.email
+            || user.email.trim().toLowerCase() !== currentUser.email.trim().toLowerCase()) return null;
+        return repository;
+    } catch (error) {
+        console.info("Firebase herd access is not active on this deployment:", error.message);
+        return null;
+    }
+}
+
+function mapFirebaseAnimal(animal) {
+    const dateValue = value => value?.toDate ? value.toDate().toISOString() : (value || null);
+    return {
+        ...animal,
+        health_status: animal.healthStatus || "Unknown",
+        date_of_birth: animal.dateOfBirth || "",
+        acquisition_date: animal.acquisitionDate || "",
+        production_type: animal.productionType || "",
+        vaccination_status: animal.vaccinationStatus || "",
+        color_markings: animal.colorMarkings || "",
+        dam_id: animal.damId || "",
+        sire_id: animal.sireId || "",
+        offspring_ids: animal.offspringIds || [],
+        id_tag: animal.idTag || "",
+        rfid_tag: animal.rfidTag || "",
+        for_sale: false,
+        price: animal.price ?? null,
+        photo_urls: [],
+        created_at: dateValue(animal.createdAt),
+        updated_at: dateValue(animal.updatedAt),
+        created_by: currentUser?.name || currentUser?.email || "You",
+        created_by_email: currentUser?.email || "",
+        ownership_history: []
+    };
+}
+\ndocument.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hr-type')?.addEventListener('change', toggleTreatmentFields);
 });
 
@@ -12,6 +64,30 @@ async function loadLivestock() {
         const species = document.getElementById('species-filter')?.value || '';
         const breed = document.getElementById('breed-filter')?.value || '';
         const status = document.getElementById('status-filter')?.value || '';
+
+        const firebaseRepository = await getFirebaseAnimalRepository();
+        if (firebaseRepository) {
+            const all = (await firebaseRepository.listMyAnimals()).map(mapFirebaseAnimal);
+            const normalizedSearch = searchTerm.trim().toLowerCase();
+            const filtered = all.filter(animal =>
+                (!status || animalStatus(animal) === status.toUpperCase())
+                && (!gender || (animal.gender || "").toLowerCase() === gender.toLowerCase())
+                && (!species || (animal.species || "").toLowerCase() === species.toLowerCase())
+                && (!breed || (animal.breed || "").toLowerCase().includes(breed.toLowerCase()))
+                && (!filter || (animal.health_status || "").toLowerCase() === filter.toLowerCase())
+                && (!normalizedSearch || [animal.id_tag, animal.species, animal.breed, animal.location, animal.gender]
+                    .some(value => String(value || "").toLowerCase().includes(normalizedSearch)))
+            );
+            cachedAnimals = all;
+            if (currentView === 'animals') {
+                displayLivestock(filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize));
+            }
+            if (currentView === 'sales') renderSales();
+            if (currentView === 'health') renderHealth();
+            if (currentView === 'reports') renderReports();
+            renderDashboard();
+            return;
+        }
 
         let url = `/api/livestock/?page=${currentPage}&limit=${pageSize}`;
         if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
