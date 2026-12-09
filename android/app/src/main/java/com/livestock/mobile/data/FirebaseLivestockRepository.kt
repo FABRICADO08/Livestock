@@ -4,6 +4,9 @@ import android.net.Uri
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.functions.FirebaseFunctions
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -13,7 +16,8 @@ import com.google.firebase.Timestamp
 class FirebaseLivestockRepository(
  private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
  private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
- private val storage: FirebaseStorage = FirebaseStorage.getInstance()
+ private val storage: FirebaseStorage = FirebaseStorage.getInstance(),
+ private val functions: FirebaseFunctions = FirebaseFunctions.getInstance()
 ) {
  private fun uid() = auth.currentUser?.uid ?: error("Firebase sign-in is required.")
  suspend fun listMyAnimals(): List<LivestockItem> {
@@ -73,7 +77,7 @@ class FirebaseLivestockRepository(
     HealthRecordItem(
      id=d.id,type=v["type"] as? String,record_date=v["recordDate"] as? String,
      vet=v["vet"] as? String,notes=v["notes"] as? String,next_due_date=v["nextDueDate"] as? String,
-     medication_id=null,medication_name=v["medicationName"] as? String,
+     medication_id=v["medicationId"] as? String,medication_name=v["medicationName"] as? String,
      medication_batch=v["medicationBatch"] as? String,quantity_used=(v["quantityUsed"] as? Number)?.toDouble(),
      quantity_unit=v["quantityUnit"] as? String,
      meat_withdrawal_days=(v["meatWithdrawalDays"] as? Number)?.toInt(),
@@ -109,14 +113,62 @@ class FirebaseLivestockRepository(
   }
   return ref.id
  }
- suspend fun deleteMyHealthRecord(animalId:String,recordId:String) {
+ suspend fun deleteMyHealthRecord(animalId:String,recordId:String,reason:String?=null) {
   val u=uid()
   val parent=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
   require(parent["ownerUid"]==u){"Animal not found."}
   val ref=db.collection("animals").document(animalId).collection("healthRecords").document(recordId)
   val data=ref.get().await().data?:error("Health record not found.")
   require(data["createdByUid"]==u){"Health record not found."}
-  ref.delete().await()
+  val stockId=data["medicationId"] as? String
+  if(!stockId.isNullOrBlank()) {
+   require(!reason.isNullOrBlank()){"A reason is required because this reverses medication stock."}
+   functions.getHttpsCallable("deleteAnimalHealthRecord").call(mapOf("animalId" to animalId,"recordId" to recordId,"reason" to reason.trim())).await()
+  } else ref.delete().await()
+ }
+
+ suspend fun listMyMedicationStocks():List<MedicationStockItem> {
+  val u=uid()
+  return db.collection("medicationStocks").whereEqualTo("ownerUid",u).get().await().documents.mapNotNull { snapshot ->
+   val d=snapshot.data?:return@mapNotNull null
+   val expiry=d["expiryDate"] as? String ?: ""
+   val quantity=(d["quantity"] as? Number)?.toDouble()?:0.0
+   val threshold=(d["lowStockThreshold"] as? Number)?.toDouble()?:0.0
+   val expired=expiry.isNotBlank() && expiry<LocalDate.now().toString()
+   val expiring=!expired && runCatching { ChronoUnit.DAYS.between(LocalDate.now(),LocalDate.parse(expiry)) in 0..30 }.getOrDefault(false)
+   val low=quantity<=threshold
+   val status=when { expired->"EXPIRED";expiring->"EXPIRING_SOON";low->"LOW_STOCK";else->"OK" }
+   MedicationStockItem(
+    id=snapshot.id,product_name=d["productName"] as? String ?: "",
+    batch_number=d["batchNumber"] as? String ?: "",quantity=quantity,
+    unit=d["unit"] as? String ?: "",expiry_date=expiry,supplier=d["supplier"] as? String,
+    low_stock_threshold=threshold,status=status,is_expired=expired,is_expiring_soon=expiring,is_low_stock=low
+   )
+  }.sortedBy { it.expiry_date }
+ }
+ suspend fun createMyMedicationStock(request:SaveMedicationStockRequest):String {
+  uid()
+  val result=functions.getHttpsCallable("createMedicationStock").call(mapOf(
+   "productName" to request.product_name,"batchNumber" to request.batch_number,
+   "quantity" to request.quantity,"unit" to request.unit,"expiryDate" to request.expiry_date,
+   "supplier" to request.supplier,"lowStockThreshold" to request.low_stock_threshold
+  )).await()
+  val data=result.data as? Map<*,*> ?: error("Medication stock was saved but no ID was returned.")
+  return data["id"] as? String ?: error("Medication stock was saved but no ID was returned.")
+ }
+ suspend fun updateMyMedicationStock(id:String,request:SaveMedicationStockRequest) {
+  uid()
+  functions.getHttpsCallable("updateMedicationStock").call(mapOf(
+   "stockId" to id,"productName" to request.product_name,"batchNumber" to request.batch_number,
+   "unit" to request.unit,"expiryDate" to request.expiry_date,"supplier" to request.supplier,
+   "lowStockThreshold" to request.low_stock_threshold
+  )).await()
+ }
+ suspend fun adjustMyMedicationStock(id:String,type:String,quantityDelta:Double,note:String?) {
+  uid()
+  functions.getHttpsCallable("adjustMedicationStock").call(mapOf(
+   "stockId" to id,"type" to type,"quantityDelta" to quantityDelta,"note" to note
+  )).await()
  }
  suspend fun deleteMyAnimal(id:String) {
   val u=uid()
