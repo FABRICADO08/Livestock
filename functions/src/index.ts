@@ -94,3 +94,13 @@ export {
 
 
 export { createBreedingRecord, deleteBreedingRecord } from "./breeding.js";
+
+
+export {
+  createFarmTransaction,
+  updateFarmTransaction,
+  deleteFarmTransaction,
+  replaceFarmTransactionAllocations,
+  createAnimalValuation,
+  deleteAnimalValuation
+} from "./finance.js";

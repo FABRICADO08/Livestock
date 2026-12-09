@@ -192,3 +192,29 @@ test("breeding records are readable only by the parent animal owner and clients 
  await assertFails(getDoc(doc(otherDb,"animals","breeding-animal","breedingRecords","event-1")));
  await assertFails(getDocs(collection(otherDb,"animals","breeding-animal","breedingRecords")));
 });
+
+
+test("finance transactions, allocations and valuations are owner-readable but client-write denied",async()=>{
+ const ownerDb=env.authenticatedContext("finance-owner").firestore();
+ const transactionRef=doc(ownerDb,"financeTransactions","tx-1");
+ const allocationRef=doc(ownerDb,"financeAllocations","allocation-1");
+ const valuationRef=doc(ownerDb,"animalValuations","valuation-1");
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await setDoc(doc(db,"financeTransactions","tx-1"),{ownerUid:"finance-owner",amountMinor:12500,currency:"ZAR"});
+  await setDoc(doc(db,"financeAllocations","allocation-1"),{ownerUid:"finance-owner",transactionId:"tx-1",livestockId:"animal-1",amountMinor:5000,currency:"ZAR"});
+  await setDoc(doc(db,"animalValuations","valuation-1"),{ownerUid:"finance-owner",livestockId:"animal-1",estimatedValueMinor:500000,currency:"ZAR"});
+ });
+ await assertSucceeds(getDoc(transactionRef));
+ await assertSucceeds(getDoc(allocationRef));
+ await assertSucceeds(getDoc(valuationRef));
+ await assertFails(setDoc(doc(ownerDb,"financeTransactions","forged"),{ownerUid:"finance-owner",amountMinor:1,currency:"ZAR"}));
+ await assertFails(updateDoc(transactionRef,{amountMinor:999999}));
+ await assertFails(deleteDoc(transactionRef));
+ await assertFails(setDoc(doc(ownerDb,"financeAllocations","forged"),{ownerUid:"finance-owner",transactionId:"tx-1"}));
+ await assertFails(setDoc(doc(ownerDb,"animalValuations","forged"),{ownerUid:"finance-owner",estimatedValueMinor:1}));
+ const otherDb=env.authenticatedContext("finance-other").firestore();
+ await assertFails(getDoc(doc(otherDb,"financeTransactions","tx-1")));
+ await assertFails(getDoc(doc(otherDb,"financeAllocations","allocation-1")));
+ await assertFails(getDoc(doc(otherDb,"animalValuations","valuation-1")));
+});
