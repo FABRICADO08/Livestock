@@ -257,6 +257,46 @@ class FirebaseLivestockRepository(
   functions.getHttpsCallable("unregisterMyFcmToken").call(mapOf("token" to token)).await()
  }
 
+ suspend fun listMyBreedingRecords(animalId:String):List<BreedingRecordItem> {
+  val u=uid()
+  val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  return db.collection("animals").document(animalId).collection("breedingRecords")
+   .orderBy("eventDate",com.google.firebase.firestore.Query.Direction.DESCENDING).get().await()
+   .documents.map { snapshot ->
+    val d=snapshot.data.orEmpty()
+    BreedingRecordItem(
+     id=snapshot.id,livestock_id=animalId,
+     event_type=d["eventType"] as? String ?: "",
+     event_date=d["eventDate"] as? String ?: "",
+     expected_birth_date=d["expectedBirthDate"] as? String,
+     sire_id=d["sireId"] as? String,
+     outcome=d["outcome"] as? String,
+     offspring_ids=(d["offspringIds"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+     notes=d["notes"] as? String
+    )
+   }
+ }
+ suspend fun createMyBreedingRecord(animalId:String,request:SaveBreedingRecordRequest):String {
+  val u=uid()
+  val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  val result=functions.getHttpsCallable("createBreedingRecord").call(mapOf(
+   "animalId" to animalId,"eventType" to request.event_type,
+   "eventDate" to request.event_date,"expectedBirthDate" to request.expected_birth_date,
+   "sireId" to request.sire_id,"outcome" to request.outcome,
+   "offspringIds" to request.offspring_ids,"notes" to request.notes
+  )).await()
+  val data=result.data as? Map<*,*> ?: error("Breeding event was saved but no ID was returned.")
+  return data["id"] as? String ?: error("Breeding event was saved but no ID was returned.")
+ }
+ suspend fun deleteMyBreedingRecord(animalId:String,recordId:String) {
+  val u=uid()
+  val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
+  require(animal["ownerUid"]==u){"Animal not found."}
+  functions.getHttpsCallable("deleteBreedingRecord").call(mapOf("animalId" to animalId,"recordId" to recordId)).await()
+ }
+
  suspend fun listMyWeightRecords(animalId:String):List<WeightRecordItem> {
   val u=uid()
   val animal=db.collection("animals").document(animalId).get().await().data?:error("Animal not found.")
