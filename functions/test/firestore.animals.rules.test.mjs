@@ -172,3 +172,23 @@ test("weight validation rejects invalid units, non-positive values and forged au
  await assertFails(setDoc(doc(records,"forged"),weightRecord("other-user")));
  await assertFails(setDoc(doc(db,"animals","weight-validation-animal","weightRecordAudit","forged"),{action:"CREATED",actorUid:"weight-owner"}));
 });
+
+
+test("breeding records are readable only by the parent animal owner and clients cannot write",async()=>{
+ const ownerDb=env.authenticatedContext("breeding-owner").firestore();
+ await env.withSecurityRulesDisabled(async c=>{
+  await setDoc(doc(c.firestore(),"animals","breeding-animal"),animal("breeding-owner"));
+  await setDoc(doc(c.firestore(),"animals","breeding-animal","breedingRecords","event-1"),{
+   createdByUid:"breeding-owner",eventType:"HEAT",eventDate:"2026-12-09",offspringIds:[],createdAt:new Date(),updatedAt:new Date()
+  });
+ });
+ const records=collection(ownerDb,"animals","breeding-animal","breedingRecords");
+ await assertSucceeds(getDocs(records));
+ await assertSucceeds(getDoc(doc(records,"event-1")));
+ await assertFails(setDoc(doc(records,"forged"),{createdByUid:"breeding-owner",eventType:"BIRTH"}));
+ await assertFails(updateDoc(doc(records,"event-1"),{notes:"client edit"}));
+ await assertFails(deleteDoc(doc(records,"event-1")));
+ const otherDb=env.authenticatedContext("breeding-other").firestore();
+ await assertFails(getDoc(doc(otherDb,"animals","breeding-animal","breedingRecords","event-1")));
+ await assertFails(getDocs(collection(otherDb,"animals","breeding-animal","breedingRecords")));
+});
