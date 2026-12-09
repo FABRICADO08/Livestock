@@ -305,10 +305,11 @@ async function restoreAnimal(id) {
         const firebaseRepository = await getFirebaseAnimalRepository();
         let animal;
         if (firebaseRepository) {
+            const firebaseAnimal = await firebaseRepository.getMyAnimal(id);
             animal = {
-                ...mapFirebaseAnimal(await firebaseRepository.getMyAnimal(id)),
-                photo_urls: await Promise.all((await firebaseRepository.getMyAnimal(id)).photoPaths || [])
-                    .map(path => firebaseRepository.getAnimalPhotoUrl(path))
+                ...mapFirebaseAnimal(firebaseAnimal),
+                photo_urls: await Promise.all((firebaseAnimal.photoPaths || [])
+                    .map(path => firebaseRepository.getAnimalPhotoUrl(path)))
             };
         } else {
             const animalResponse = await fetch(`/api/livestock/${encodeURIComponent(id)}`);
