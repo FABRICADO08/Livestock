@@ -265,10 +265,12 @@ fun HealthRecordsDialog(
                         if (record.milk_withdrawal_active) Text("Milk withdrawal active until ${record.milk_release_date}", color = MaterialTheme.colorScheme.error)
                         record.notes?.takeIf { it.isNotBlank() }?.let { Text(it) }
                         Row {
-                            if (!useFirebase) TextButton(onClick = {
+                            TextButton(onClick = {
                                 scope.launch {
-                                    runCatching { ApiClient.api.healthRecordHistory(animal.id, record.id) }
-                                        .onSuccess { auditEntries = it }
+                                    runCatching {
+                                        if (useFirebase) firebaseRepository.listMyHealthRecordAudit(animal.id, record.id)
+                                        else ApiClient.api.healthRecordHistory(animal.id, record.id)
+                                    }.onSuccess { auditEntries = it }
                                         .onFailure { onError(it.message ?: "Could not load audit history") }
                                 }
                             }) { Text("History") }
