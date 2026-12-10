@@ -271,6 +271,7 @@ function switchView(view) {
     if (view === 'requests') loadPurchaseRequests();
     if (view === 'health') loadLivestock().then(renderHealth);
     if (view === 'medications') loadMedicationStock();
+    if (view === 'farm-inventory') loadFarmInventory();
     if (view === 'reports') loadLivestock().then(renderReports);
     if (view === 'settings') renderSettings();
     if (view === 'purchases') renderPurchases();
