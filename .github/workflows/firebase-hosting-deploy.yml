@@ -26,12 +26,13 @@ jobs:
       - name: Validate generated browser configuration
         env:
           FIREBASE_API_KEY: ci-placeholder-not-a-real-key
+          FIREBASE_APP_CHECK_SITE_KEY: ci-placeholder-not-a-real-site-key
         run: |
           node scripts/generate-firebase-config.mjs
           node --input-type=module -e '
             import fs from "node:fs";
             const config = JSON.parse(fs.readFileSync("src/main/webapp/firebase-config.json", "utf8"));
-            for (const key of ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId"]) {
+            for (const key of ["apiKey", "authDomain", "projectId", "storageBucket", "messagingSenderId", "appId", "appCheckSiteKey"]) {
               if (typeof config[key] !== "string" || !config[key]) throw new Error("Missing " + key);
             }
             if (config.projectId !== "livestock-30e8d") throw new Error("Unexpected Firebase project");
@@ -58,6 +59,7 @@ jobs:
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_VAPID_KEY: ${{ secrets.FIREBASE_VAPID_KEY }}
+          FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.FIREBASE_APP_CHECK_SITE_KEY }}
         run: node scripts/generate-firebase-config.mjs
       - name: Authenticate Firebase CLI
         env:
