@@ -127,3 +127,11 @@ Web and Android end-to-end tests must cover the same scenarios against Firebase 
 - Production Firestore region and Cloud Functions region.
 
 These decisions must be resolved before production rules or destructive cutover.
+
+## Farm and feed inventory
+
+Farm supplies and feed are stored in `farmInventoryItems/{itemId}`, scoped by `ownerUid`. Medicine batches remain in `medicationStocks` to preserve their treatment and withdrawal-period workflow.
+
+Each inventory item has a trusted, append-only `movements` subcollection. Opening balances, receipts, usage, adjustments and wastage are recorded by callable Functions; clients cannot create or modify balances or movement records directly. The callable transaction updates the item balance and writes its movement together, rejects invalid movement directions and prevents negative stock. Usage movements may include optional `campId` and `groupId` references.
+
+Clients may read only items and movement records owned by the signed-in UID. Reorder warnings are derived from the balance and reorder level; expiry warnings are derived from the optional expiry date. The web and Android clients use the same Firebase callable contract.
