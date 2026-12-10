@@ -1,26 +1,28 @@
-name: Deploy to Render
+name: Legacy Render deployment (manual rollback only)
 
 on:
-  pull_request:
-    branches:
-      - main
-    types:
-      - closed
+  workflow_dispatch:
+    inputs:
+      confirm_legacy_render_deploy:
+        description: "Confirm an intentional rollback deployment to the legacy Render service"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   deploy:
-    if: github.event.pull_request.merged == true
+    if: inputs.confirm_legacy_render_deploy == true
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Render deployment
+      - name: Trigger legacy Render deployment
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::error::Configure the RENDER_DEPLOY_HOOK repository secret."
+            echo "::error::Configure the RENDER_DEPLOY_HOOK repository secret only if a legacy rollback is intentionally required."
             exit 1
           fi
           curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK"
