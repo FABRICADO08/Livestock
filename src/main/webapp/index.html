@@ -54,6 +54,7 @@
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
                     <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule-pill"></i>Medication Stock</button>
+                    <button class="nav-link-item" data-view="farm-inventory"><i class="bi bi-box-seam"></i>Feed & Farm Inventory</button>
                     <button class="nav-link-item" data-view="finance"><i class="bi bi-cash-stack"></i>Farm Finances</button>
                     <button class="nav-link-item" data-view="reports"><i class="bi bi-bar-chart"></i>Reports</button>
                     <button class="nav-link-item" data-view="users"><i class="bi bi-people"></i>Users</button>
@@ -71,6 +72,7 @@
                     <button class="nav-link-item" data-view="requests"><i class="bi bi-inbox"></i>Purchase Requests</button>
                     <button class="nav-link-item" data-view="health"><i class="bi bi-clipboard2-pulse"></i>Health Records</button>
                     <button class="nav-link-item" data-view="medications"><i class="bi bi-capsule-pill"></i>Medication Stock</button>
+                    <button class="nav-link-item" data-view="farm-inventory"><i class="bi bi-box-seam"></i>Feed & Farm Inventory</button>
                     <button class="nav-link-item" data-view="finance"><i class="bi bi-cash-stack"></i>Farm Finances</button>
                 </div>
 
@@ -645,6 +647,27 @@
                     </table>
                 </div>
             </section>
+            <section id="view-farm-inventory" style="display:none">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div><h2 class="h5 mb-1">Feed & farm inventory</h2><p class="text-muted mb-0">Track feed and consumables with a trusted movement ledger, reorder levels and expiry warnings.</p></div>
+                </div>
+                <form id="farm-inventory-form" class="card card-body mb-3">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3"><label class="form-label" for="farm-inventory-name">Item name *</label><input id="farm-inventory-name" class="form-control" maxlength="180" required></div>
+                        <div class="col-md-2"><label class="form-label" for="farm-inventory-category">Category</label><select id="farm-inventory-category" class="form-select"><option value="FEED">Feed</option><option value="FARM_SUPPLY">Farm supply</option></select></div>
+                        <div class="col-md-2"><label class="form-label" for="farm-inventory-unit">Unit *</label><input id="farm-inventory-unit" class="form-control" maxlength="32" placeholder="kg, bags, litres" required></div>
+                        <div class="col-md-1"><label class="form-label" for="farm-inventory-opening">Opening qty</label><input id="farm-inventory-opening" class="form-control" type="number" min="0" step="0.001" value="0"></div>
+                        <div class="col-md-1"><label class="form-label" for="farm-inventory-reorder">Reorder at</label><input id="farm-inventory-reorder" class="form-control" type="number" min="0" step="0.001" value="0"></div>
+                        <div class="col-md-2"><label class="form-label" for="farm-inventory-supplier">Supplier</label><input id="farm-inventory-supplier" class="form-control" maxlength="255"></div>
+                        <div class="col-md-2"><label class="form-label" for="farm-inventory-expiry">Expiry (optional)</label><input id="farm-inventory-expiry" class="form-control" type="date"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" id="save-farm-inventory-btn" type="submit">Add item</button></div>
+                    </div>
+                </form>
+                <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+                    <thead><tr><th>Item</th><th>Category</th><th>Available</th><th>Reorder level</th><th>Supplier</th><th>Expiry</th><th class="text-end">Status & movements</th></tr></thead>
+                    <tbody id="farm-inventory-rows"><tr><td colspan="7" class="text-muted text-center py-4">Open this section to load inventory.</td></tr></tbody>
+                </table></div></div>
+            </section>
 
             <section id="view-health" style="display:none">
                 <div class="panel-card">
@@ -1207,6 +1230,7 @@
     <script src="management-views.js"></script>
     <script src="dashboard.js"></script>
     <script src="medication-views.js"></script>
+    <script src="farm-inventory-views.js"></script>
     <script type="module" src="firebase-auth-bridge.js"></script>
     <script src="main.js"></script>
     <script src="finance.js"></script>

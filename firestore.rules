@@ -205,6 +205,15 @@ service cloud.firestore {
    allow get, list: if owns(resource.data);
    allow create, update, delete: if false;
   }
+  match /farmInventoryItems/{itemId} {
+   // Balances and movement writes are maintained by trusted callable Functions.
+   allow get, list: if owns(resource.data);
+   allow create, update, delete: if false;
+   match /movements/{movementId} {
+    allow get, list: if owns(resource.data);
+    allow create, update, delete: if false;
+   }
+  }
   match /{document=**} { allow read, write: if false; }
  }
 }

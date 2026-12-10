@@ -104,3 +104,5 @@ export {
   createAnimalValuation,
   deleteAnimalValuation
 } from "./finance.js";
+
+export { createFarmInventoryItem, updateFarmInventoryItem, recordFarmInventoryMovement } from "./inventory.js";

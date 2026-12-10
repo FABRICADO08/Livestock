@@ -43,6 +43,7 @@ import com.livestock.mobile.data.CreatePurchaseRequest
 import com.livestock.mobile.data.GoogleSignInRequest
 import com.livestock.mobile.data.LivestockItem
 import com.livestock.mobile.data.MedicationStockItem
+import com.livestock.mobile.data.FarmInventoryItem
 import com.livestock.mobile.data.UserSession
 import com.livestock.mobile.data.FirebaseLivestockRepository
 import kotlinx.coroutines.launch
@@ -70,6 +71,7 @@ private fun LivestockApp() {
     var purchases by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<Map<String, Any?>>>(emptyList()) }
     var medicationStocks by remember { mutableStateOf<List<MedicationStockItem>>(emptyList()) }
+    var farmInventoryItems by remember { mutableStateOf<List<FarmInventoryItem>>(emptyList()) }
     var showMedicationEditor by remember { mutableStateOf(false) }
     var editingMedication by remember { mutableStateOf<MedicationStockItem?>(null) }
     var tab by remember { mutableIntStateOf(0) }
@@ -113,6 +115,7 @@ private fun LivestockApp() {
                 else archivedAnimals = ApiClient.api.livestockByStatus("ARCHIVED")
             }
             7 -> medicationStocks = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyMedicationStocks() else ApiClient.api.medications()
+            9 -> farmInventoryItems = if (firebaseAnimalsEnabled) firebaseAnimalRepository.listMyFarmInventory() else emptyList()
             8 -> Unit
             else -> {
                 if (tab == 1 && firebaseAnimalsEnabled) refreshOwnedAnimals()
@@ -209,7 +212,7 @@ private fun LivestockApp() {
                     bottomBar = {
                         NavigationBar {
                             val destinations = listOf(0 to "Overview", 1 to "Livestock", 2 to "Marketplace", 3 to "Account", 6 to "Archived") +
-                                if (user?.role == "BUYER") emptyList() else listOf(7 to "Medication", 8 to "Finance")
+                                if (user?.role == "BUYER") emptyList() else listOf(7 to "Medication", 8 to "Finance", 9 to "Inventory")
                             destinations.forEach { (destination, label) ->
                                     NavigationBarItem(
                                         selected = tab == destination,
@@ -583,6 +586,35 @@ private fun LivestockApp() {
                                             }
                                         }
                                     }
+                                }
+                            }
+                            9 -> {
+                                if (!firebaseAnimalsEnabled) {
+                                    Text("Sign in with your Firebase-linked account to manage feed and farm inventory.")
+                                } else {
+                                    FarmInventoryScreen(
+                                        items = farmInventoryItems,
+                                        loading = loading,
+                                        errorMessage = error,
+                                        onCreate = { request ->
+                                            scope.launch {
+                                                runCatching {
+                                                    firebaseAnimalRepository.createMyFarmInventoryItem(request)
+                                                    farmInventoryItems = firebaseAnimalRepository.listMyFarmInventory()
+                                                }.onSuccess { error = "Inventory item created." }
+                                                    .onFailure { error = it.message ?: "Could not create inventory item." }
+                                            }
+                                        },
+                                        onMovement = { item, type, delta, note, campId, groupId ->
+                                            scope.launch {
+                                                runCatching {
+                                                    firebaseAnimalRepository.recordMyFarmInventoryMovement(item.id, type, delta, note, campId, groupId)
+                                                    farmInventoryItems = firebaseAnimalRepository.listMyFarmInventory()
+                                                }.onSuccess { error = "Inventory movement recorded." }
+                                                    .onFailure { error = it.message ?: "Could not record inventory movement." }
+                                            }
+                                        }
+                                    )
                                 }
                             }
                             8 -> FinanceScreen(isAdmin = user?.role == "ADMIN", useFirebase = firebaseAnimalsEnabled)

@@ -171,3 +171,25 @@ data class SaveBreedingRecordRequest(
     val offspring_ids: List<String> = emptyList(),
     val notes: String? = null
 )
+
+data class FarmInventoryItem(
+    val id: String,
+    val name: String,
+    val category: String,
+    val quantity: Double,
+    val unit: String,
+    val reorder_level: Double = 0.0,
+    val supplier: String? = null,
+    val expiry_date: String? = null,
+    val status: String = "IN_STOCK"
+)
+
+data class SaveFarmInventoryRequest(
+    val name: String,
+    val category: String,
+    val unit: String,
+    val opening_quantity: Double = 0.0,
+    val reorder_level: Double = 0.0,
+    val supplier: String? = null,
+    val expiry_date: String? = null
+)
