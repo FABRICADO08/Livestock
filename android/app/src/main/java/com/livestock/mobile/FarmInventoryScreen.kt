@@ -111,7 +111,7 @@ fun FarmInventoryScreen(
             title = { Text("${movementType.lowercase().replaceFirstChar { it.uppercase() }} · ${item.name}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(amount, { amount = it }, label = { Text("Quantity (${item.unit})") }, singleLine = true)
+                    OutlinedTextField(amount, { amount = it }, label = { Text(if (movementType == "ADJUSTMENT") "Signed change (${item.unit})" else "Quantity (${item.unit})") }, singleLine = true)
                     OutlinedTextField(note, { note = it }, label = { Text("Reason / reference") })
                     if (movementType == "USAGE") {
                         OutlinedTextField(camp, { camp = it }, label = { Text("Camp ID (optional)") }, singleLine = true)
@@ -122,7 +122,7 @@ fun FarmInventoryScreen(
             confirmButton = {
                 Button(onClick = {
                     val value = amount.toDoubleOrNull()
-                    if (value != null && value > 0) {
+                    if (value != null && (if (movementType == "ADJUSTMENT") value != 0.0 else value > 0)) {
                         val delta = when (movementType) {
                             "RECEIPT" -> value
                             "ADJUSTMENT" -> value
