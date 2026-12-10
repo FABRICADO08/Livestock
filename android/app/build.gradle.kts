@@ -54,8 +54,6 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
 
-    // Firebase project livestock-30e8d. Legacy API dependencies remain until
-    // equivalent Firebase workflows have passed web + Android parity tests.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
@@ -67,6 +65,9 @@ dependencies {
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-crashlytics")
     implementation("com.google.firebase:firebase-perf")
+
+    // Debug builds use the App Check debug provider; release builds use Play Integrity.
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

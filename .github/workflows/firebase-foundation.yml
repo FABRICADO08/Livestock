@@ -11,6 +11,10 @@ on:
       - "storage.rules"
       - "functions/**"
       - ".github/workflows/firebase-foundation.yml"
+      - ".github/workflows/firebase-backend-deploy.yml"
+      - ".github/workflows/firebase-hosting-deploy.yml"
+      - "scripts/generate-firebase-config.mjs"
+      - "src/main/webapp/firebase-auth.js"
   pull_request:
     branches: [main]
     paths:
