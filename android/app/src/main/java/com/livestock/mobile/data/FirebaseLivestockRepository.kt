@@ -303,6 +303,38 @@ class FirebaseLivestockRepository(
   functions.getHttpsCallable("deleteBreedingRecord").call(mapOf("animalId" to animalId,"recordId" to recordId)).await()
  }
 
+
+ suspend fun listMyFarmInventory():List<FarmInventoryItem> {
+  val u=uid()
+  return db.collection("farmInventoryItems").whereEqualTo("ownerUid",u).get().await().documents.mapNotNull { snapshot ->
+   val d=snapshot.data ?: return@mapNotNull null
+   val quantity=(d["quantity"] as? Number)?.toDouble() ?: 0.0
+   val reorder=(d["reorderLevel"] as? Number)?.toDouble() ?: 0.0
+   val expiry=d["expiryDate"] as? String
+   val expired=!expiry.isNullOrBlank() && expiry<LocalDate.now().toString()
+   FarmInventoryItem(snapshot.id,d["name"] as? String ?: "",d["category"] as? String ?: "FEED",
+    quantity,d["unit"] as? String ?: "",reorder,d["supplier"] as? String,expiry,
+    if(expired) "EXPIRED" else if(quantity<=reorder) "LOW_STOCK" else "IN_STOCK")
+  }.sortedBy { it.name.lowercase() }
+ }
+ suspend fun createMyFarmInventoryItem(request:SaveFarmInventoryRequest):String {
+  uid()
+  val result=functions.getHttpsCallable("createFarmInventoryItem").call(mapOf(
+   "name" to request.name,"category" to request.category,"unit" to request.unit,
+   "openingQuantity" to request.opening_quantity,"reorderLevel" to request.reorder_level,
+   "supplier" to request.supplier,"expiryDate" to request.expiry_date
+  )).await()
+  val data=result.data as? Map<*,*> ?: error("Inventory item was saved but no ID was returned.")
+  return data["id"] as? String ?: error("Inventory item was saved but no ID was returned.")
+ }
+ suspend fun recordMyFarmInventoryMovement(id:String,type:String,delta:Double,note:String?,campId:String?,groupId:String?) {
+  uid()
+  functions.getHttpsCallable("recordFarmInventoryMovement").call(mapOf(
+   "itemId" to id,"type" to type,"quantityDelta" to delta,"note" to note,
+   "campId" to campId,"groupId" to groupId
+  )).await()
+ }
+
  private fun financePayload(input:Map<String,Any?>):Map<String,Any?> = mapOf(
   "type" to input["type"],"transactionDate" to input["transaction_date"],
   "amount" to input["amount"]?.toString(),"currency" to input["currency"],
