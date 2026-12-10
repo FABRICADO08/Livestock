@@ -75,7 +75,10 @@ async function recordFarmInventoryMovement(item, type) {
     const note = window.prompt("Reason / reference (optional)") || "";
     const campId = type === "USAGE" ? (window.prompt("Camp ID (optional)") || "") : "";
     const groupId = type === "USAGE" ? (window.prompt("Group ID (optional)") || "") : "";
-    const delta = type === "RECEIPT" ? amount : type === "ADJUSTMENT" ? Number(window.prompt("Adjustment delta (+/-)", String(amount))) : -amount;
+    const adjustment = type === "ADJUSTMENT" ? window.prompt("Signed adjustment delta (+/-)", String(amount)) : null;
+    if (type === "ADJUSTMENT" && adjustment === null) return;
+    const delta = type === "RECEIPT" ? amount : type === "ADJUSTMENT" ? Number(adjustment) : -amount;
+    if (!Number.isFinite(delta) || delta === 0) { showAlert("Enter a non-zero adjustment.", "danger"); return; }
     try {
         await farmInventoryRepository.recordFarmInventoryMovement(item.id, type, delta, note, campId, groupId);
         showAlert("Inventory movement recorded.", "success"); await loadFarmInventory();
