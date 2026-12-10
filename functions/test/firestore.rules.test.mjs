@@ -40,3 +40,27 @@ test("authenticated clients remain denied from domain collections", async () => 
   await assertFails(getDoc(doc(db, "animals", "animal-1")));
   await assertFails(setDoc(doc(db, "animals", "animal-1"), { name: "Test" }));
 });
+
+test("farm inventory and its movement ledger are owner-readable and client-write denied", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "farmInventoryItems", "feed-1"), {
+      ownerUid: "owner-1", name: "Hay", category: "FEED", unit: "bales", quantity: 8
+    });
+    await setDoc(doc(db, "farmInventoryItems", "feed-1", "movements", "movement-1"), {
+      ownerUid: "owner-1", type: "RECEIPT", quantityDelta: 8, quantityAfter: 8
+    });
+  });
+  const owner = testEnv.authenticatedContext("owner-1").firestore();
+  const other = testEnv.authenticatedContext("owner-2").firestore();
+  await assertSucceeds(getDoc(doc(owner, "farmInventoryItems", "feed-1")));
+  await assertSucceeds(getDoc(doc(owner, "farmInventoryItems", "feed-1", "movements", "movement-1")));
+  await assertFails(getDoc(doc(other, "farmInventoryItems", "feed-1")));
+  await assertFails(getDoc(doc(other, "farmInventoryItems", "feed-1", "movements", "movement-1")));
+  await assertFails(setDoc(doc(owner, "farmInventoryItems", "new-item"), {
+    ownerUid: "owner-1", name: "Grain", category: "FEED", unit: "kg", quantity: 5
+  }));
+  await assertFails(setDoc(doc(owner, "farmInventoryItems", "feed-1", "movements", "client-write"), {
+    ownerUid: "owner-1", type: "RECEIPT", quantityDelta: 2, quantityAfter: 10
+  }));
+});
