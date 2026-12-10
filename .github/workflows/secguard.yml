@@ -26,7 +26,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - uses: FABRICADO08/secguard@294db9f5f75c7b4c73c6f6d5973ebec16eefa1ef # pinned SecGuard main revision
+      - uses: FABRICADO08/secguard@ebef263c0cd57e5cf342e3c124f8facade01caaa # pinned SecGuard main revision
         with:
           application-name: ${{ vars.SECGUARD_APPLICATION_NAME }}
           server-url: ${{ vars.SECGUARD_URL }}
