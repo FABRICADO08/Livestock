@@ -25,7 +25,7 @@ jobs:
           test -n "$NEON_DATABASE_USERNAME" || { echo "Missing NEON_DATABASE_USERNAME repository secret"; exit 1; }
           test -n "$NEON_DATABASE_PASSWORD" || { echo "Missing NEON_DATABASE_PASSWORD repository secret"; exit 1; }
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
