@@ -3,7 +3,6 @@ name: SecGuard
 
 on:
   push:
-    branches: [main]
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:
@@ -24,11 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref }}
           fetch-depth: 0
       - uses: FABRICADO08/secguard@ebef263c0cd57e5cf342e3c124f8facade01caaa # pinned SecGuard main revision
         with:
           application-name: ${{ vars.SECGUARD_APPLICATION_NAME }}
-          server-url: ${{ vars.SECGUARD_URL }}
+          server-url: ${{ vars.SECGUARD_URL || 'https://secguard-ascaatfxd4brgqer.brazilsouth-01.azurewebsites.net' }}
           api-token: ${{ secrets.SECGUARD_API_TOKEN }}
           fail-on: none
