@@ -54,7 +54,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
     implementation("com.squareup.okhttp3:logging-interceptor:5.5.1")
 
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-functions")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
